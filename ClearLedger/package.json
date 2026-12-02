@@ -1,0 +1,13 @@
+{
+  "name": "clearledger",
+  "version": "1.0.0",
+  "description": "ClearLedger — Personal Finance, Loans, Contributions, Penalties, Interest, Salary & Expense Tracker",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
