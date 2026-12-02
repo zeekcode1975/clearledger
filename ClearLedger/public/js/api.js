@@ -1,3 +1,6 @@
+// ============================================================================
+// ClearLedger — API Client, Local Date Helpers & Formatters
+// ============================================================================
 export const CURRENCY_SYMBOLS = {
   PHP: '₱',
   USD: '$',
@@ -8,6 +11,30 @@ export const CURRENCY_SYMBOLS = {
   CAD: 'C$',
   JPY: '¥',
 };
+
+let unauthorizedHandler = null;
+
+export function setUnauthorizedHandler(fn) {
+  unauthorizedHandler = fn;
+}
+
+export function round2(n) {
+  return Math.round(((Number(n) || 0) + Number.EPSILON) * 100) / 100;
+}
+
+// Local-timezone date helpers (avoids UTC date shift in early morning hours)
+export function todayStr(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function currentMonthStr(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
 
 export function formatMoney(amount, currency = 'PHP') {
   const n = Number(amount) || 0;
@@ -54,10 +81,15 @@ export async function apiRequest(url, options = {}) {
   if (opts.body && typeof opts.body !== 'string') {
     opts.body = JSON.stringify(opts.body);
   }
+
   const res = await fetch(url, opts);
   const contentType = res.headers.get('content-type') || '';
   const data = contentType.includes('application/json') ? await res.json() : await res.text();
+
   if (!res.ok) {
+    if (res.status === 401 && !url.startsWith('/api/auth/') && typeof unauthorizedHandler === 'function') {
+      unauthorizedHandler();
+    }
     const msg = (data && data.error) || `Request failed (${res.status})`;
     const err = new Error(msg);
     err.status = res.status;

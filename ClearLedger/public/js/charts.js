@@ -1,49 +1,45 @@
 import { formatMoney, escapeHtml } from './api.js';
 
-// Chart colors read the live palette (CSS variables), so they follow Settings > Appearance
-// instantly. Emerald (income) and crimson (expense) stay semantic in every palette.
-const DONUT_COLORS = [
-  'var(--primary)',
-  'var(--indigo)', // accent color of the active palette
-  'var(--emerald)',
-  'var(--amber)',
-  'var(--crimson)',
-  'color-mix(in srgb, var(--primary) 55%, white)',
-  'color-mix(in srgb, var(--indigo) 60%, black)',
-  'var(--text-muted)',
+// ==================== CHART COLOR TOKENS ====================
+// Grounded, institutional palette — no neon AI defaults.
+const CATEGORY_COLORS = [
+  '#0f766e',
+  '#2563eb',
+  '#b45309',
+  '#be123c',
+  '#4f46e5',
+  '#0369a1',
+  '#9d435b',
+  '#64748b',
 ];
 
 const SERIES_COLORS = {
-  income: 'var(--emerald)',
+  income: 'var(--accent)',
   expenses: 'var(--crimson)',
-  contributions: 'var(--indigo)',
 };
 
+// ==================== 1. 6-MONTH CASH FLOW BAR CHART ====================
 export function renderCashFlowChart(trend, currency) {
   if (!trend || !trend.length) {
-    return '<div class="empty-state"><strong>No cash flow history yet</strong>Add salary and expense entries to visualize your 6-month trend.</div>';
+    return '<div class="empty-state"><strong>No cash flow history yet</strong>Log salary or expense entries to build your 6-month trend.</div>';
   }
 
-  const maxVal = Math.max(
-    1,
-    ...trend.flatMap((t) => [t.income || 0, t.expenses || 0, t.contributions || 0])
-  );
-  // Round ceiling to nice step
+  const maxVal = Math.max(1, ...trend.flatMap((t) => [t.income || 0, t.expenses || 0]));
   const mag = Math.pow(10, Math.floor(Math.log10(maxVal)));
   const niceMax = Math.ceil(maxVal / mag) * mag;
 
   const width = 620;
-  const height = 240;
-  const padLeft = 56;
-  const padRight = 16;
-  const padTop = 18;
-  const padBottom = 34;
+  const height = 228;
+  const padLeft = 52;
+  const padRight = 14;
+  const padTop = 14;
+  const padBottom = 30;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
 
   const groupW = plotW / trend.length;
-  const barW = Math.min(18, (groupW - 22) / 3);
-  const gap = 4;
+  const barW = Math.min(18, (groupW - 28) / 2);
+  const gap = 5;
 
   let gridSvg = '';
   for (let i = 0; i <= 4; i++) {
@@ -51,21 +47,20 @@ export function renderCashFlowChart(trend, currency) {
     const y = padTop + plotH - (val / niceMax) * plotH;
     const label = val >= 1000 ? `${(val / 1000).toFixed(val % 1000 === 0 ? 0 : 1)}k` : `${Math.round(val)}`;
     gridSvg += `
-      <line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" style="stroke:var(--border);" stroke-dasharray="${i === 0 ? '' : '3 3'}" />
-      <text x="${padLeft - 8}" y="${y + 4}" text-anchor="end" style="fill:var(--text-muted);" font-size="10.5">${label}</text>
+      <line x1="${padLeft}" y1="${y}" x2="${width - padRight}" y2="${y}" style="stroke:var(--border);" stroke-width="1" stroke-dasharray="${i === 0 ? '' : '2 4'}" />
+      <text x="${padLeft - 10}" y="${y + 3.5}" text-anchor="end" style="fill:var(--text-muted);font-family:var(--font-mono);" font-size="10">${label}</text>
     `;
   }
 
   let barsSvg = '';
   trend.forEach((t, idx) => {
     const cx = padLeft + idx * groupW + groupW / 2;
-    const totalW = barW * 3 + gap * 2;
+    const totalW = barW * 2 + gap;
     const startX = cx - totalW / 2;
 
     const series = [
-      { val: t.income, color: SERIES_COLORS.income, name: 'Net Income' },
-      { val: t.expenses, color: SERIES_COLORS.expenses, name: 'Expenses' },
-      { val: t.contributions, color: SERIES_COLORS.contributions, name: 'Contributions' },
+      { val: t.income || 0, color: SERIES_COLORS.income, name: 'Net Salary', opacity: '0.92' },
+      { val: t.expenses || 0, color: SERIES_COLORS.expenses, name: 'Expenses', opacity: '0.78' },
     ];
 
     series.forEach((s, si) => {
@@ -73,84 +68,86 @@ export function renderCashFlowChart(trend, currency) {
       const x = startX + si * (barW + gap);
       const y = padTop + plotH - h;
       barsSvg += `
-        <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3" style="fill:${s.color};" opacity="0.9">
+        <rect class="cf-bar" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="2" style="fill:${s.color};" opacity="${s.opacity}">
           <title>${escapeHtml(t.label)} — ${s.name}: ${escapeHtml(formatMoney(s.val, currency))}</title>
         </rect>
       `;
     });
 
     barsSvg += `
-      <text x="${cx.toFixed(1)}" y="${height - 10}" text-anchor="middle" style="fill:var(--text-secondary);" font-size="11" font-weight="600">${escapeHtml(t.label)}</text>
+      <text x="${cx.toFixed(1)}" y="${height - 8}" text-anchor="middle" style="fill:var(--text-muted);font-family:var(--font-mono);" font-size="10.5" font-weight="500">${escapeHtml(t.label)}</text>
     `;
   });
 
   return `
+    <div class="chart-legend chart-legend-top">
+      <span class="legend-item"><span class="legend-dot" style="background:${SERIES_COLORS.income};"></span>Net Salary</span>
+      <span class="legend-item"><span class="legend-dot" style="background:${SERIES_COLORS.expenses};"></span>Expenses</span>
+    </div>
     <div style="width:100%;overflow-x:auto;">
-      <svg viewBox="0 0 ${width} ${height}" style="width:100%;height:auto;display:block;min-width:440px;">
+      <svg viewBox="0 0 ${width} ${height}" style="width:100%;height:auto;display:block;min-width:380px;">
         ${gridSvg}
         ${barsSvg}
       </svg>
     </div>
-    <div class="chart-legend" style="margin-top:10px;justify-content:center;">
-      <span class="legend-item"><span class="legend-dot" style="background:${SERIES_COLORS.income};"></span>Net Salary</span>
-      <span class="legend-item"><span class="legend-dot" style="background:${SERIES_COLORS.expenses};"></span>Monthly Expenses</span>
-      <span class="legend-item"><span class="legend-dot" style="background:${SERIES_COLORS.contributions};"></span>Contributions</span>
-    </div>
   `;
 }
 
+// ==================== 2. RANKED CATEGORY BREAKDOWN BARS ====================
 export function renderExpenseDonut(items, currency) {
-  const total = (items || []).reduce((s, x) => s + (Number(x.amount) || 0), 0);
-  if (!items || !items.length || total <= 0) {
-    return '<div class="empty-state"><strong>No expenses this month</strong>Log an expense to view your category breakdown.</div>';
+  const sorted = [...(items || [])]
+    .filter((x) => Number(x.amount) > 0)
+    .sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0));
+  const total = sorted.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+
+  if (!sorted.length || total <= 0) {
+    return '<div class="empty-state"><strong>No expenses logged</strong>Add expenses this month to see where your money goes.</div>';
   }
 
-  const size = 180;
-  const cx = size / 2;
-  const cy = size / 2;
-  const r = 64;
-  const circumference = 2 * Math.PI * r;
+  const maxAmount = Number(sorted[0].amount) || 1;
+  const topItems = sorted.slice(0, 6);
 
-  let offset = 0;
-  const arcs = items.map((item, idx) => {
-    const frac = item.amount / total;
-    const len = frac * circumference;
-    const color = DONUT_COLORS[idx % DONUT_COLORS.length];
-    const arc = `
-      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" style="stroke:${color};" stroke-width="24"
-        stroke-dasharray="${len.toFixed(2)} ${(circumference - len).toFixed(2)}"
-        stroke-dashoffset="${(-offset).toFixed(2)}"
-        transform="rotate(-90 ${cx} ${cy})">
-        <title>${escapeHtml(item.category)}: ${escapeHtml(formatMoney(item.amount, currency))} (${(frac * 100).toFixed(1)}%)</title>
-      </circle>
-    `;
-    offset += len;
-    return { arc, color, item, pct: (frac * 100).toFixed(1) };
-  });
+  const stackedSegments = sorted
+    .map((item, idx) => {
+      const pct = (Number(item.amount) / total) * 100;
+      const color = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
+      return `<span class="cat-seg" style="width:${pct.toFixed(2)}%;background:${color};" title="${escapeHtml(item.category)}: ${escapeHtml(formatMoney(item.amount, currency))} (${pct.toFixed(1)}%)"></span>`;
+    })
+    .join('');
+
+  const rowsHtml = topItems
+    .map((item, idx) => {
+      const amt = Number(item.amount) || 0;
+      const sharePct = (amt / total) * 100;
+      const barPct = (amt / maxAmount) * 100;
+      const color = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
+      return `
+        <div class="cat-row">
+          <div class="cat-row-top">
+            <span class="cat-name">
+              <span class="cat-swatch" style="background:${color};"></span>
+              <span>${escapeHtml(item.category)}</span>
+            </span>
+            <span class="cat-row-nums">
+              <strong class="cat-row-amt">${escapeHtml(formatMoney(amt, currency))}</strong>
+              <span class="cat-row-pct">${sharePct.toFixed(0)}%</span>
+            </span>
+          </div>
+          <div class="cat-track">
+            <div class="cat-fill" style="width:${barPct.toFixed(1)}%;background:${color};"></div>
+          </div>
+        </div>`;
+    })
+    .join('');
 
   return `
-    <div class="donut-layout">
-      <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="flex-shrink:0;">
-        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" style="stroke:var(--bg-muted);" stroke-width="24"/>
-        ${arcs.map((a) => a.arc).join('')}
-        <text x="${cx}" y="${cy - 4}" text-anchor="middle" style="fill:var(--text-muted);" font-size="10" font-weight="600">TOTAL SPEND</text>
-        <text x="${cx}" y="${cy + 14}" text-anchor="middle" style="fill:var(--text-primary);" font-size="12.5" font-weight="800">${escapeHtml(formatMoney(total, currency))}</text>
-      </svg>
-      <div class="donut-legend-list">
-        ${arcs
-          .slice(0, 7)
-          .map(
-            (a) => `
-          <div class="donut-legend-row">
-            <span class="legend-item">
-              <span class="legend-dot" style="background:${a.color};"></span>
-              <span>${escapeHtml(a.item.category)}</span>
-            </span>
-            <span class="num" style="font-weight:600;">${escapeHtml(formatMoney(a.item.amount, currency))} <span class="text-muted" style="font-weight:400;">(${a.pct}%)</span></span>
-          </div>`
-          )
-          .join('')}
+    <div class="cat-breakdown">
+      <div class="cat-total-row">
+        <span class="cat-total-label">Total Monthly Spend</span>
+        <strong class="cat-total-val">${escapeHtml(formatMoney(total, currency))}</strong>
       </div>
+      <div class="cat-stacked-bar" aria-hidden="true">${stackedSegments}</div>
+      <div class="cat-rows">${rowsHtml}</div>
     </div>
   `;
 }
