@@ -1,288 +1,311 @@
 // ============================================================================
-// ClearLedger — 10 Curated Cartoon Vector Avatars
-// Crisp editorial ink outlines + muted architectural backdrops (Light & Dark safe)
+// ClearLedger — 10 Collectible Cartoon PFP Avatars
+// Clean PFP bust-portrait style: bold ink outlines, 2-tone cel shading,
+// crisp accessories (shades, hats, hoodies, visors) & color-block backdrops.
 // ============================================================================
 
-const INK = '#18181b';
+const INK = '#141418';
 
 export const DEFAULT_AVATARS = [
   {
     id: 'mochi',
-    name: 'Mochi',
-    bg: '#dff3ea',
+    name: 'Kong',
+    bg: '#d7efe4',
     svg: `
-      <rect width="64" height="64" fill="#dff3ea"/>
-      <circle cx="32" cy="58" r="20" fill="#18181b" opacity="0.08"/>
-      <!-- Cat Ears -->
-      <path d="M16 28 L14 12 L27 20 Z" fill="#fffaf0" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M48 28 L50 12 L37 20 Z" fill="#fffaf0" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M18 23 L17 16 L24 20 Z" fill="#f4b5b5"/>
-      <path d="M46 23 L47 16 L40 20 Z" fill="#f4b5b5"/>
-      <!-- Head -->
-      <ellipse cx="32" cy="37" rx="20" ry="18" fill="#fffaf0" stroke="${INK}" stroke-width="2.2"/>
-      <!-- Forehead stripes -->
-      <path d="M29 19.5 V24 M32 19 V25 M35 19.5 V24" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
-      <!-- Round Glasses -->
-      <circle cx="24" cy="36" r="6" fill="#ffffff" fill-opacity="0.55" stroke="${INK}" stroke-width="2"/>
-      <circle cx="40" cy="36" r="6" fill="#ffffff" fill-opacity="0.55" stroke="${INK}" stroke-width="2"/>
-      <line x1="30" y1="36" x2="34" y2="36" stroke="${INK}" stroke-width="2"/>
-      <!-- Eyes -->
-      <circle cx="24" cy="36" r="2.1" fill="${INK}"/>
-      <circle cx="40" cy="36" r="2.1" fill="${INK}"/>
-      <circle cx="24.8" cy="35.2" r="0.7" fill="#ffffff"/>
-      <circle cx="40.8" cy="35.2" r="0.7" fill="#ffffff"/>
-      <!-- Cheeks & Mouth -->
-      <ellipse cx="17.5" cy="41.5" rx="2.8" ry="1.6" fill="#f5a3a3" opacity="0.7"/>
-      <ellipse cx="46.5" cy="41.5" rx="2.8" ry="1.6" fill="#f5a3a3" opacity="0.7"/>
-      <polygon points="32,41.5 30,39.5 34,39.5" fill="#e58c8a"/>
-      <path d="M29 43.2 Q32 46 35 43.2" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+      <rect width="64" height="64" fill="#d7efe4"/>
+      <circle cx="32" cy="34" r="25" fill="#ffffff" opacity="0.28"/>
+      <!-- Streetwear Bomber Jacket -->
+      <path d="M10 64 C11 52 19 48 32 48 C45 48 53 52 54 64 Z" fill="#059669" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M25 49 L32 58 L39 49" fill="#18181b" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      <line x1="32" y1="58" x2="32" y2="64" stroke="${INK}" stroke-width="2"/>
+      <!-- Neck -->
+      <rect x="26" y="43" width="12" height="9" rx="4" fill="#6b442a" stroke="${INK}" stroke-width="2.2"/>
+      <!-- Ape Ears -->
+      <circle cx="14" cy="34" r="6" fill="#7c4f31" stroke="${INK}" stroke-width="2.4"/>
+      <circle cx="50" cy="34" r="6" fill="#7c4f31" stroke="${INK}" stroke-width="2.4"/>
+      <circle cx="14.5" cy="34" r="2.8" fill="#dfb38c"/>
+      <circle cx="49.5" cy="34" r="2.8" fill="#dfb38c"/>
+      <!-- Ape Head -->
+      <ellipse cx="32" cy="33" rx="17" ry="16" fill="#7c4f31" stroke="${INK}" stroke-width="2.4"/>
+      <!-- Face Mask & Muzzle -->
+      <path d="M19 31 C19 25 25 23 32 25 C39 23 45 25 45 31 C45 35 43 37 42 38 C44 42 40 48 32 48 C24 48 20 42 22 38 C21 37 19 35 19 31 Z" fill="#e6be9a" stroke="${INK}" stroke-width="2"/>
+      <!-- Chill Half-Lidded Eyes -->
+      <ellipse cx="25.5" cy="31.5" rx="3.4" ry="3.2" fill="#ffffff" stroke="${INK}" stroke-width="1.8"/>
+      <ellipse cx="38.5" cy="31.5" rx="3.4" ry="3.2" fill="#ffffff" stroke="${INK}" stroke-width="1.8"/>
+      <circle cx="26" cy="32.2" r="1.6" fill="${INK}"/>
+      <circle cx="39" cy="32.2" r="1.6" fill="${INK}"/>
+      <path d="M21.5 29.8 H29.5 M34.5 29.8 H42.5" stroke="#7c4f31" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M21.8 30.8 H29.2 M34.8 30.8 H42.2" stroke="${INK}" stroke-width="1.9" stroke-linecap="round"/>
+      <!-- Nostrils & Cool Smirk -->
+      <circle cx="30" cy="37.5" r="1.1" fill="${INK}"/>
+      <circle cx="34" cy="37.5" r="1.1" fill="${INK}"/>
+      <path d="M26.5 42.5 Q32 44.5 38 41.2" fill="none" stroke="${INK}" stroke-width="2.1" stroke-linecap="round"/>
+      <!-- Bucket Hat -->
+      <path d="M16 23 C17 13 23 9 32 9 C41 9 47 13 48 23 Z" fill="#18181b" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M10 24.5 Q32 20 54 24.5 Q52 27.5 32 25.5 Q12 27.5 10 24.5 Z" fill="#27272a" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+      <rect x="17" y="19" width="30" height="3.2" fill="#10b981"/>
     `,
   },
   {
     id: 'koda',
-    name: 'Koda',
-    bg: '#f4ebd9',
+    name: 'Shiba',
+    bg: '#f5e7cf',
     svg: `
-      <rect width="64" height="64" fill="#f4ebd9"/>
-      <!-- Neckerchief -->
-      <path d="M16 54 Q32 62 48 54 L52 64 H12 Z" fill="#0f766e" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
-      <!-- Shiba Ears -->
-      <path d="M16 27 L14 11 L28 19 Z" fill="#d98a4e" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M48 27 L50 11 L36 19 Z" fill="#d98a4e" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M18 22 L17.5 15 L24 19 Z" fill="#fdebd3"/>
-      <path d="M46 22 L46.5 15 L40 19 Z" fill="#fdebd3"/>
+      <rect width="64" height="64" fill="#f5e7cf"/>
+      <circle cx="32" cy="34" r="25" fill="#ffffff" opacity="0.3"/>
+      <!-- Cobalt Hoodie -->
+      <path d="M10 64 C11 52 19 48 32 48 C45 48 53 52 54 64 Z" fill="#2563eb" stroke="${INK}" stroke-width="2.4"/>
+      <path d="M24 50 Q32 56 40 50" fill="none" stroke="${INK}" stroke-width="2"/>
+      <line x1="27" y1="53" x2="27" y2="62" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+      <line x1="37" y1="53" x2="37" y2="62" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+      <!-- Ears -->
+      <path d="M16 28 L13 10 L29 19 Z" fill="#d9823b" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M48 28 L51 10 L35 19 Z" fill="#d9823b" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M18 23 L16.8 14.5 L24.5 19 Z" fill="#fef3e2"/>
+      <path d="M46 23 L47.2 14.5 L39.5 19 Z" fill="#fef3e2"/>
       <!-- Head -->
-      <ellipse cx="32" cy="36" rx="20" ry="18" fill="#d98a4e" stroke="${INK}" stroke-width="2.2"/>
-      <!-- Cream Mask -->
-      <path d="M14 40 C16 33 23 35 32 34 C41 35 48 33 50 40 C48 49 41 53 32 53 C23 53 16 49 14 40 Z" fill="#fff7eb"/>
-      <!-- Eyebrows -->
-      <ellipse cx="24.5" cy="29.5" rx="2.6" ry="1.4" fill="#fff7eb"/>
-      <ellipse cx="39.5" cy="29.5" rx="2.6" ry="1.4" fill="#fff7eb"/>
-      <!-- Eyes -->
-      <circle cx="24" cy="35.5" r="2.3" fill="${INK}"/>
-      <circle cx="40" cy="35.5" r="2.3" fill="${INK}"/>
-      <circle cx="24.8" cy="34.7" r="0.8" fill="#ffffff"/>
-      <circle cx="40.8" cy="34.7" r="0.8" fill="#ffffff"/>
-      <!-- Nose & Happy Smile -->
-      <ellipse cx="32" cy="40" rx="3.2" ry="2.2" fill="${INK}"/>
-      <path d="M27.5 43.5 Q32 47.5 36.5 43.5" fill="none" stroke="${INK}" stroke-width="1.9" stroke-linecap="round"/>
-      <ellipse cx="18.5" cy="41" rx="2.5" ry="1.5" fill="#f29b88" opacity="0.65"/>
-      <ellipse cx="45.5" cy="41" rx="2.5" ry="1.5" fill="#f29b88" opacity="0.65"/>
+      <ellipse cx="32" cy="35" rx="18.5" ry="16.5" fill="#d9823b" stroke="${INK}" stroke-width="2.4"/>
+      <!-- Cream Cheeks & Chin -->
+      <path d="M14.5 38 C17 32 24 34 32 33 C40 34 47 32 49.5 38 C47.5 47 41 51 32 51 C23 51 16.5 47 14.5 38 Z" fill="#fff7eb"/>
+      <!-- Cool Street Shades -->
+      <rect x="16.5" y="27.5" width="13.5" height="8.5" rx="3" fill="#18181b" stroke="${INK}" stroke-width="2"/>
+      <rect x="34" y="27.5" width="13.5" height="8.5" rx="3" fill="#18181b" stroke="${INK}" stroke-width="2"/>
+      <line x1="30" y1="30.5" x2="34" y2="30.5" stroke="${INK}" stroke-width="2.2"/>
+      <line x1="19.5" y1="30" x2="23.5" y2="33.5" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>
+      <line x1="37" y1="30" x2="41" y2="33.5" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>
+      <!-- Nose & Confident Smirk -->
+      <ellipse cx="32" cy="39.5" rx="3.2" ry="2.2" fill="${INK}"/>
+      <path d="M27.5 44 Q32.5 46.8 37.5 43.2" fill="none" stroke="${INK}" stroke-width="2.1" stroke-linecap="round"/>
     `,
   },
   {
     id: 'pebble',
-    name: 'Pebble',
-    bg: '#e2eef8',
+    name: 'Pudgy',
+    bg: '#dceaf7',
     svg: `
-      <rect width="64" height="64" fill="#e2eef8"/>
-      <!-- Body -->
-      <path d="M12 64 C12 48 16 14 32 14 C48 14 52 48 52 64 Z" fill="#273649" stroke="${INK}" stroke-width="2.2"/>
-      <!-- White Face & Belly -->
-      <path d="M18 64 C18 46 21 30 32 30 C43 30 46 46 46 64 Z" fill="#ffffff"/>
-      <circle cx="24.5" cy="33" r="8.5" fill="#ffffff"/>
-      <circle cx="39.5" cy="33" r="8.5" fill="#ffffff"/>
-      <!-- Eyes -->
-      <circle cx="24" cy="33.5" r="2.4" fill="${INK}"/>
-      <circle cx="40" cy="33.5" r="2.4" fill="${INK}"/>
-      <circle cx="24.8" cy="32.7" r="0.8" fill="#ffffff"/>
-      <circle cx="40.8" cy="32.7" r="0.8" fill="#ffffff"/>
-      <!-- Cheeks -->
-      <ellipse cx="19" cy="38.5" rx="2.8" ry="1.6" fill="#f7a8a8" opacity="0.7"/>
-      <ellipse cx="45" cy="38.5" rx="2.8" ry="1.6" fill="#f7a8a8" opacity="0.7"/>
+      <rect width="64" height="64" fill="#dceaf7"/>
+      <circle cx="32" cy="35" r="25" fill="#ffffff" opacity="0.32"/>
+      <!-- Penguin Body -->
+      <path d="M12 64 C12 45 16 17 32 17 C48 17 52 45 52 64 Z" fill="#1e293b" stroke="${INK}" stroke-width="2.4"/>
+      <path d="M18 64 C18 47 21 31 32 31 C43 31 46 47 46 64 Z" fill="#ffffff"/>
+      <circle cx="25" cy="34" r="7.5" fill="#ffffff"/>
+      <circle cx="39" cy="34" r="7.5" fill="#ffffff"/>
+      <!-- Knit Beanie -->
+      <path d="M16 25 C17 13 23 9 32 9 C41 9 47 13 48 25 Z" fill="#c25e34" stroke="${INK}" stroke-width="2.4"/>
+      <circle cx="32" cy="8.5" r="3.5" fill="#e68a5c" stroke="${INK}" stroke-width="2"/>
+      <rect x="14.5" y="21.5" width="35" height="6.5" rx="3.2" fill="#a64d27" stroke="${INK}" stroke-width="2.2"/>
+      <!-- Chill Eyes -->
+      <circle cx="24.5" cy="34.5" r="2.4" fill="${INK}"/>
+      <circle cx="39.5" cy="34.5" r="2.4" fill="${INK}"/>
+      <circle cx="25.3" cy="33.7" r="0.8" fill="#ffffff"/>
+      <circle cx="40.3" cy="33.7" r="0.8" fill="#ffffff"/>
       <!-- Beak -->
-      <path d="M27.5 37 Q32 34.5 36.5 37 Q32 43.5 27.5 37 Z" fill="#f59e0b" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
-      <!-- Scarf -->
-      <path d="M16 49 Q32 54 48 49 L49 55 Q32 60 15 55 Z" fill="#c25e34" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M27.5 38 Q32 35.5 36.5 38 Q32 44 27.5 38 Z" fill="#f59e0b" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round"/>
+      <!-- Cozy Puffer Scarf -->
+      <path d="M15 49 Q32 54.5 49 49 L50 56 Q32 61.5 14 56 Z" fill="#0f766e" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+      <rect x="37" y="53" width="7" height="11" rx="2" fill="#14b8a6" stroke="${INK}" stroke-width="2"/>
     `,
   },
   {
     id: 'pip',
-    name: 'Pip',
-    bg: '#f8e7de',
+    name: 'Kitsune',
+    bg: '#f7e4da',
     svg: `
-      <rect width="64" height="64" fill="#f8e7de"/>
-      <!-- Fox Ears -->
-      <path d="M15 30 L12 10 L29 19 Z" fill="#cf5c36" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M49 30 L52 10 L35 19 Z" fill="#cf5c36" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M17 24 L15.5 14.5 L24.5 19.5 Z" fill="#fff5eb"/>
-      <path d="M47 24 L48.5 14.5 L39.5 19.5 Z" fill="#fff5eb"/>
+      <rect width="64" height="64" fill="#f7e4da"/>
+      <circle cx="32" cy="34" r="25" fill="#ffffff" opacity="0.28"/>
+      <!-- Collar Jacket -->
+      <path d="M10 64 C11 52 19 48 32 48 C45 48 53 52 54 64 Z" fill="#18181b" stroke="${INK}" stroke-width="2.4"/>
+      <path d="M22 49 L32 59 L42 49" fill="#cf5c36" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      <!-- Sharp Fox Ears -->
+      <path d="M15 29 L11 9 L29 19 Z" fill="#cf5c36" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M49 29 L53 9 L35 19 Z" fill="#cf5c36" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M17 23 L15 13.5 L24 19 Z" fill="#fff5eb"/>
+      <path d="M47 23 L49 13.5 L40 19 Z" fill="#fff5eb"/>
       <!-- Fox Head -->
-      <path d="M12 36 C12 24 21 18 32 18 C43 18 52 24 52 36 C52 46 42 54 32 54 C22 54 12 46 12 36 Z" fill="#cf5c36" stroke="${INK}" stroke-width="2.2"/>
-      <!-- White Cheeks -->
-      <path d="M13 38 Q22 36 32 45 Q42 36 51 38 C50 47 41 53 32 53 C23 53 14 47 13 38 Z" fill="#fff8f1"/>
-      <!-- Eyes -->
-      <path d="M21 34.5 Q24 31.5 27 34.5" fill="none" stroke="${INK}" stroke-width="2.3" stroke-linecap="round"/>
-      <path d="M37 34.5 Q40 31.5 43 34.5" fill="none" stroke="${INK}" stroke-width="2.3" stroke-linecap="round"/>
-      <!-- Nose & Smile -->
-      <ellipse cx="32" cy="43" rx="3" ry="2.2" fill="${INK}"/>
-      <path d="M29 46.5 Q32 49 35 46.5" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
-      <ellipse cx="19" cy="41.5" rx="2.5" ry="1.4" fill="#f39c88" opacity="0.6"/>
-      <ellipse cx="45" cy="41.5" rx="2.5" ry="1.4" fill="#f39c88" opacity="0.6"/>
+      <path d="M13 35 C13 23 21 17 32 17 C43 17 51 23 51 35 C51 44 41 52 32 52 C23 52 13 44 13 35 Z" fill="#cf5c36" stroke="${INK}" stroke-width="2.4"/>
+      <path d="M14 37 Q23 35 32 43 Q41 35 50 37 C49 45 40 51 32 51 C24 51 15 45 14 37 Z" fill="#fff8f0"/>
+      <!-- Aviator Tinted Frames -->
+      <path d="M17 29.5 H29.5 V34 C29.5 37 26.5 38.5 23 38.5 C19.5 38.5 17 36.5 17 33.5 Z" fill="#f59e0b" fill-opacity="0.45" stroke="${INK}" stroke-width="2"/>
+      <path d="M34.5 29.5 H47 V33.5 C47 36.5 44.5 38.5 41 38.5 C37.5 38.5 34.5 37 34.5 34 Z" fill="#f59e0b" fill-opacity="0.45" stroke="${INK}" stroke-width="2"/>
+      <line x1="29.5" y1="31" x2="34.5" y2="31" stroke="${INK}" stroke-width="2"/>
+      <circle cx="23.5" cy="33.5" r="2" fill="${INK}"/>
+      <circle cx="40.5" cy="33.5" r="2" fill="${INK}"/>
+      <!-- Nose & Sly Grin -->
+      <ellipse cx="32" cy="42.5" rx="2.8" ry="2" fill="${INK}"/>
+      <path d="M28 46 Q33 48.2 37 45" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
     `,
   },
   {
     id: 'boba',
-    name: 'Boba',
-    bg: '#f3e4e8',
+    name: 'Mochi',
+    bg: '#f2e2e8',
     svg: `
-      <rect width="64" height="64" fill="#f3e4e8"/>
-      <!-- Round Panda Ears -->
-      <circle cx="17" cy="21" r="7.5" fill="#9c422c" stroke="${INK}" stroke-width="2.2"/>
-      <circle cx="47" cy="21" r="7.5" fill="#9c422c" stroke="${INK}" stroke-width="2.2"/>
-      <circle cx="17" cy="21" r="3.6" fill="#fff3e6"/>
-      <circle cx="47" cy="21" r="3.6" fill="#fff3e6"/>
+      <rect width="64" height="64" fill="#f2e2e8"/>
+      <circle cx="32" cy="34" r="25" fill="#ffffff" opacity="0.3"/>
+      <!-- Crisp Turtleneck -->
+      <path d="M11 64 C12 53 20 49 32 49 C44 49 52 53 53 64 Z" fill="#9f1239" stroke="${INK}" stroke-width="2.4"/>
+      <rect x="24" y="45" width="16" height="8" rx="3" fill="#881337" stroke="${INK}" stroke-width="2.2"/>
+      <!-- Cat Ears + Gold Earring -->
+      <path d="M16 28 L14 11 L28 19 Z" fill="#f8fafc" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M48 28 L50 11 L36 19 Z" fill="#f8fafc" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M18 23 L17 15.5 L24 19.5 Z" fill="#f4b5c2"/>
+      <path d="M46 23 L47 15.5 L40 19.5 Z" fill="#f4b5c2"/>
+      <circle cx="15" cy="20" r="2.2" fill="none" stroke="#f59e0b" stroke-width="2"/>
       <!-- Head -->
-      <ellipse cx="32" cy="37" rx="20.5" ry="17.5" fill="#b45333" stroke="${INK}" stroke-width="2.2"/>
-      <!-- Cream Cheek Patches -->
-      <ellipse cx="20" cy="42" rx="7.5" ry="5.5" fill="#fff5eb"/>
-      <ellipse cx="44" cy="42" rx="7.5" ry="5.5" fill="#fff5eb"/>
-      <ellipse cx="32" cy="44" rx="7" ry="6" fill="#fff5eb"/>
-      <!-- Eyebrows -->
-      <ellipse cx="24" cy="29.5" rx="3" ry="1.6" fill="#fff5eb"/>
-      <ellipse cx="40" cy="29.5" rx="3" ry="1.6" fill="#fff5eb"/>
-      <!-- Eyes -->
-      <circle cx="24" cy="36" r="2.3" fill="${INK}"/>
-      <circle cx="40" cy="36" r="2.3" fill="${INK}"/>
-      <circle cx="24.8" cy="35.2" r="0.8" fill="#ffffff"/>
-      <circle cx="40.8" cy="35.2" r="0.8" fill="#ffffff"/>
-      <!-- Nose & Mouth -->
-      <ellipse cx="32" cy="41" rx="3" ry="2" fill="${INK}"/>
-      <path d="M29 44.5 Q32 47 35 44.5" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+      <ellipse cx="32" cy="34" rx="18" ry="15.5" fill="#f8fafc" stroke="${INK}" stroke-width="2.4"/>
+      <!-- Round Tinted Shades -->
+      <circle cx="24" cy="33.5" r="6" fill="#be123c" fill-opacity="0.32" stroke="${INK}" stroke-width="2.2"/>
+      <circle cx="40" cy="33.5" r="6" fill="#be123c" fill-opacity="0.32" stroke="${INK}" stroke-width="2.2"/>
+      <line x1="30" y1="33.5" x2="34" y2="33.5" stroke="${INK}" stroke-width="2.2"/>
+      <circle cx="24" cy="33.5" r="2.1" fill="${INK}"/>
+      <circle cx="40" cy="33.5" r="2.1" fill="${INK}"/>
+      <!-- Nose & Cat Smile -->
+      <polygon points="32,40 29.8,38 34.2,38" fill="#e14968"/>
+      <path d="M27.5 42.5 Q30 44.8 32 42.5 Q34 44.8 36.5 42.5" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
     `,
   },
   {
     id: 'nori',
-    name: 'Nori',
-    bg: '#e9efe4',
+    name: 'Kuma',
+    bg: '#e5efe4',
     svg: `
-      <rect width="64" height="64" fill="#e9efe4"/>
-      <!-- Owl Body -->
-      <path d="M13 64 C13 44 15 16 32 16 C49 16 51 44 51 64 Z" fill="#6b5b4e" stroke="${INK}" stroke-width="2.2"/>
-      <!-- Ear Tufts -->
-      <path d="M17 22 L13 12 L24 17 Z" fill="#6b5b4e" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M47 22 L51 12 L40 17 Z" fill="#6b5b4e" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
-      <!-- Belly -->
-      <ellipse cx="32" cy="54" rx="13" ry="11" fill="#e7dfd5"/>
-      <path d="M25 51 Q27.5 53 30 51 M34 51 Q36.5 53 39 51 M29.5 56 Q32 58 34.5 56" fill="none" stroke="#9e8f80" stroke-width="1.6" stroke-linecap="round"/>
-      <!-- Facial Discs -->
-      <circle cx="24" cy="34" r="8.5" fill="#f7f3ed" stroke="${INK}" stroke-width="2"/>
-      <circle cx="40" cy="34" r="8.5" fill="#f7f3ed" stroke="${INK}" stroke-width="2"/>
-      <!-- Eyes -->
-      <circle cx="24" cy="34" r="3" fill="${INK}"/>
-      <circle cx="40" cy="34" r="3" fill="${INK}"/>
-      <circle cx="25" cy="33" r="1" fill="#ffffff"/>
-      <circle cx="41" cy="33" r="1" fill="#ffffff"/>
-      <!-- Beak -->
-      <polygon points="32,43 28.5,37.5 35.5,37.5" fill="#d97706" stroke="${INK}" stroke-width="1.9" stroke-linejoin="round"/>
+      <rect width="64" height="64" fill="#e5efe4"/>
+      <circle cx="32" cy="34" r="25" fill="#ffffff" opacity="0.28"/>
+      <!-- Varsity Sweater -->
+      <path d="M10 64 C11 52 19 48 32 48 C45 48 53 52 54 64 Z" fill="#2f6f5e" stroke="${INK}" stroke-width="2.4"/>
+      <path d="M25 49 Q32 55 39 49" fill="#ffffff" stroke="${INK}" stroke-width="2"/>
+      <!-- Bear Ears -->
+      <circle cx="16.5" cy="23" r="6" fill="#7c5640" stroke="${INK}" stroke-width="2.4"/>
+      <circle cx="47.5" cy="23" r="6" fill="#7c5640" stroke="${INK}" stroke-width="2.4"/>
+      <!-- Backwards Cap -->
+      <path d="M16 25 C17 14 23 10 32 10 C41 10 47 14 48 25 Z" fill="#18181b" stroke="${INK}" stroke-width="2.4"/>
+      <path d="M44 21 H54 C55.5 21 56 24.5 54 25 H44 Z" fill="#18181b" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+      <!-- Bear Head -->
+      <ellipse cx="32" cy="36" rx="18" ry="15.5" fill="#7c5640" stroke="${INK}" stroke-width="2.4"/>
+      <!-- Snout -->
+      <ellipse cx="32" cy="41.5" rx="8.5" ry="6.2" fill="#f3dcc4" stroke="${INK}" stroke-width="1.8"/>
+      <!-- Calm Eyes -->
+      <circle cx="24" cy="34" r="2.3" fill="${INK}"/>
+      <circle cx="40" cy="34" r="2.3" fill="${INK}"/>
+      <circle cx="24.8" cy="33.2" r="0.8" fill="#ffffff"/>
+      <circle cx="40.8" cy="33.2" r="0.8" fill="#ffffff"/>
+      <path d="M20.5 30.2 L27 31 M43.5 30.2 L37 31" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
+      <!-- Nose & Grin -->
+      <ellipse cx="32" cy="39.5" rx="3.1" ry="2.1" fill="${INK}"/>
+      <path d="M28.5 43.8 Q32 46.2 35.5 43.8" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
     `,
   },
   {
     id: 'taro',
-    name: 'Taro',
-    bg: '#e4e8f7',
+    name: 'Unit-07',
+    bg: '#e1e8f7',
     svg: `
-      <rect width="64" height="64" fill="#e4e8f7"/>
-      <!-- Bear Ears -->
-      <circle cx="17" cy="24" r="6.5" fill="#8b6248" stroke="${INK}" stroke-width="2.2"/>
-      <circle cx="47" cy="24" r="6.5" fill="#8b6248" stroke="${INK}" stroke-width="2.2"/>
-      <!-- Head -->
-      <ellipse cx="32" cy="39" rx="19.5" ry="17" fill="#8b6248" stroke="${INK}" stroke-width="2.2"/>
-      <!-- Ribbed Beanie -->
-      <path d="M14 29 C15 16 23 11 32 11 C41 11 49 16 50 29 Z" fill="#2563eb" stroke="${INK}" stroke-width="2.2"/>
-      <rect x="12.5" y="25" width="39" height="7" rx="3.5" fill="#1d4ed8" stroke="${INK}" stroke-width="2.2"/>
-      <line x1="22" y1="26" x2="22" y2="31" stroke="#93c5fd" stroke-width="1.4" opacity="0.6"/>
-      <line x1="32" y1="26" x2="32" y2="31" stroke="#93c5fd" stroke-width="1.4" opacity="0.6"/>
-      <line x1="42" y1="26" x2="42" y2="31" stroke="#93c5fd" stroke-width="1.4" opacity="0.6"/>
-      <!-- Snout -->
-      <ellipse cx="32" cy="44.5" rx="8.5" ry="6.5" fill="#f3dec8"/>
-      <!-- Eyes -->
-      <circle cx="24" cy="39" r="2.2" fill="${INK}"/>
-      <circle cx="40" cy="39" r="2.2" fill="${INK}"/>
-      <circle cx="24.7" cy="38.2" r="0.7" fill="#ffffff"/>
-      <circle cx="40.7" cy="38.2" r="0.7" fill="#ffffff"/>
-      <!-- Nose & Smile -->
-      <ellipse cx="32" cy="42.5" rx="3.1" ry="2.1" fill="${INK}"/>
-      <path d="M29 46 Q32 48.5 35 46" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+      <rect width="64" height="64" fill="#e1e8f7"/>
+      <circle cx="32" cy="34" r="25" fill="#ffffff" opacity="0.3"/>
+      <!-- Chassis Shoulders -->
+      <path d="M11 64 L14 51 H50 L53 64 Z" fill="#334155" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <rect x="25" y="54.5" width="14" height="5.5" rx="2" fill="#0f172a" stroke="${INK}" stroke-width="1.8"/>
+      <circle cx="29" cy="57.2" r="1.3" fill="#34d399"/>
+      <circle cx="35" cy="57.2" r="1.3" fill="#38bdf8"/>
+      <!-- Antenna -->
+      <line x1="32" y1="15" x2="32" y2="8.5" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="32" cy="7.5" r="3" fill="#10b981" stroke="${INK}" stroke-width="2"/>
+      <!-- Side Ear Bolts -->
+      <rect x="10" y="29" width="5.5" height="12" rx="2.5" fill="#64748b" stroke="${INK}" stroke-width="2.2"/>
+      <rect x="48.5" y="29" width="5.5" height="12" rx="2.5" fill="#64748b" stroke="${INK}" stroke-width="2.2"/>
+      <!-- Robot Head -->
+      <rect x="14.5" y="16" width="35" height="33" rx="10" fill="#cbd5e1" stroke="${INK}" stroke-width="2.4"/>
+      <path d="M42 17 H44 C47 17 48.5 19 48.5 22 V44 C48.5 47 47 48 44 48 H42 Z" fill="#94a3b8" opacity="0.55"/>
+      <!-- Glowing Visor Screen -->
+      <rect x="19" y="23.5" width="26" height="16" rx="5.5" fill="#0f172a" stroke="${INK}" stroke-width="2.2"/>
+      <!-- LED Eyes -->
+      <rect x="23.5" y="28.5" width="5" height="6" rx="2.2" fill="#34d399"/>
+      <rect x="35.5" y="28.5" width="5" height="6" rx="2.2" fill="#34d399"/>
+      <!-- Speaker Mouth -->
+      <line x1="25" y1="43.5" x2="39" y2="43.5" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
     `,
   },
   {
     id: 'milo',
     name: 'Milo',
-    bg: '#e2f1ec',
+    bg: '#dff0eb',
     svg: `
-      <rect width="64" height="64" fill="#e2f1ec"/>
-      <!-- Hoodie -->
-      <path d="M13 64 C14 53 21 49 32 49 C43 49 50 53 51 64 Z" fill="#27272a" stroke="${INK}" stroke-width="2.2"/>
+      <rect width="64" height="64" fill="#dff0eb"/>
+      <circle cx="32" cy="34" r="25" fill="#ffffff" opacity="0.3"/>
+      <!-- Dark Street Hoodie -->
+      <path d="M10 64 C11 52 19 48 32 48 C45 48 53 52 54 64 Z" fill="#18181b" stroke="${INK}" stroke-width="2.4"/>
+      <path d="M25 49 L32 56 L39 49" fill="#059669" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
       <!-- Headphone Band -->
-      <path d="M14 35 C14 17 22 12 32 12 C42 12 50 17 50 35" fill="none" stroke="#059669" stroke-width="4.5" stroke-linecap="round"/>
-      <path d="M14 35 C14 17 22 12 32 12 C42 12 50 17 50 35" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linecap="round"/>
-      <!-- Face -->
-      <circle cx="32" cy="35" r="15.5" fill="#f7d7be" stroke="${INK}" stroke-width="2.2"/>
-      <!-- Hair -->
-      <path d="M16.5 32 C17 20 24 16 33 16 C42 16 47.5 22 47.5 31 C43 26 37 25 31 27 C26 24 20 27 16.5 32 Z" fill="#27272a" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
-      <!-- Ear Cups -->
-      <rect x="11" y="30" width="6.5" height="12" rx="3.2" fill="#059669" stroke="${INK}" stroke-width="2"/>
-      <rect x="46.5" y="30" width="6.5" height="12" rx="3.2" fill="#059669" stroke="${INK}" stroke-width="2"/>
-      <!-- Eyes & Grin -->
-      <circle cx="26.5" cy="35.5" r="2" fill="${INK}"/>
-      <circle cx="37.5" cy="35.5" r="2" fill="${INK}"/>
-      <path d="M27.5 41.5 Q32 45 36.5 41.5" fill="none" stroke="${INK}" stroke-width="1.9" stroke-linecap="round"/>
-      <ellipse cx="22.5" cy="39.5" rx="2.2" ry="1.2" fill="#ee9b8c" opacity="0.6"/>
-      <ellipse cx="41.5" cy="39.5" rx="2.2" ry="1.2" fill="#ee9b8c" opacity="0.6"/>
+      <path d="M14 35 C14 16 21 11 32 11 C43 11 50 16 50 35" fill="none" stroke="#059669" stroke-width="4.8" stroke-linecap="round"/>
+      <path d="M14 35 C14 16 21 11 32 11 C43 11 50 16 50 35" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
+      <!-- Neck & Stylized Face -->
+      <rect x="27" y="43" width="10" height="8" rx="3" fill="#e8be9e" stroke="${INK}" stroke-width="2"/>
+      <path d="M18 33 C18 22 24 18 32 18 C40 18 46 22 46 33 C46 42 40 48 32 48 C24 48 18 42 18 33 Z" fill="#f7d4b6" stroke="${INK}" stroke-width="2.4"/>
+      <!-- Stylized Messy Hair -->
+      <path d="M17 31 C17 19 24 14 33 14 C42 14 47.5 20 47.5 30 C43 24 37 23 31 26 C26 23 21 26 17 31 Z" fill="#1f242d" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+      <!-- Headphones Cups -->
+      <rect x="11" y="29" width="6.5" height="12.5" rx="3.2" fill="#10b981" stroke="${INK}" stroke-width="2.2"/>
+      <rect x="46.5" y="29" width="6.5" height="12.5" rx="3.2" fill="#10b981" stroke="${INK}" stroke-width="2.2"/>
+      <!-- Expressive Eyes & Confident Smirk -->
+      <circle cx="26.5" cy="34.5" r="2.1" fill="${INK}"/>
+      <circle cx="37.5" cy="34.5" r="2.1" fill="${INK}"/>
+      <path d="M23.5 30.8 H29 M35 30.8 H40.5" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
+      <path d="M27.5 41.5 Q32.5 44.5 37 40.8" fill="none" stroke="${INK}" stroke-width="2.1" stroke-linecap="round"/>
     `,
   },
   {
     id: 'sora',
     name: 'Sora',
-    bg: '#f6e8e2',
+    bg: '#f5e6e0',
     svg: `
-      <rect width="64" height="64" fill="#f6e8e2"/>
-      <!-- Sweater -->
-      <path d="M14 64 C15 53 22 49 32 49 C42 49 49 53 50 64 Z" fill="#9d435b" stroke="${INK}" stroke-width="2.2"/>
-      <!-- Hair Back -->
-      <path d="M15 35 C15 21 22 17 32 17 C42 17 49 21 49 35 L48 48 C43 50 21 50 16 48 Z" fill="#2b211f" stroke="${INK}" stroke-width="2.2"/>
+      <rect width="64" height="64" fill="#f5e6e0"/>
+      <circle cx="32" cy="34" r="25" fill="#ffffff" opacity="0.3"/>
+      <!-- Jacket & Collar -->
+      <path d="M11 64 C12 52 20 48 32 48 C44 48 52 52 53 64 Z" fill="#9d435b" stroke="${INK}" stroke-width="2.4"/>
+      <path d="M26 49 L32 57 L38 49" fill="#ffffff" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      <!-- Sharp Bob Hair -->
+      <path d="M14.5 35 C14.5 20 22 16 32 16 C42 16 49.5 20 49.5 35 L48 48 C42 50 22 50 16 48 Z" fill="#231c1b" stroke="${INK}" stroke-width="2.4"/>
       <!-- Face -->
-      <circle cx="32" cy="36" r="14.5" fill="#fae0c8" stroke="${INK}" stroke-width="2.2"/>
+      <path d="M19 34 C19 24 24.5 20 32 20 C39.5 20 45 24 45 34 C45 42.5 39.5 47.5 32 47.5 C24.5 47.5 19 42.5 19 34 Z" fill="#fae0c8" stroke="${INK}" stroke-width="2.2"/>
       <!-- Bangs -->
-      <path d="M18 31 C20 22 26 20 32 21 C38 20 44 22 46 31 C41 27 36 27 32 29 C28 27 23 27 18 31 Z" fill="#2b211f"/>
-      <!-- Beret -->
-      <path d="M15 24 C16 14 27 10 41 13 C48 15 51 19 47 24 C39 22 23 22 15 24 Z" fill="#c25e34" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M32 11 L34 8" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
-      <!-- Glasses -->
-      <rect x="21" y="33" width="9" height="6.5" rx="2.5" fill="#ffffff" fill-opacity="0.45" stroke="${INK}" stroke-width="1.8"/>
-      <rect x="34" y="33" width="9" height="6.5" rx="2.5" fill="#ffffff" fill-opacity="0.45" stroke="${INK}" stroke-width="1.8"/>
-      <line x1="30" y1="36" x2="34" y2="36" stroke="${INK}" stroke-width="1.8"/>
-      <!-- Eyes & Smile -->
-      <circle cx="25.5" cy="36.2" r="1.7" fill="${INK}"/>
-      <circle cx="38.5" cy="36.2" r="1.7" fill="${INK}"/>
-      <path d="M28.5 42.5 Q32 45.2 35.5 42.5" fill="none" stroke="${INK}" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M18.5 30 C21 21 27 19 32 20.5 C37 19 43 21 45.5 30 C40.5 26 36 26 32 28 C28 26 23.5 26 18.5 30 Z" fill="#231c1b"/>
+      <!-- Stylized Beret -->
+      <path d="M14 23 C15 12 27 8.5 42 11.5 C49.5 13 52 17.5 48 23 C39 20.5 23 20.5 14 23 Z" fill="#c25e34" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M32 9.5 L34 6.5" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>
+      <!-- Stylish Square Glasses -->
+      <rect x="20.5" y="31.5" width="9.5" height="6.8" rx="2.2" fill="#ffffff" fill-opacity="0.5" stroke="${INK}" stroke-width="2"/>
+      <rect x="34" y="31.5" width="9.5" height="6.8" rx="2.2" fill="#ffffff" fill-opacity="0.5" stroke="${INK}" stroke-width="2"/>
+      <line x1="30" y1="34.8" x2="34" y2="34.8" stroke="${INK}" stroke-width="2"/>
+      <circle cx="25.2" cy="34.9" r="1.8" fill="${INK}"/>
+      <circle cx="38.8" cy="34.9" r="1.8" fill="${INK}"/>
+      <path d="M28.5 41.8 Q32 44.5 35.5 41.8" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>
     `,
   },
   {
     id: 'zuri',
-    name: 'Zuri',
-    bg: '#dfe6f3',
+    name: 'Astro',
+    bg: '#dce3f4',
     svg: `
-      <rect width="64" height="64" fill="#dfe6f3"/>
-      <!-- Spacesuit Shoulders -->
-      <path d="M12 64 C13 52 20 48 32 48 C44 48 51 52 52 64 Z" fill="#f8fafc" stroke="${INK}" stroke-width="2.2"/>
-      <rect x="25" y="54" width="14" height="6" rx="2" fill="#e2e8f0" stroke="${INK}" stroke-width="1.6"/>
-      <circle cx="29" cy="57" r="1.3" fill="#059669"/>
-      <circle cx="35" cy="57" r="1.3" fill="#f59e0b"/>
-      <!-- Antenna -->
-      <line x1="32" y1="13" x2="32" y2="7" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
-      <circle cx="32" cy="6.5" r="2.8" fill="#059669" stroke="${INK}" stroke-width="1.8"/>
-      <!-- Helmet -->
-      <circle cx="32" cy="33" r="19" fill="#ffffff" stroke="${INK}" stroke-width="2.2"/>
-      <!-- Dark Visor -->
-      <rect x="17.5" y="22.5" width="29" height="19.5" rx="9.5" fill="#1e293b" stroke="${INK}" stroke-width="2"/>
-      <!-- Visor Gloss -->
-      <path d="M22 27.5 Q26 25 31 26" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" opacity="0.65"/>
-      <!-- Happy LED Eyes -->
-      <path d="M23.5 33 Q26 30 28.5 33" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round"/>
-      <path d="M35.5 33 Q38 30 40.5 33" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round"/>
-      <path d="M29.5 36.8 Q32 38.8 34.5 36.8" fill="none" stroke="#34d399" stroke-width="1.9" stroke-linecap="round"/>
+      <rect width="64" height="64" fill="#dce3f4"/>
+      <circle cx="32" cy="34" r="25" fill="#ffffff" opacity="0.28"/>
+      <!-- Flight Suit -->
+      <path d="M10 64 C11 52 19 48 32 48 C45 48 53 52 54 64 Z" fill="#f8fafc" stroke="${INK}" stroke-width="2.4"/>
+      <path d="M20 50 Q32 55 44 50" fill="none" stroke="#4f46e5" stroke-width="3.2" stroke-linecap="round"/>
+      <rect x="25" y="55" width="14" height="6" rx="2" fill="#e2e8f0" stroke="${INK}" stroke-width="1.8"/>
+      <circle cx="29" cy="58" r="1.3" fill="#4f46e5"/>
+      <circle cx="35" cy="58" r="1.3" fill="#f59e0b"/>
+      <!-- Helmet Ear Pods -->
+      <rect x="10.5" y="27.5" width="5" height="12" rx="2.5" fill="#4f46e5" stroke="${INK}" stroke-width="2.2"/>
+      <rect x="48.5" y="27.5" width="5" height="12" rx="2.5" fill="#4f46e5" stroke="${INK}" stroke-width="2.2"/>
+      <!-- Helmet Shell -->
+      <circle cx="32" cy="32.5" r="19" fill="#ffffff" stroke="${INK}" stroke-width="2.4"/>
+      <!-- Reflective Gold-Dark Cyber Visor -->
+      <rect x="17" y="21.5" width="30" height="20.5" rx="9.5" fill="#1e1b4b" stroke="${INK}" stroke-width="2.2"/>
+      <path d="M22 26.5 Q27 23.8 34 25" fill="none" stroke="#818cf8" stroke-width="2.2" stroke-linecap="round" opacity="0.8"/>
+      <!-- Cool Cyber Eyes -->
+      <path d="M23 32.5 Q26 29.5 29 32.5" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M35 32.5 Q38 29.5 41 32.5" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M29.5 36.8 Q32 39 34.5 36.8" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
     `,
   },
 ];
