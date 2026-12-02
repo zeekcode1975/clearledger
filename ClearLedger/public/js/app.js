@@ -1616,10 +1616,6 @@ function openSalaryModal(existing = null) {
       <div class="summary-strip">
         <div><span>Total Earnings</span><strong id="sal-prev-gross">${escapeHtml(money(0))}</strong></div>
         <div><span>Total Deduction</span><strong id="sal-prev-ded" class="text-crimson">${escapeHtml(money(0))}</strong></div>
-        <div><span>Net Pay</span><strong id="sal-prev-net" class="text-emerald">${escapeHtml(money(0))}</strong></div>
-      </div>
-      <div class="summary-strip" style="margin-top:8px;">
-        <div><span>Total Bonus</span><strong id="sal-prev-bonus">${escapeHtml(money(0))}</strong></div>
         <div><span>Final Pay</span><strong id="sal-prev-final" class="text-emerald">${escapeHtml(money(0))}</strong></div>
       </div>
 
@@ -1680,13 +1676,10 @@ function openSalaryModal(existing = null) {
       const rate = Number(form.elements[el.dataset.hint].value) || 0;
       el.textContent = rate ? `× ${factor} = ${money(rate * factor)}${days > 0 ? '' : ' (enter Days)'}` : '';
     });
-    document.getElementById('sal-prev-gross').textContent = money(t.earnings);
+    document.getElementById('sal-prev-gross').textContent = money(t.earnings + t.bonus);
     document.getElementById('sal-prev-ded').textContent = money(t.deductions);
-    document.getElementById('sal-prev-net').textContent = money(t.net);
-    document.getElementById('sal-prev-bonus').textContent = money(t.bonus);
     document.getElementById('sal-prev-final').textContent = money(t.final);
   };
-  form.addEventListener('input', recalc);
   recalc();
   document.getElementById('sal-cancel').addEventListener('click', closeModal);
 
