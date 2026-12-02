@@ -1680,10 +1680,13 @@ function openSalaryModal(existing = null) {
       const rate = Number(form.elements[el.dataset.hint].value) || 0;
       el.textContent = rate ? `× ${factor} = ${money(rate * factor)}${days > 0 ? '' : ' (enter Days)'}` : '';
     });
-    document.getElementById('sal-prev-gross').textContent = money(t.earnings + t.bonus);
+    document.getElementById('sal-prev-gross').textContent = money(t.earnings);
     document.getElementById('sal-prev-ded').textContent = money(t.deductions);
+    document.getElementById('sal-prev-net').textContent = money(t.net);
+    document.getElementById('sal-prev-bonus').textContent = money(t.bonus);
     document.getElementById('sal-prev-final').textContent = money(t.final);
   };
+  form.addEventListener('input', recalc);
   recalc();
   document.getElementById('sal-cancel').addEventListener('click', closeModal);
 
