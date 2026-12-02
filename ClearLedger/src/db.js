@@ -34,6 +34,7 @@ export function initDatabase(customPath = process.env.CLEARLEDGER_DB_PATH || DB_
       email TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
       avatar TEXT NOT NULL DEFAULT '',
+      google_id TEXT NOT NULL DEFAULT '',
       currency TEXT NOT NULL DEFAULT 'PHP',
       pay_frequency TEXT NOT NULL DEFAULT 'Semi-Monthly',
       savings_goal_pct REAL NOT NULL DEFAULT 20,
@@ -94,6 +95,9 @@ export function initDatabase(customPath = process.env.CLEARLEDGER_DB_PATH || DB_
   const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
   if (!userCols.includes('avatar')) {
     db.exec("ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT '';");
+  }
+  if (!userCols.includes('google_id')) {
+    db.exec("ALTER TABLE users ADD COLUMN google_id TEXT NOT NULL DEFAULT '';");
   }
 
   // Assign deterministic default cartoon avatars to any legacy users without one

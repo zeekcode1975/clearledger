@@ -1,4 +1,5 @@
 import http from 'node:http';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +10,7 @@ import {
   createSession,
   deleteSession,
   cleanupExpiredSessions,
+  parseCookies,
   getAuthenticatedUser,
   buildSessionCookie,
   buildClearSessionCookie,
@@ -106,9 +108,27 @@ function getMonthKey(date = new Date()) {
 const AVATAR_IDS = ['mochi', 'koda', 'pebble', 'pip', 'boba', 'nori', 'taro', 'milo', 'sora', 'zuri'];
 const ALLOWED_AVATARS = new Set(AVATAR_IDS);
 const DEMO_EMAIL = 'demo@clearledger.app';
+const OAUTH_STATE_COOKIE = 'cl_oauth_state';
 
 function pickRandomAvatar() {
   return AVATAR_IDS[Math.floor(Math.random() * AVATAR_IDS.length)];
+}
+
+function getGoogleConfig() {
+  const clientId = String(process.env.GOOGLE_CLIENT_ID || '').trim();
+  const clientSecret = String(process.env.GOOGLE_CLIENT_SECRET || '').trim();
+  return { clientId, clientSecret, enabled: Boolean(clientId && clientSecret) };
+}
+
+function sendRedirect(res, location, extraHeaders = {}) {
+  res.writeHead(302, { Location: location, 'Cache-Control': 'no-store', ...extraHeaders });
+  res.end();
+}
+
+function getRequestOrigin(req, urlObj) {
+  const proto = String(req.headers['x-forwarded-proto'] || urlObj.protocol.replace(':', '') || 'http').split(',')[0].trim();
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || urlObj.host || `127.0.0.1:${PORT}`).split(',')[0].trim();
+  return `${proto}://${host}`;
 }
 
 function safeUser(row) {
@@ -117,6 +137,7 @@ function safeUser(row) {
     full_name: row.full_name,
     email: row.email,
     avatar: ALLOWED_AVATARS.has(row.avatar) ? row.avatar : AVATAR_IDS[(Number(row.id) || 0) % AVATAR_IDS.length],
+    google_linked: Boolean(row.google_id),
     currency: row.currency,
     pay_frequency: row.pay_frequency,
     savings_goal_pct: row.savings_goal_pct,
@@ -322,7 +343,110 @@ async function handleApi(req, res, urlObj) {
   // --- Public Auth Routes ---
   if (pathname === '/api/auth/me' && method === 'GET') {
     const auth = getAuthenticatedUser(db, req);
-    return sendJson(res, 200, { authenticated: Boolean(auth), user: auth ? auth.user : null });
+    return sendJson(res, 200, {
+      authenticated: Boolean(auth),
+      user: auth ? auth.user : null,
+      google_enabled: getGoogleConfig().enabled,
+    });
+  }
+
+  // Google OAuth 2.0 — Start Redirect
+  if (pathname === '/api/auth/google' && method === 'GET') {
+    const g = getGoogleConfig();
+    if (!g.enabled) {
+      return sendRedirect(res, '/?auth_error=google_not_configured');
+    }
+    const state = crypto.randomBytes(24).toString('hex');
+    const origin = getRequestOrigin(req, urlObj);
+    const redirectUri = `${origin}/api/auth/google/callback`;
+    const params = new URLSearchParams({
+      client_id: g.clientId,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      scope: 'openid email profile',
+      state,
+      prompt: 'select_account',
+    });
+    const secureFlag = origin.startsWith('https://') ? '; Secure' : '';
+    const stateCookie = `${OAUTH_STATE_COOKIE}=${state}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${secureFlag}`;
+    return sendRedirect(res, `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`, {
+      'Set-Cookie': stateCookie,
+    });
+  }
+
+  // Google OAuth 2.0 — Callback
+  if (pathname === '/api/auth/google/callback' && method === 'GET') {
+    const g = getGoogleConfig();
+    const origin = getRequestOrigin(req, urlObj);
+    const secureFlag = origin.startsWith('https://') ? '; Secure' : '';
+    const clearStateCookie = `${OAUTH_STATE_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag}`;
+
+    if (!g.enabled) {
+      return sendRedirect(res, '/?auth_error=google_not_configured', { 'Set-Cookie': clearStateCookie });
+    }
+    if (searchParams.get('error')) {
+      return sendRedirect(res, '/?auth_error=google_cancelled', { 'Set-Cookie': clearStateCookie });
+    }
+
+    const code = String(searchParams.get('code') || '').trim();
+    const state = String(searchParams.get('state') || '').trim();
+    const cookieState = parseCookies(req)[OAUTH_STATE_COOKIE] || '';
+    if (!code || !state || !cookieState || state !== cookieState) {
+      return sendRedirect(res, '/?auth_error=google_state', { 'Set-Cookie': clearStateCookie });
+    }
+
+    try {
+      const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          code,
+          client_id: g.clientId,
+          client_secret: g.clientSecret,
+          redirect_uri: `${origin}/api/auth/google/callback`,
+          grant_type: 'authorization_code',
+        }),
+      });
+      const tokenJson = await tokenRes.json();
+      if (!tokenRes.ok || !tokenJson.access_token) {
+        return sendRedirect(res, '/?auth_error=google_token', { 'Set-Cookie': clearStateCookie });
+      }
+
+      const infoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: `Bearer ${tokenJson.access_token}` },
+      });
+      const profile = await infoRes.json();
+      const googleId = String(profile.sub || '').trim();
+      const email = String(profile.email || '').trim().toLowerCase();
+      const verified = profile.email_verified !== false;
+      if (!infoRes.ok || !googleId || !email || !verified) {
+        return sendRedirect(res, '/?auth_error=google_profile', { 'Set-Cookie': clearStateCookie });
+      }
+
+      const rawName = String(profile.name || '').trim();
+      const fullName = rawName.length >= 2 ? rawName : email.split('@')[0] || 'ClearLedger User';
+
+      let userRow = db.prepare('SELECT * FROM users WHERE google_id = ?').get(googleId);
+      if (!userRow) {
+        userRow = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+        if (userRow) {
+          db.prepare('UPDATE users SET google_id = ? WHERE id = ?').run(googleId, userRow.id);
+        } else {
+          const randomSecret = crypto.randomBytes(32).toString('hex');
+          const ins = db
+            .prepare('INSERT INTO users (full_name, email, password_hash, avatar, google_id, currency) VALUES (?, ?, ?, ?, ?, ?)')
+            .run(fullName, email, hashPassword(randomSecret), pickRandomAvatar(), googleId, 'PHP');
+          userRow = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(ins.lastInsertRowid));
+        }
+      }
+
+      const session = createSession(db, userRow.id);
+      return sendRedirect(res, '/', {
+        'Set-Cookie': [clearStateCookie, buildSessionCookie(session.token)],
+      });
+    } catch {
+      return sendRedirect(res, '/?auth_error=google_failed', { 'Set-Cookie': clearStateCookie });
+    }
   }
 
   if (pathname === '/api/auth/register' && method === 'POST') {

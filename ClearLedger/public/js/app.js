@@ -95,6 +95,7 @@ const PAYSLIP_FIELDS = {
 // ============================================================================
 const state = {
   user: null,
+  googleEnabled: false,
   activeView: 'dashboard',
   selectedMonth: currentMonthStr(),
   dashboard: null,
@@ -1676,6 +1677,7 @@ function renderProfileView() {
           <div class="profile-hero-meta">
             <div class="profile-name-row">
               <h3>${escapeHtml(u.full_name)}</h3>
+              ${u.google_linked ? '<span class="badge badge-indigo">Google Connected</span>' : ''}
               ${isDemo ? '<span class="badge badge-neutral">Demo Account</span>' : ''}
             </div>
             <p>${escapeHtml(u.email)} · Member since ${escapeHtml(memberSince)}</p>
@@ -2348,6 +2350,21 @@ function bindEvents() {
     });
   });
 
+  // Continue with Google OAuth
+  const googleAuthBtn = document.getElementById('google-auth-btn');
+  if (googleAuthBtn) {
+    googleAuthBtn.addEventListener('click', () => {
+      els.authError.classList.add('hidden');
+      if (!state.googleEnabled) {
+        els.authError.textContent =
+          `Google Sign-In isn't configured yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Cloudflare (or env) with redirect URI ${window.location.origin}/api/auth/google/callback`;
+        els.authError.classList.remove('hidden');
+        return;
+      }
+      window.location.href = '/api/auth/google';
+    });
+  }
+
   // Demo Sign In
   els.demoLoginBtn.addEventListener('click', async () => {
     els.authError.classList.add('hidden');
@@ -2485,10 +2502,28 @@ async function boot() {
 
   try {
     const me = await apiRequest('/api/auth/me');
+    state.googleEnabled = Boolean(me.google_enabled);
     if (me.authenticated && me.user) {
       await enterApp(me.user);
     } else {
       showAuth();
+      const params = new URLSearchParams(window.location.search);
+      const authErr = params.get('auth_error');
+      if (authErr) {
+        const messages = {
+          google_not_configured: `Google Sign-In isn't configured yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET with redirect URI ${window.location.origin}/api/auth/google/callback`,
+          google_cancelled: 'Google sign-in was cancelled.',
+          google_state: 'Google sign-in session expired. Please try again.',
+          google_token: 'Could not verify Google login. Check your Google Client ID, Client Secret, and Redirect URI.',
+          google_profile: 'Google account email must be verified to sign in.',
+          google_failed: 'Google sign-in failed. Please try again.',
+        };
+        els.authError.textContent = messages[authErr] || 'Google sign-in could not be completed.';
+        els.authError.classList.remove('hidden');
+        params.delete('auth_error');
+        const cleanUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+        window.history.replaceState({}, '', cleanUrl);
+      }
     }
   } catch {
     showAuth();

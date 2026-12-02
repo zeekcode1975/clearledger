@@ -74,7 +74,7 @@ export function getAuthenticatedUser(db, req) {
 
   const row = db
     .prepare(
-      `SELECT u.id, u.full_name, u.email, u.avatar, u.currency, u.pay_frequency, u.savings_goal_pct, u.created_at, s.expires_at
+      `SELECT u.id, u.full_name, u.email, u.avatar, u.google_id, u.currency, u.pay_frequency, u.savings_goal_pct, u.created_at, s.expires_at
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token = ?`
@@ -94,6 +94,7 @@ export function getAuthenticatedUser(db, req) {
       full_name: row.full_name,
       email: row.email,
       avatar: row.avatar || 'mochi',
+      google_linked: Boolean(row.google_id),
       currency: row.currency,
       pay_frequency: row.pay_frequency,
       savings_goal_pct: row.savings_goal_pct,

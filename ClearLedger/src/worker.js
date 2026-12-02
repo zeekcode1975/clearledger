@@ -15,26 +15,45 @@ const ALLOWED_CURRENCIES = new Set(['PHP', 'USD', 'EUR', 'GBP', 'SGD', 'AUD', 'C
 const AVATAR_IDS = ['mochi', 'koda', 'pebble', 'pip', 'boba', 'nori', 'taro', 'milo', 'sora', 'zuri'];
 const ALLOWED_AVATARS = new Set(AVATAR_IDS);
 const DEMO_EMAIL = 'demo@clearledger.app';
+const OAUTH_STATE_COOKIE = 'cl_oauth_state';
 const MONTH_RX = /^\d{4}-\d{2}$/;
 const ISO_DATE_RX = /^\d{4}-\d{2}-\d{2}$/;
 
-let avatarColumnReady = false;
+let userColumnsReady = false;
 
 function pickRandomAvatar() {
   return AVATAR_IDS[Math.floor(Math.random() * AVATAR_IDS.length)];
 }
 
 async function ensureAvatarColumn(db) {
-  if (avatarColumnReady) return;
+  if (userColumnsReady) return;
   try {
     const cols = await db.prepare('PRAGMA table_info(users)').all();
-    if (!cols.some((c) => c.name === 'avatar')) {
+    const names = new Set(cols.map((c) => c.name));
+    if (!names.has('avatar')) {
       await db.prepare("ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT ''").run();
     }
-    avatarColumnReady = true;
+    if (!names.has('google_id')) {
+      await db.prepare("ALTER TABLE users ADD COLUMN google_id TEXT NOT NULL DEFAULT ''").run();
+    }
+    userColumnsReady = true;
   } catch {
-    avatarColumnReady = true;
+    userColumnsReady = true;
   }
+}
+
+function getGoogleConfig(env) {
+  const clientId = String(env?.GOOGLE_CLIENT_ID || '').trim();
+  const clientSecret = String(env?.GOOGLE_CLIENT_SECRET || '').trim();
+  return { clientId, clientSecret, enabled: Boolean(clientId && clientSecret) };
+}
+
+function sendRedirect(location, cookies = []) {
+  const headers = new Headers({ Location: location, 'Cache-Control': 'no-store' });
+  for (const c of cookies) {
+    if (c) headers.append('Set-Cookie', c);
+  }
+  return new Response(null, { status: 302, headers });
 }
 
 const encoder = new TextEncoder();
@@ -140,7 +159,7 @@ async function getAuthenticatedUser(db, req) {
   await ensureAvatarColumn(db);
   const row = await db
     .prepare(
-      `SELECT u.id, u.full_name, u.email, u.avatar, u.currency, u.pay_frequency, u.savings_goal_pct, u.created_at, s.expires_at
+      `SELECT u.id, u.full_name, u.email, u.avatar, u.google_id, u.currency, u.pay_frequency, u.savings_goal_pct, u.created_at, s.expires_at
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token = ?`
@@ -216,6 +235,7 @@ function safeUser(row) {
     full_name: row.full_name,
     email: row.email,
     avatar: ALLOWED_AVATARS.has(row.avatar) ? row.avatar : AVATAR_IDS[(Number(row.id) || 0) % AVATAR_IDS.length],
+    google_linked: Boolean(row.google_id),
     currency: row.currency,
     pay_frequency: row.pay_frequency,
     savings_goal_pct: row.savings_goal_pct,
@@ -498,7 +518,7 @@ async function buildDashboardData(db, userId, selectedMonth) {
 // ============================================================================
 // 6. API ROUTER
 // ============================================================================
-async function handleApi(req, urlObj, db) {
+async function handleApi(req, urlObj, db, env) {
   const { pathname, searchParams } = urlObj;
   const method = req.method;
   const secure = urlObj.protocol === 'https:';
@@ -506,7 +526,97 @@ async function handleApi(req, urlObj, db) {
   // --- Public Auth Routes ---
   if (pathname === '/api/auth/me' && method === 'GET') {
     const auth = await getAuthenticatedUser(db, req);
-    return sendJson(200, { authenticated: Boolean(auth), user: auth ? auth.user : null });
+    return sendJson(200, {
+      authenticated: Boolean(auth),
+      user: auth ? auth.user : null,
+      google_enabled: getGoogleConfig(env).enabled,
+    });
+  }
+
+  // Google OAuth 2.0 — Start Redirect
+  if (pathname === '/api/auth/google' && method === 'GET') {
+    const g = getGoogleConfig(env);
+    if (!g.enabled) return sendRedirect('/?auth_error=google_not_configured');
+    const state = toHex(crypto.getRandomValues(new Uint8Array(24)));
+    const redirectUri = `${urlObj.origin}/api/auth/google/callback`;
+    const params = new URLSearchParams({
+      client_id: g.clientId,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      scope: 'openid email profile',
+      state,
+      prompt: 'select_account',
+    });
+    const stateCookie = `${OAUTH_STATE_COOKIE}=${state}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${secure ? '; Secure' : ''}`;
+    return sendRedirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`, [stateCookie]);
+  }
+
+  // Google OAuth 2.0 — Callback
+  if (pathname === '/api/auth/google/callback' && method === 'GET') {
+    await ensureAvatarColumn(db);
+    const g = getGoogleConfig(env);
+    const clearStateCookie = `${OAUTH_STATE_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure ? '; Secure' : ''}`;
+
+    if (!g.enabled) return sendRedirect('/?auth_error=google_not_configured', [clearStateCookie]);
+    if (searchParams.get('error')) return sendRedirect('/?auth_error=google_cancelled', [clearStateCookie]);
+
+    const code = String(searchParams.get('code') || '').trim();
+    const state = String(searchParams.get('state') || '').trim();
+    const cookieState = parseCookies(req)[OAUTH_STATE_COOKIE] || '';
+    if (!code || !state || !cookieState || state !== cookieState) {
+      return sendRedirect('/?auth_error=google_state', [clearStateCookie]);
+    }
+
+    try {
+      const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          code,
+          client_id: g.clientId,
+          client_secret: g.clientSecret,
+          redirect_uri: `${urlObj.origin}/api/auth/google/callback`,
+          grant_type: 'authorization_code',
+        }),
+      });
+      const tokenJson = await tokenRes.json();
+      if (!tokenRes.ok || !tokenJson.access_token) {
+        return sendRedirect('/?auth_error=google_token', [clearStateCookie]);
+      }
+
+      const infoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: `Bearer ${tokenJson.access_token}` },
+      });
+      const profile = await infoRes.json();
+      const googleId = String(profile.sub || '').trim();
+      const email = String(profile.email || '').trim().toLowerCase();
+      const verified = profile.email_verified !== false;
+      if (!infoRes.ok || !googleId || !email || !verified) {
+        return sendRedirect('/?auth_error=google_profile', [clearStateCookie]);
+      }
+
+      const rawName = String(profile.name || '').trim();
+      const fullName = rawName.length >= 2 ? rawName : email.split('@')[0] || 'ClearLedger User';
+
+      let userRow = await db.prepare('SELECT * FROM users WHERE google_id = ?').get(googleId);
+      if (!userRow) {
+        userRow = await db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+        if (userRow) {
+          await db.prepare('UPDATE users SET google_id = ? WHERE id = ?').run(googleId, userRow.id);
+        } else {
+          const randomSecret = toHex(crypto.getRandomValues(new Uint8Array(32)));
+          const ins = await db
+            .prepare('INSERT INTO users (full_name, email, password_hash, avatar, google_id, currency) VALUES (?, ?, ?, ?, ?, ?)')
+            .run(fullName, email, await hashPassword(randomSecret), pickRandomAvatar(), googleId, 'PHP');
+          userRow = await db.prepare('SELECT * FROM users WHERE id = ?').get(Number(ins.lastInsertRowid));
+        }
+      }
+
+      const session = await createSession(db, userRow.id);
+      return sendRedirect('/', [clearStateCookie, buildSessionCookie(session.token, secure)]);
+    } catch {
+      return sendRedirect('/?auth_error=google_failed', [clearStateCookie]);
+    }
   }
 
   if (pathname === '/api/auth/register' && method === 'POST') {
@@ -820,7 +930,7 @@ export default {
         if (!env.DB) {
           return sendJson(500, { error: 'Database not connected: missing D1 binding "DB".' });
         }
-        return await handleApi(request, url, makeDb(env.DB));
+        return await handleApi(request, url, makeDb(env.DB), env);
       }
       if (env.ASSETS) return env.ASSETS.fetch(request);
       return new Response('Not Found', { status: 404 });
