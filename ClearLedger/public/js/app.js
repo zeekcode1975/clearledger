@@ -1680,6 +1680,10 @@ function openSalaryModal(existing = null) {
     document.getElementById('sal-prev-ded').textContent = money(t.deductions);
     document.getElementById('sal-prev-final').textContent = money(t.final);
   };
+
+    form.addEventListener('input', recalc);
+    form.addEventListener('change', recalc);
+  
   recalc();
   document.getElementById('sal-cancel').addEventListener('click', closeModal);
 
