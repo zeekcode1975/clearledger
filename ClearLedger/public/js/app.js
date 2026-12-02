@@ -604,8 +604,10 @@ async function refreshAllData() {
 
   // Sidebar alert badges
   const overdueCount = state.loans.filter((l) => l.status === 'Overdue').length;
-  els.navOverdueBadge.textContent = String(overdueCount);
-  els.navOverdueBadge.classList.toggle('hidden', overdueCount === 0);
+  if (els.navOverdueBadge) {
+    els.navOverdueBadge.textContent = String(overdueCount);
+    els.navOverdueBadge.classList.toggle('hidden', overdueCount === 0);
+  }
 
   // The Penalties & Interest sidebar item (and its badge) was removed; keep this safe if the badge is missing
   if (els.navUnpaidBadge) {
