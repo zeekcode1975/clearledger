@@ -15,13 +15,9 @@
       "database_name": "clearledger",
       "database_id": "3cc3745a-2b82-4718-bf1b-364bab19bb5a"
     }
-  ]
-{
-  // ...
+  ],
   "vars": {
     "GOOGLE_CLIENT_ID": "640972749580-citme1lo6hu3uevgiekc8ulpnlmd86nn.apps.googleusercontent.com",
     "GOOGLE_SECRET_ID": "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"
-  },
-  // ...
-}
+  }
 }
