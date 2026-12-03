@@ -1,5 +1,0 @@
-# Keep your real financial data out of GitHub
-data/
-node_modules/
-.wrangler/
-.dev.vars
