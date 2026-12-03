@@ -18,6 +18,6 @@
   ],
   "vars": {
     "GOOGLE_CLIENT_ID": "640972749580-citme1lo6hu3uevgiekc8ulpnlmd86nn.apps.googleusercontent.com",
-    "GOOGLE_SECRET_ID": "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"
+    "GOOGLE_CLIENT_SECRET": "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"
   }
 }
