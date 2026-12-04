@@ -1410,3 +1410,6 @@ if (isMain) {
     console.log(`ClearLedger running at http://${HOST}:${PORT}`);
   });
 }
+
+// Vercel starts the site through this default export.
+export default requestHandler;
