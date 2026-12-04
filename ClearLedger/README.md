@@ -47,6 +47,7 @@ ClearLedger/
 │       ├── app.js            # Views, modals, forms, OAuth UI & keyboard shortcuts
 │       ├── avatars.js        # 10 collectible cartoon PFP vector avatars
 │       ├── charts.js         # 6-month cash flow chart & ranked category bars
+│       ├── notifications.js  # Sidebar badge & toasts for new messages / friend requests
 │       ├── pickers.js        # Universal custom select, date & month pickers
 │       ├── table.js          # Column sorting & bulk copy/paste/delete controller
 │       └── theme.js          # 12 themes, opacity/blur sliders & dynamic favicon

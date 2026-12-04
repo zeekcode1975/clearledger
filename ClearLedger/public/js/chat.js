@@ -16,6 +16,7 @@
 // All styling lives in /css/chat.css.
 // ============================================================================
 import { apiRequest, escapeHtml, formatMoney, formatDate, todayStr } from './api.js';
+import { showUnreadMessages, showFriendRequests } from './notifications.js';
 import { avatarSVG } from './avatars.js';
 
 // ----------------------------------------------------------------------------
@@ -162,6 +163,7 @@ function emptyHTML(title, hint) {
 //    opts.compact   -> small popup layout (Quick Chat)
 //    opts.isActive  -> return false to pause polling (e.g. popup is closed)
 //    opts.onThreads -> called with the conversation list (for unread badges)
+//    opts.onRequests -> called with the friend requests you received (for badges)
 //    opts.notify    -> shows an error message
 // ----------------------------------------------------------------------------
 export function createChat(root, user, opts = {}) {
@@ -468,6 +470,7 @@ export function createChat(root, user, opts = {}) {
     chat.friends = friends.items;
     chat.incoming = requests.incoming;
     chat.outgoing = requests.outgoing;
+    if (opts.onRequests) opts.onRequests(requests.incoming);
     if (chat.partner) {
       const updated = chat.friends.find((person) => person.id === chat.partner.id);
       if (updated) chat.partner = { ...chat.partner, ...updated };
@@ -801,5 +804,9 @@ export function createChat(root, user, opts = {}) {
 let pageChat = null;
 export function renderChatView(container, user, notify) {
   if (pageChat) pageChat.destroy();
-  pageChat = createChat(container, user, { notify });
+  pageChat = createChat(container, user, {
+    notify,
+    onThreads: showUnreadMessages,   // keep the sidebar badge in step with this page
+    onRequests: showFriendRequests,
+  });
 }

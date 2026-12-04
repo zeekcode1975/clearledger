@@ -15,6 +15,7 @@ import { initTableSorting, createBulkController } from './table.js';
 import { DEFAULT_AVATARS, resolveAvatar, avatarSVG, pickOtherRandomAvatar } from './avatars.js';
 import { renderChatView } from './chat.js';
 import { syncQuickChat } from './quickchat.js';
+import { syncNotifications } from './notifications.js';
 import { initCustomPickers, enhancePickers, closeActivePicker } from './pickers.js';
 
 // ============================================================================
@@ -413,6 +414,7 @@ function showAuth() {
   els.appShell.classList.add('hidden');
   els.authScreen.classList.remove('hidden');
   syncQuickChat(null, '');
+  syncNotifications(null, '');
   clearInterval(presenceHeartbeatTimer);
   document.title = 'Sign In — ClearLedger';
 }
@@ -467,6 +469,7 @@ function setView(view) {
   void els.mainContent.offsetWidth;
   els.mainContent.classList.add('view-enter');
   syncQuickChat(state.user, view, toast); // Keep Quick Chat available outside the full Ledger Chat page.
+  syncNotifications(state.user, view, toast); // Sidebar badge + "new message / friend request" toasts.
 }
 
 function closeSidebarMobile() {

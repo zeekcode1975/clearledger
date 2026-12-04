@@ -6,6 +6,7 @@
 // ============================================================================
 import { createChat } from './chat.js';
 import { apiRequest } from './api.js';
+import { showUnreadMessages, showFriendRequests } from './notifications.js';
 
 const CORNER_KEY = 'cl_quickchat_corner';
 const FAB = 54;           // button size (px)
@@ -21,9 +22,6 @@ let el = null;            // the floating wrapper
 let chat = null;          // the mini chat inside the panel
 let me = null;            // signed-in user
 let notify = null;        // error toast from app.js
-let showToast = null;     // normal toast from app.js (used for "new message")
-let lastUnread = null;    // unread count from the last check (null = not checked yet)
-const BASE_TITLE = document.title;
 let isOpen = false;
 let badgeTimer = null;
 let snapTimer = null;
@@ -64,27 +62,9 @@ function setBadge(count) {
   badge.classList.toggle('hidden', !count);
 }
 
-// ----------------------------------------------------------------------------
-// 1b. NEW MESSAGE NOTIFICATIONS
-//     Called with the conversation list after every check. When the unread
-//     count goes up, we show a toast, put the count in the tab title, and
-//     (if the tab is in the background and you allowed it) a browser popup.
-// ----------------------------------------------------------------------------
-function updateUnread(threads) {
-  const total = threads.reduce((n, t) => n + t.unread, 0);
-  setBadge(total);
-  document.title = total ? `(${total}) ${BASE_TITLE}` : BASE_TITLE;
-
-  const isNew = lastUnread !== null && total > lastUnread;
-  lastUnread = total;
-  if (!isNew) return;
-
-  const sender = threads.find((t) => t.unread && t.from_id !== me.id);
-  const name = sender ? sender.full_name : 'a friend';
-  if (showToast) showToast(`New message from ${name}`);
-  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-    new Notification('ClearLedger', { body: `New message from ${name}`, icon: '/favicon.svg' });
-  }
+// The red number on the floating button: how many unread messages you have
+function showUnreadOnButton(threads) {
+  setBadge(threads.reduce((sum, thread) => sum + thread.unread, 0));
 }
 
 // Ask once for browser popups (only allowed after a click)
@@ -107,7 +87,9 @@ function setOpen(open) {
       compact: true,
       notify,
       isActive: () => isOpen,
-      onThreads: (threads) => updateUnread(threads),
+      // Keep both badges fresh: this button and the sidebar link
+      onThreads: (threads) => { showUnreadOnButton(threads); showUnreadMessages(threads); },
+      onRequests: showFriendRequests,
     });
   } else if (open) {
     chat.refresh().catch(() => {});
@@ -177,7 +159,7 @@ async function refreshBadge() {
   if (isOpen || !me) return; // the open chat keeps its own badge up to date
   try {
     const data = await apiRequest('/api/chat/threads');
-    updateUnread(data.items); // also runs in a background tab, so you still get notified
+    showUnreadOnButton(data.items);
     el.classList.remove('hidden');
   } catch (err) {
     if (err.status === 403) { el.classList.add('hidden'); clearInterval(badgeTimer); } // e.g. demo account: chat is not available
@@ -186,20 +168,18 @@ async function refreshBadge() {
 
 export function syncQuickChat(user, view, toast) {
   notify = toast ? (msg) => toast(msg, 'error') : null;
-  showToast = toast ? (msg) => toast(msg, 'success') : null;
   const show = Boolean(user) && view !== 'chat'; // the full Chat page already shows everything
   if (!show) {
     clearInterval(badgeTimer);
     if (chat) { chat.destroy(); chat = null; }
     isOpen = false;
     if (el) { el.classList.add('hidden'); el.querySelector('.qc-panel').classList.add('hidden'); }
-    if (!user) { me = null; lastUnread = null; document.title = BASE_TITLE; }
+    if (!user) me = null;
     return;
   }
   if (!el) build();
   if (me && me.id !== user.id) { // a different account signed in
     if (chat) { chat.destroy(); chat = null; }
-    lastUnread = null;
   }
   me = user;
   clearInterval(badgeTimer);
