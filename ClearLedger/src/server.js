@@ -1321,3 +1321,92 @@ async function handleApi(req, res, urlObj) {
 
     const { data: rows, error } = await query;
     if (error) throw error;
+    return sendJson(res, 200, { items: rows || [] });
+  }
+
+  if (pathname === '/api/expenses' && method === 'POST') {
+    const parsed = parseExpensePayload(await readJsonBody(req));
+    if (parsed.error) return sendJson(res, 400, { error: parsed.error });
+    const { data: row, error } = await supabase
+      .from('expenses')
+      .insert({ user_id: userId, ...parsed.data })
+      .select('*')
+      .single();
+    if (error) throw error;
+    return sendJson(res, 201, { item: row });
+  }
+
+  const expMatch = pathname.match(/^\/api\/expenses\/(\d+)$/);
+  if (expMatch) {
+    const id = Number(expMatch[1]);
+    if (method === 'PUT') {
+      const parsed = parseExpensePayload(await readJsonBody(req));
+      if (parsed.error) return sendJson(res, 400, { error: parsed.error });
+      const { data: row, error } = await supabase
+        .from('expenses')
+        .update(parsed.data)
+        .eq('id', id)
+        .eq('user_id', userId)
+        .select('*')
+        .maybeSingle();
+      if (error) throw error;
+      if (!row) return sendJson(res, 404, { error: 'Expense record not found.' });
+      return sendJson(res, 200, { item: row });
+    }
+    if (method === 'DELETE') {
+      const { data: deleted, error } = await supabase
+        .from('expenses')
+        .delete()
+        .eq('id', id)
+        .eq('user_id', userId)
+        .select('id');
+      if (error) throw error;
+      if (!deleted || !deleted.length) return sendJson(res, 404, { error: 'Expense record not found.' });
+      return sendJson(res, 200, { ok: true });
+    }
+  }
+
+  if (pathname === '/api/export/xlsx' && method === 'GET') {
+    const [{ data: salaries }, { data: expenses }] = await Promise.all([
+      supabase.from('salary_records').select('*').eq('user_id', userId).order('pay_date', { ascending: false }).order('id', { ascending: false }),
+      supabase.from('expenses').select('*').eq('user_id', userId).order('expense_date', { ascending: false }).order('id', { ascending: false }),
+    ]);
+
+    const buffer = generateFinancialWorkbook({ user: auth.user, salaries: salaries || [], expenses: expenses || [] });
+    const filename = `ClearLedger_${localDateKey()}.xlsx`;
+    res.writeHead(200, {
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Length': buffer.length,
+      'Cache-Control': 'no-store',
+    });
+    res.end(buffer);
+    return;
+  }
+
+  return sendJson(res, 404, { error: 'API endpoint not found.' });
+}
+
+export async function requestHandler(req, res) {
+  try {
+    const urlObj = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    if (urlObj.pathname.startsWith('/api/')) {
+      await handleApi(req, res, urlObj);
+      return;
+    }
+    serveStatic(req, res, urlObj.pathname);
+  } catch (err) {
+    console.error('[ClearLedger Error]', err);
+    if (!res.headersSent) {
+      sendJson(res, err.status || 500, { error: err.message || 'Unexpected server error.' });
+    }
+  }
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  const server = http.createServer(requestHandler);
+  server.listen(PORT, HOST, () => {
+    console.log(`ClearLedger running at http://${HOST}:${PORT}`);
+  });
+}
