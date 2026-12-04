@@ -1,7 +1,8 @@
 // ============================================================================
 // ClearLedger — Notifications
-// Keeps the red number on the "Ledger Chat" sidebar link up to date and shows
-// a small toast when something new happens:
+// Keeps the red bubble on the "Ledger Chat" sidebar link and on the floating
+// Quick Message button up to date, and shows a small toast when something new
+// happens:
 //   - a friend sends you a message
 //   - someone sends you a friend request
 //   - someone accepts a friend request you sent
@@ -10,7 +11,7 @@
 // friends and friend requests, then compare them with what we saw last time.
 //
 //   1. Settings & state
-//   2. The sidebar badge
+//   2. The red bubbles
 //   3. Checking the server for news
 //   4. Start / stop (called by app.js)
 // ============================================================================
@@ -29,20 +30,30 @@ let lastSeen = null;    // what the previous check found (null = nothing checked
 const counts = { messages: 0, requests: 0 }; // the two numbers behind the badge
 
 // ----------------------------------------------------------------------------
-// 2. THE SIDEBAR BADGE
-//    Unread messages + waiting friend requests, shown as one number.
+// 2. THE RED BUBBLES
+//    Unread messages + waiting friend requests, shown as one number on:
+//      - the "Ledger Chat" link in the sidebar
+//      - the floating Quick Message button
+//    (The Chats / Requests tabs inside the chat draw their own bubbles in chat.js.)
 // ----------------------------------------------------------------------------
+// Put a number on one bubble, or hide the bubble when there is nothing new
+function setBubble(bubble, count) {
+  if (!bubble) return; // e.g. the Quick Message button has not been built yet
+  bubble.textContent = count > 99 ? '99+' : String(count);
+  bubble.classList.toggle('hidden', !count);
+}
+
 function renderBadge() {
   const total = counts.messages + counts.requests;
-  const badge = document.getElementById('nav-chat-badge');
-  if (badge) {
-    badge.textContent = total > 99 ? '99+' : String(total);
-    badge.classList.toggle('hidden', !total);
-    badge.parentElement.setAttribute('aria-label', total ? `Ledger Chat, ${total} new` : 'Ledger Chat');
-  }
+  const label = total > 99 ? '99+' : String(total);
+  const sidebarBubble = document.getElementById('nav-chat-badge');
+  setBubble(sidebarBubble, total);
+  setBubble(document.querySelector('.qc-badge'), total);
+  if (sidebarBubble) sidebarBubble.parentElement.setAttribute('aria-label', total ? `Ledger Chat, ${total} new` : 'Ledger Chat');
+
   // Same number in the browser tab title, e.g. "(2) Dashboard — ClearLedger"
   const plainTitle = document.title.replace(/^\(\d+\+?\) /, '');
-  document.title = total ? `(${badge ? badge.textContent : total}) ${plainTitle}` : plainTitle;
+  document.title = total ? `(${label}) ${plainTitle}` : plainTitle;
 }
 
 // The chat windows already load this data, so they pass it on here.
@@ -71,7 +82,14 @@ function announce(text) {
 // Compare this check with the previous one and announce what is new
 function announceNews(now) {
   const before = lastSeen;
-  if (!before) return; // first check after signing in: stay quiet
+
+  // First check after signing in: only mention friend requests that are still waiting
+  if (!before) {
+    const waiting = now.incoming.length;
+    if (waiting === 1) announce(`${now.incoming[0].full_name} sent you a friend request`);
+    if (waiting > 1) announce(`You have ${waiting} friend requests waiting`);
+    return;
+  }
 
   // New messages (the Chat page already shows them as they arrive)
   if (currentView !== 'chat') {
@@ -147,3 +165,6 @@ export function syncNotifications(user, view, toastFn) {
   checkForNews();
   timer = setInterval(checkForNews, CHECK_EVERY_MS);
 }
+
+// Coming back to this browser tab: check straight away instead of waiting for the timer
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForNews(); });

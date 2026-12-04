@@ -56,17 +56,6 @@ function setCorner(corner) {
   try { localStorage.setItem(CORNER_KEY, corner); } catch { /* storage can be blocked */ }
 }
 
-function setBadge(count) {
-  const badge = el.querySelector('.qc-badge');
-  badge.textContent = count > 9 ? '9+' : String(count);
-  badge.classList.toggle('hidden', !count);
-}
-
-// The red number on the floating button: how many unread messages you have
-function showUnreadOnButton(threads) {
-  setBadge(threads.reduce((sum, thread) => sum + thread.unread, 0));
-}
-
 // Ask once for browser popups (only allowed after a click)
 function askNotificationPermission() {
   if ('Notification' in window && Notification.permission === 'default') {
@@ -87,8 +76,8 @@ function setOpen(open) {
       compact: true,
       notify,
       isActive: () => isOpen,
-      // Keep both badges fresh: this button and the sidebar link
-      onThreads: (threads) => { showUnreadOnButton(threads); showUnreadMessages(threads); },
+      // Keep the bubbles fresh (notifications.js draws them on this button and the sidebar)
+      onThreads: showUnreadMessages,
       onRequests: showFriendRequests,
     });
   } else if (open) {
@@ -159,7 +148,7 @@ async function refreshBadge() {
   if (isOpen || !me) return; // the open chat keeps its own badge up to date
   try {
     const data = await apiRequest('/api/chat/threads');
-    showUnreadOnButton(data.items);
+    showUnreadMessages(data.items); // notifications.js puts the number on this button
     el.classList.remove('hidden');
   } catch (err) {
     if (err.status === 403) { el.classList.add('hidden'); clearInterval(badgeTimer); } // e.g. demo account: chat is not available

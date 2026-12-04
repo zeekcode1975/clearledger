@@ -218,7 +218,7 @@ export function createChat(root, user, opts = {}) {
               <div id="chat-results" class="chat-results hidden"></div>
             </div>
             <nav class="chat-tabs" aria-label="Chat sections">
-              <button type="button" data-view="chats" class="on">Chats</button>
+              <button type="button" data-view="chats" class="on">Chats <span id="chat-unread-count" class="chat-count"></span></button>
               <button type="button" data-view="friends">Friends</button>
               <button type="button" data-view="requests">Requests <span id="chat-request-count" class="chat-count"></span></button>
             </nav>
@@ -255,6 +255,13 @@ export function createChat(root, user, opts = {}) {
   // --- Left side: tabs ---
   function renderNavigation() {
     root.querySelectorAll('[data-view]').forEach((button) => button.classList.toggle('on', button.dataset.view === chat.view));
+    renderTabBubbles();
+  }
+
+  // The small red bubbles on the tabs: unread messages on "Chats", waiting requests on "Requests"
+  function renderTabBubbles() {
+    const unread = chat.threads.reduce((sum, thread) => sum + thread.unread, 0);
+    $('#chat-unread-count').textContent = unread ? String(unread) : '';
     $('#chat-request-count').textContent = chat.incoming.length ? String(chat.incoming.length) : '';
   }
 
@@ -459,7 +466,7 @@ export function createChat(root, user, opts = {}) {
   async function loadThreads() {
     const data = await apiRequest('/api/chat/threads');
     chat.threads = data.items;
-    if (isMounted()) renderThreads();
+    if (isMounted()) { renderThreads(); renderTabBubbles(); }
     if (opts.onThreads) opts.onThreads(data.items);
   }
 

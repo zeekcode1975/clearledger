@@ -117,7 +117,8 @@
   background: var(--chat-mine); color: var(--chat-mine-text);
   font-size: 11.5px; font-weight: 700; font-style: normal;
 }
-.chat-count:not(:empty) { min-width: 18px; height: 18px; margin-left: 4px; padding: 0 5px; font-size: 11px; }
+/* The small red bubble on the "Chats" and "Requests" tabs */
+.chat-count:not(:empty) { min-width: 18px; height: 18px; margin-left: 4px; padding: 0 5px; font-size: 11px; background: var(--crimson); color: #fff; }
 
 /* --- Empty states: tell the person what to do next --- */
 .chat-empty { margin: auto; padding: 32px 24px; max-width: 300px; text-align: center; color: var(--text-muted); font-size: 13.5px; line-height: 1.5; }
@@ -386,8 +387,10 @@ button.chat-person-main { cursor: pointer; }
   border: 0; background: transparent; color: var(--text-primary);
   font: inherit; font-size: 14px; line-height: 1.45; resize: none;
 }
-/* The text field itself never shows an outline (the box above does it instead) */
-.chat-shell .chat-input:focus, .chat-shell .chat-input:focus-visible { outline: none; }
+/* The text field itself never lights up: this switches off the green border and glow
+   that styles.css gives every focused textarea (the oblong above lights up instead) */
+.chat-composer-box .chat-input:focus,
+.chat-composer-box .chat-input:focus-visible { outline: none; border-color: transparent; box-shadow: none; }
 .chat-input::placeholder { color: var(--text-muted); }
 .chat-send {
   display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0;
