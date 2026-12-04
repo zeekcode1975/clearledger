@@ -48,7 +48,13 @@ const EMOJI = {
 // ----------------------------------------------------------------------------
 // 2. SMALL HELPERS
 // ----------------------------------------------------------------------------
-const toDate = (iso) => new Date(String(iso).replace(' ', 'T') + 'Z'); // the database stores UTC
+// The database stores UTC. Older times look like "2026-12-05 02:55:12" (no zone, so add Z);
+// Supabase times look like "2026-12-05T02:55:12.123+00:00" (zone already included).
+const toDate = (iso) => {
+  const s = String(iso ?? '').trim();
+  const hasZone = /T.*([zZ]|[+-]\d{2}(:?\d{2})?)$/.test(s);
+  return new Date(hasZone ? s : s.replace(' ', 'T') + 'Z');
+};
 const clock = (iso) => toDate(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 const localDay = (iso) => todayStr(toDate(iso));
 
