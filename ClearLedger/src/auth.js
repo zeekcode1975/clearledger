@@ -1,15 +1,9 @@
 import crypto from 'node:crypto';
 
-// ============================================================================
-// CONFIGURATION
-// ============================================================================
 const SESSION_COOKIE_NAME = 'cl_session';
 const SESSION_TTL_DAYS = 14;
 const SESSION_TTL_SECONDS = SESSION_TTL_DAYS * 24 * 60 * 60;
 
-// ============================================================================
-// PASSWORD HASHING (SCRYPT + TIMING-SAFE COMPARE)
-// ============================================================================
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(password, salt, 64).toString('hex');
@@ -30,23 +24,23 @@ export function verifyPassword(password, storedHash) {
   }
 }
 
-// ============================================================================
-// SESSION MANAGEMENT & COOKIES
-// ============================================================================
-export function createSession(db, userId) {
+export async function createSession(supabase, userId) {
   const token = crypto.randomBytes(32).toString('hex');
   const expires = new Date(Date.now() + SESSION_TTL_SECONDS * 1000).toISOString();
-  db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run(token, userId, expires);
+  const { error } = await supabase
+    .from('sessions')
+    .insert({ token, user_id: userId, expires_at: expires });
+  if (error) throw error;
   return { token, expires };
 }
 
-export function deleteSession(db, token) {
+export async function deleteSession(supabase, token) {
   if (!token) return;
-  db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+  await supabase.from('sessions').delete().eq('token', token);
 }
 
-export function cleanupExpiredSessions(db) {
-  db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(new Date().toISOString());
+export async function cleanupExpiredSessions(supabase) {
+  await supabase.from('sessions').delete().lt('expires_at', new Date().toISOString());
 }
 
 export function parseCookies(req) {
@@ -68,37 +62,43 @@ export function parseCookies(req) {
   return cookies;
 }
 
-export function getAuthenticatedUser(db, req) {
+export async function getAuthenticatedUser(supabase, req) {
   const token = parseCookies(req)[SESSION_COOKIE_NAME];
   if (!token) return null;
 
-  const row = db
-    .prepare(
-      `SELECT u.id, u.full_name, u.email, u.avatar, u.google_id, u.currency, u.pay_frequency, u.savings_goal_pct, u.created_at, s.expires_at
-       FROM sessions s
-       JOIN users u ON u.id = s.user_id
-       WHERE s.token = ?`
-    )
-    .get(token);
+  const { data: sessionRow, error: sessErr } = await supabase
+    .from('sessions')
+    .select('token, user_id, expires_at')
+    .eq('token', token)
+    .maybeSingle();
 
-  if (!row) return null;
-  if (new Date(row.expires_at).getTime() < Date.now()) {
-    deleteSession(db, token);
+  if (sessErr || !sessionRow) return null;
+
+  if (new Date(sessionRow.expires_at).getTime() < Date.now()) {
+    await deleteSession(supabase, token);
     return null;
   }
+
+  const { data: userRow, error: userErr } = await supabase
+    .from('users')
+    .select('id, full_name, email, avatar, google_id, currency, pay_frequency, savings_goal_pct, created_at')
+    .eq('id', sessionRow.user_id)
+    .maybeSingle();
+
+  if (userErr || !userRow) return null;
 
   return {
     token,
     user: {
-      id: row.id,
-      full_name: row.full_name,
-      email: row.email,
-      avatar: row.avatar || 'mochi',
-      google_linked: Boolean(row.google_id),
-      currency: row.currency,
-      pay_frequency: row.pay_frequency,
-      savings_goal_pct: row.savings_goal_pct,
-      created_at: row.created_at,
+      id: userRow.id,
+      full_name: userRow.full_name,
+      email: userRow.email,
+      avatar: userRow.avatar || 'mochi',
+      google_linked: Boolean(userRow.google_id),
+      currency: userRow.currency,
+      pay_frequency: userRow.pay_frequency,
+      savings_goal_pct: userRow.savings_goal_pct,
+      created_at: userRow.created_at,
     },
   };
 }
