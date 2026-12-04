@@ -47,6 +47,7 @@ ClearLedger/
 │       ├── app.js            # Views, modals, forms, OAuth UI & keyboard shortcuts
 │       ├── avatars.js        # 10 collectible cartoon PFP vector avatars
 │       ├── charts.js         # 6-month cash flow chart & ranked category bars
+│       ├── notifications.js  # Sidebar badge & toasts for new messages / friend requests
 │       ├── pickers.js        # Universal custom select, date & month pickers
 │       ├── table.js          # Column sorting & bulk copy/paste/delete controller
 │       └── theme.js          # 12 themes, opacity/blur sliders & dynamic favicon
@@ -85,13 +86,33 @@ node src/server.js
 ### Cloudflare Workers + D1 Deployment
 Pre-configured via `wrangler.jsonc` (`./public` static assets + `src/worker.js` + D1 binding `DB`):
 
-1. Add runtime **Secrets** under **Cloudflare Dashboard → Workers & Pages → Settings → Variables and Secrets**:
-   - `GOOGLE_CLIENT_ID`
-   - `GOOGLE_CLIENT_SECRET`
-2. Add `https://<your-domain>/api/auth/google/callback` to **Authorized redirect URIs** in Google Cloud Console.
-3. Deploy via GitHub auto-deploy or `npx wrangler deploy`.
+1. Confirm the D1 database named `clearledger` exists and its ID matches `wrangler.jsonc`.
+2. Store `GOOGLE_CLIENT_SECRET` as a Cloudflare Secret (never put the secret in `wrangler.jsonc` or source code):
+   ```bash
+   npx wrangler secret put GOOGLE_CLIENT_SECRET
+   ```
+   The Google client ID is a regular non-secret variable already present in `wrangler.jsonc`.
+3. Add `https://<your-domain>/api/auth/google/callback` to **Authorized redirect URIs** in Google Cloud Console.
+4. Deploy with:
+   ```bash
+   npx wrangler login
+   npx wrangler deploy
+   ```
 
-> Safe automatic migrations add `users.avatar` and `users.google_id` automatically on first run without affecting existing data.
+> **Security:** If a Google OAuth client secret was previously committed, shared, or included in a project ZIP, rotate it in Google Cloud Console and save the replacement with `wrangler secret put GOOGLE_CLIENT_SECRET`.
+
+### Ledger Chat: Friends and Online Status
+
+- Search for a registered account by name or exact email.
+- Send a friend request, accept or decline incoming requests, or cancel a request you sent.
+- Open the **Friends** tab to see accepted friends and remove a friend.
+- Start a conversation by selecting an accepted friend. Messaging, attachments, reactions, replies, and message history are available only between accepted friends.
+- A green dot means **Online**. A gray dot means **Offline**.
+- The website sends a presence heartbeat about every 25 seconds while the signed-in page is visible. A user is considered offline when the server has not received a heartbeat for 75 seconds.
+
+The `chat_friend_requests` and `chat_presence` tables are created automatically the first time a signed-in user opens Ledger Chat. Existing chat messages remain stored, but users must become friends before those old conversations can be opened again.
+
+> Safe automatic migrations add missing chat columns and create the social-chat tables without deleting existing financial records.
 
 ---
 
