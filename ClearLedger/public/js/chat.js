@@ -172,12 +172,29 @@ function emptyHTML(title, hint) {
 //    opts.onRequests -> called with the friend requests you received (for badges)
 //    opts.notify    -> shows an error message
 // ----------------------------------------------------------------------------
+// What the chat already knows, kept while the site stays open. A chat that is
+// opened again (the page or the Quick Chat popup) shows this straight away and
+// then quietly refreshes it, instead of starting empty and waiting on the server.
+const remembered = new Map(); // user id -> { threads, friends, incoming, outgoing, loaded, conversations, lastPartner }
+const KEEP_CONVERSATIONS = 20;
+
+function memoryFor(userId) {
+  if (!remembered.has(userId)) {
+    remembered.set(userId, { threads: [], friends: [], incoming: [], outgoing: [], loaded: false, conversations: new Map(), lastPartner: {} });
+  }
+  return remembered.get(userId);
+}
+
 export function createChat(root, user, opts = {}) {
   // ---- 5a. State -----------------------------------------------------------
+  const memory = memoryFor(user.id);
+  const layout = opts.compact ? 'popup' : 'page';
   const chat = {
     // lists on the left
     view: 'chats',                 // which tab: 'chats' | 'friends' | 'requests'
-    threads: [], friends: [], incoming: [], outgoing: [], results: [],
+    threads: memory.threads, friends: memory.friends, incoming: memory.incoming, outgoing: memory.outgoing, results: [],
+    loaded: memory.loaded,         // false until the lists have arrived at least once
+    loadingMessages: false,        // true while a conversation's first messages are on their way
     // the open conversation
     partner: null, messages: [], lastId: 0, seenUpto: 0, seenShown: 0, sig: '',
     // what you are writing
@@ -280,6 +297,7 @@ export function createChat(root, user, opts = {}) {
   }
 
   function threadsListHTML() {
+    if (!chat.threads.length && !chat.loaded) return emptyHTML('Loading your chats…');
     if (!chat.threads.length) return emptyHTML('No conversations yet', 'Add a friend, then say hello.');
     return chat.threads.map((t) => {
       const text = t.deleted ? 'Message removed' : t.body || (t.file_name ? 'Sent a file' : 'Shared a record');
@@ -295,6 +313,7 @@ export function createChat(root, user, opts = {}) {
   }
 
   function friendsListHTML() {
+    if (!chat.friends.length && !chat.loaded) return emptyHTML('Loading your friends…');
     if (!chat.friends.length) return emptyHTML('No friends yet', 'Search for someone above and send a friend request.');
     return chat.friends.map((person) => `<div class="chat-person">
       ${avatarHTML(person)}
@@ -304,6 +323,7 @@ export function createChat(root, user, opts = {}) {
   }
 
   function requestsListHTML() {
+    if (!chat.incoming.length && !chat.outgoing.length && !chat.loaded) return emptyHTML('Loading requests…');
     if (!chat.incoming.length && !chat.outgoing.length) return emptyHTML('No pending requests', 'Friend requests you send or receive show up here.');
     const received = chat.incoming.map((person) => `<div class="chat-person">
       ${avatarHTML(person)}
@@ -420,6 +440,7 @@ export function createChat(root, user, opts = {}) {
   function renderMessages() {
     const log = $('#chat-log');
     if (!chat.partner) { log.innerHTML = emptyHTML('Select a conversation', 'Pick someone from the list, or add a friend to start chatting.'); return; }
+    if (!chat.messages.length && chat.loadingMessages) { log.innerHTML = emptyHTML('Loading messages…'); return; }
     if (!chat.messages.length) { log.innerHTML = emptyHTML(`Say hello to ${chat.partner.full_name}`, 'Send a message, or share a payslip or expense.'); return; }
 
     const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
@@ -471,7 +492,7 @@ export function createChat(root, user, opts = {}) {
   // ---- 5c. Talking to the server ---------------------------------------------
   async function loadThreads() {
     const data = await apiRequest('/api/chat/threads');
-    chat.threads = data.items;
+    chat.threads = memory.threads = data.items;
     if (isMounted()) { renderThreads(); renderTabBubbles(); }
     if (opts.onThreads) opts.onThreads(data.items);
   }
@@ -480,9 +501,10 @@ export function createChat(root, user, opts = {}) {
     const [friends, requests] = await Promise.all([
       apiRequest('/api/chat/friends'), apiRequest('/api/chat/friend-requests'),
     ]);
-    chat.friends = friends.items;
-    chat.incoming = requests.incoming;
-    chat.outgoing = requests.outgoing;
+    chat.friends = memory.friends = friends.items;
+    chat.incoming = memory.incoming = requests.incoming;
+    chat.outgoing = memory.outgoing = requests.outgoing;
+    chat.loaded = memory.loaded = true;
     if (opts.onRequests) opts.onRequests(requests.incoming);
     if (chat.partner) {
       const updated = chat.friends.find((person) => person.id === chat.partner.id);
@@ -517,6 +539,7 @@ export function createChat(root, user, opts = {}) {
     const data = await apiRequest(`/api/chat/messages?with=${partnerId}&after=${fromStart ? 0 : chat.lastId}`);
     if (!chat.partner || chat.partner.id !== partnerId) return; // switched conversations meanwhile
     if (fromStart) { chat.messages = []; chat.lastId = 0; chat.sig = ''; }
+    chat.loadingMessages = false;
     const fresh = data.items.filter((m) => m.id > chat.lastId); // never add the same message twice
     if (fresh.length) {
       chat.messages.push(...fresh);
@@ -530,10 +553,31 @@ export function createChat(root, user, opts = {}) {
       if (update.deleted && !m.deleted) Object.assign(m, { deleted: 1, body: '', attachment: '', file: null });
     }
     chat.seenUpto = data.seen_upto;
+    rememberConversation();
     // only redraw when something actually changed (keeps scrolling smooth)
     const sig = `${chat.lastId}|${chat.seenUpto}|${JSON.stringify(data.updates)}`;
     if (fromStart || sig !== chat.sig) { chat.sig = sig; renderMessages(); }
     if (fromStart) $('#chat-log').scrollTop = $('#chat-log').scrollHeight;
+  }
+
+  // Keep the open conversation so it can be shown instantly next time
+  function rememberConversation() {
+    if (!chat.partner) return;
+    memory.conversations.delete(chat.partner.id); // re-adding moves it to the "most recent" end
+    memory.conversations.set(chat.partner.id, { messages: chat.messages, lastId: chat.lastId, seenUpto: chat.seenUpto });
+    while (memory.conversations.size > KEEP_CONVERSATIONS) memory.conversations.delete(memory.conversations.keys().next().value);
+  }
+
+  // Show what we already have for this person (or "Loading…"), before the server answers
+  function showRemembered(person) {
+    const saved = memory.conversations.get(person.id);
+    chat.messages = saved ? saved.messages.slice() : []; // a copy, so the page and the popup never share one list
+    chat.lastId = saved ? saved.lastId : 0;
+    chat.seenUpto = saved ? saved.seenUpto : 0;
+    chat.sig = '';
+    chat.loadingMessages = !saved;
+    renderMessages();
+    $('#chat-log').scrollTop = $('#chat-log').scrollHeight;
   }
 
   // ---- 5d. Actions -------------------------------------------------------------
@@ -548,7 +592,11 @@ export function createChat(root, user, opts = {}) {
     autoGrow();
     $('#chat-root').classList.add('chat-open');
     renderThreads(); renderBars(); renderHead();
-    await loadMessages(true);
+    memory.lastPartner[layout] = person;
+    showRemembered(person);
+    try { await loadMessages(true); } finally {
+      if (chat.loadingMessages && chat.partner && chat.partner.id === person.id) { chat.loadingMessages = false; renderMessages(); }
+    }
     loadThreads().catch(() => {});
   }
 
@@ -712,7 +760,7 @@ export function createChat(root, user, opts = {}) {
         if (removeButton) return await removeFriend(Number(removeButton.dataset.removeFriend));
 
         // -- right side: header --
-        if (t.closest('#chat-back')) { box.classList.remove('chat-open'); return; }
+        if (t.closest('#chat-back')) { box.classList.remove('chat-open'); memory.lastPartner[layout] = null; return; }
         if (t.closest('#chat-more')) { chat.headMenu = !chat.headMenu; renderHead(); return; }
 
         // -- right side: composer --
@@ -792,6 +840,16 @@ export function createChat(root, user, opts = {}) {
   // ---- 5f. Start-up & live updates ---------------------------------------------------
   renderFrame();
   bindEvents();
+
+  // The Quick Chat popup picks up the conversation it had open last time.
+  // It shows the remembered messages only; the regular refresh below brings the rest.
+  const lastPartner = opts.compact ? memory.lastPartner[layout] : null;
+  if (lastPartner && memory.conversations.has(lastPartner.id) && chat.friends.some((person) => person.id === lastPartner.id)) {
+    chat.partner = lastPartner;
+    $('#chat-root').classList.add('chat-open');
+    renderThreads(); renderHead();
+    showRemembered(lastPartner);
+  }
   Promise.all([loadThreads(), loadFriendsAndRequests()]).catch((err) => {
     if (isMounted()) $('#chat-threads').innerHTML = emptyHTML('Could not load chats', err.message);
   });
