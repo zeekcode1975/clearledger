@@ -368,7 +368,7 @@ button.chat-person-main { cursor: pointer; }
   display: flex; align-items: flex-end; gap: 4px; padding: 5px 5px 5px 8px;
   border: 1px solid var(--border-strong); border-radius: 24px; background: var(--card-glass);
 }
-.chat-composer-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+/* No highlight while typing: the message box keeps its normal border */
 .chat-tools { display: flex; flex: none; gap: 1px; }
 .chat-tool {
   display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
