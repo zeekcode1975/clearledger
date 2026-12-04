@@ -198,7 +198,7 @@ export function createChat(root, user, opts = {}) {
     // the open conversation
     partner: null, messages: [], lastId: 0, seenUpto: 0, seenShown: 0, sig: '',
     // what you are writing
-    record: null, file: null, replyTo: null, drafts: {}, sending: false,
+    record: null, file: null, replyTo: null, drafts: {}, sending: false, pending: [], sendQueue: Promise.resolve(),
     // small UI bits
     activeId: null,                // message whose toolbar is open (tap on phones)
     pickerId: null,                // message whose reaction row is open
@@ -440,8 +440,9 @@ export function createChat(root, user, opts = {}) {
   function renderMessages() {
     const log = $('#chat-log');
     if (!chat.partner) { log.innerHTML = emptyHTML('Select a conversation', 'Pick someone from the list, or add a friend to start chatting.'); return; }
-    if (!chat.messages.length && chat.loadingMessages) { log.innerHTML = emptyHTML('Loading messages…'); return; }
-    if (!chat.messages.length) { log.innerHTML = emptyHTML(`Say hello to ${chat.partner.full_name}`, 'Send a message, or share a payslip or expense.'); return; }
+    const waiting = pendingHere();
+    if (!chat.messages.length && !waiting.length && chat.loadingMessages) { log.innerHTML = emptyHTML('Loading messages…'); return; }
+    if (!chat.messages.length && !waiting.length) { log.innerHTML = emptyHTML(`Say hello to ${chat.partner.full_name}`, 'Send a message, or share a payslip or expense.'); return; }
 
     const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
     // "Seen" goes on your latest message that is still visible and was already read
@@ -453,8 +454,24 @@ export function createChat(root, user, opts = {}) {
       const divider = day !== lastDay ? `<div class="chat-day">${escapeHtml(dayLabel(day))}</div>` : '';
       lastDay = day;
       return divider + messageHTML(m, index);
-    }).join('');
+    }).join('') + waiting.map(pendingHTML).join('');
     if (nearBottom) log.scrollTop = log.scrollHeight;
+  }
+
+  // Messages you just sent that the server has not confirmed yet. They show at
+  // once, and step aside as soon as the saved copy arrives.
+  function pendingHere() {
+    if (!chat.partner) return [];
+    return chat.pending.filter((p) => p.to_id === chat.partner.id
+      && !chat.messages.some((m) => m.id > p.afterId && m.from_id === user.id && (m.body || '') === p.body));
+  }
+
+  function pendingHTML(p) {
+    const text = p.body || p.label;
+    return `<div class="msg mine first last" style="opacity:0.6"><div class="msg-stack">
+      <div class="msg-line"><div class="msg-bubble"><p class="msg-text">${escapeHtml(text)}</p></div></div>
+      <span class="msg-meta">Sending…</span>
+    </div></div>`;
   }
 
   // --- Right side: "Replying to…" and "pending attachment" bars above the composer ---
@@ -603,28 +620,48 @@ export function createChat(root, user, opts = {}) {
   async function sendMessage() {
     const input = $('#chat-input');
     const body = input.value.trim();
-    if (chat.sending || !chat.partner || (!body && !chat.record && !chat.file)) return;
-    const partner = chat.partner;
-    const payload = { to: partner.id, body, attachment: chat.record, file: chat.file, reply_to: chat.replyTo ? chat.replyTo.id : null };
-    chat.sending = true;
-    $('#chat-send').disabled = true;
+    if (!chat.partner || (!body && !chat.record && !chat.file)) return;
+    const partnerId = chat.partner.id;
+    const kept = { record: chat.record, file: chat.file, replyTo: chat.replyTo };
+    const payload = { to: partnerId, body, attachment: kept.record, file: kept.file, reply_to: kept.replyTo ? kept.replyTo.id : null };
+    const sameChat = () => Boolean(chat.partner) && chat.partner.id === partnerId;
+
+    // Show the message and empty the box right away; the server catches up behind it.
+    const pending = { to_id: partnerId, body, afterId: chat.lastId, label: kept.file ? `Sending ${kept.file.name}…` : 'Sending…' };
+    chat.pending.push(pending);
+    input.value = ''; autoGrow();
+    chat.drafts[partnerId] = '';
+    Object.assign(chat, { record: null, file: null, replyTo: null });
+    renderBars(); closePanels();
+    renderMessages();
+    $('#chat-log').scrollTop = $('#chat-log').scrollHeight;
+    const dropPending = () => { chat.pending = chat.pending.filter((p) => p !== pending); };
+
+    // one at a time, so messages arrive in the order you sent them
+    const turn = chat.sendQueue.catch(() => {}).then(() => apiRequest('/api/chat/messages', { method: 'POST', body: payload }));
+    chat.sendQueue = turn;
     try {
-      // only clear the box once the server accepted it, so a failed send never loses your text or file
-      await apiRequest('/api/chat/messages', { method: 'POST', body: payload });
-      chat.drafts[partner.id] = '';
-      if (chat.partner === partner) {
-        input.value = ''; autoGrow();
-        Object.assign(chat, { record: null, file: null, replyTo: null });
-        renderBars(); closePanels();
-        await loadMessages(false);
-        $('#chat-log').scrollTop = $('#chat-log').scrollHeight;
+      await turn;
+    } catch (err) {
+      // not sent: take the bubble away and give the text and attachment back
+      dropPending();
+      if (sameChat()) {
+        const box = $('#chat-input');
+        if (box && !box.value) { box.value = body; autoGrow(); }
+        if (!chat.record && !chat.file && !chat.replyTo) { Object.assign(chat, kept); renderBars(); }
+        renderMessages();
+      } else if (!chat.drafts[partnerId]) {
+        chat.drafts[partnerId] = body;
       }
-      loadThreads().catch(() => {});
-    } finally {
-      chat.sending = false;
-      const send = $('#chat-send');
-      if (send) send.disabled = false;
+      throw err;
     }
+    try {
+      if (sameChat()) await loadMessages(false);
+    } finally {
+      dropPending();
+      if (sameChat() && isMounted()) { renderMessages(); $('#chat-log').scrollTop = $('#chat-log').scrollHeight; }
+    }
+    loadThreads().catch(() => {});
   }
 
   async function react(id, emoji) {
