@@ -20,7 +20,10 @@ const CLOSE_ICON = `<svg ${ICON_ATTRS}><path d="M6 6l12 12M18 6L6 18" /></svg>`;
 let el = null;            // the floating wrapper
 let chat = null;          // the mini chat inside the panel
 let me = null;            // signed-in user
-let notify = null;        // toast function from app.js
+let notify = null;        // error toast from app.js
+let showToast = null;     // normal toast from app.js (used for "new message")
+let lastUnread = null;    // unread count from the last check (null = not checked yet)
+const BASE_TITLE = document.title;
 let isOpen = false;
 let badgeTimer = null;
 let snapTimer = null;
@@ -62,10 +65,41 @@ function setBadge(count) {
 }
 
 // ----------------------------------------------------------------------------
+// 1b. NEW MESSAGE NOTIFICATIONS
+//     Called with the conversation list after every check. When the unread
+//     count goes up, we show a toast, put the count in the tab title, and
+//     (if the tab is in the background and you allowed it) a browser popup.
+// ----------------------------------------------------------------------------
+function updateUnread(threads) {
+  const total = threads.reduce((n, t) => n + t.unread, 0);
+  setBadge(total);
+  document.title = total ? `(${total}) ${BASE_TITLE}` : BASE_TITLE;
+
+  const isNew = lastUnread !== null && total > lastUnread;
+  lastUnread = total;
+  if (!isNew) return;
+
+  const sender = threads.find((t) => t.unread && t.from_id !== me.id);
+  const name = sender ? sender.full_name : 'a friend';
+  if (showToast) showToast(`New message from ${name}`);
+  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+    new Notification('ClearLedger', { body: `New message from ${name}`, icon: '/favicon.svg' });
+  }
+}
+
+// Ask once for browser popups (only allowed after a click)
+function askNotificationPermission() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission().catch(() => {});
+  }
+}
+
+// ----------------------------------------------------------------------------
 // 2. OPEN / CLOSE THE PANEL
 // ----------------------------------------------------------------------------
 function setOpen(open) {
   isOpen = open;
+  if (open) askNotificationPermission();
   el.querySelector('.qc-panel').classList.toggle('hidden', !open);
   el.querySelector('.qc-fab').setAttribute('aria-expanded', String(open));
   if (open && !chat) {
@@ -73,7 +107,7 @@ function setOpen(open) {
       compact: true,
       notify,
       isActive: () => isOpen,
-      onThreads: (threads) => setBadge(threads.reduce((n, t) => n + t.unread, 0)),
+      onThreads: (threads) => updateUnread(threads),
     });
   } else if (open) {
     chat.refresh().catch(() => {});
@@ -140,10 +174,10 @@ function enableDragging(fab) {
 // 4. SHOW / HIDE (called by app.js on login, logout and every page change)
 // ----------------------------------------------------------------------------
 async function refreshBadge() {
-  if (isOpen || !me || document.hidden) return; // the open chat keeps its own badge up to date
+  if (isOpen || !me) return; // the open chat keeps its own badge up to date
   try {
     const data = await apiRequest('/api/chat/threads');
-    setBadge(data.items.reduce((n, t) => n + t.unread, 0));
+    updateUnread(data.items); // also runs in a background tab, so you still get notified
     el.classList.remove('hidden');
   } catch (err) {
     if (err.status === 403) { el.classList.add('hidden'); clearInterval(badgeTimer); } // e.g. demo account: chat is not available
@@ -152,17 +186,21 @@ async function refreshBadge() {
 
 export function syncQuickChat(user, view, toast) {
   notify = toast ? (msg) => toast(msg, 'error') : null;
+  showToast = toast ? (msg) => toast(msg, 'success') : null;
   const show = Boolean(user) && view !== 'chat'; // the full Chat page already shows everything
   if (!show) {
     clearInterval(badgeTimer);
     if (chat) { chat.destroy(); chat = null; }
     isOpen = false;
     if (el) { el.classList.add('hidden'); el.querySelector('.qc-panel').classList.add('hidden'); }
-    if (!user) me = null;
+    if (!user) { me = null; lastUnread = null; document.title = BASE_TITLE; }
     return;
   }
   if (!el) build();
-  if (me && me.id !== user.id && chat) { chat.destroy(); chat = null; } // a different account signed in
+  if (me && me.id !== user.id) { // a different account signed in
+    if (chat) { chat.destroy(); chat = null; }
+    lastUnread = null;
+  }
   me = user;
   clearInterval(badgeTimer);
   refreshBadge();

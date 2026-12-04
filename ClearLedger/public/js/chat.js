@@ -617,7 +617,7 @@ export function createChat(root, user, opts = {}) {
     if (wasOpen) return;
     renderEmoji();
     panel.classList.remove('hidden');
-    $('#chat-emoji-btn').classList.add('on');
+    // The emoji button keeps its original look while the panel is open
   }
 
   async function chooseFile(file) {
