@@ -136,6 +136,7 @@ let chat = null;          // the mini chat inside the panel
 let me = null;            // signed-in user
 let notify = null;        // error toast from app.js
 let isOpen = false;
+let shouldShow = false;   // false on the full Chat page and when signed out
 let badgeTimer = null;
 let snapTimer = null;
 
@@ -292,12 +293,17 @@ function enableDragging(fab) {
 // 4. SHOW / HIDE (called by app.js on login, logout and every page change)
 // ----------------------------------------------------------------------------
 async function refreshBadge() {
-  if (isOpen || !me) return; // the open chat keeps its own badge up to date
+  if (isOpen || !me || !shouldShow) return; // the open chat keeps its own badge up to date
+  const asked = me;
   try {
     const data = await apiRequest('/api/chat/threads');
+    // The answer can arrive after the user moved to the Chat page, signed out or
+    // switched account. In that case it must not bring the button back.
+    if (!shouldShow || me !== asked) return;
     showUnreadMessages(data.items); // notifications.js puts the number on this button
     el.classList.remove('hidden');
   } catch (err) {
+    if (!shouldShow || me !== asked) return;
     if (err.status === 403) { el.classList.add('hidden'); clearInterval(badgeTimer); } // e.g. demo account: chat is not available
   }
 }
@@ -305,6 +311,7 @@ async function refreshBadge() {
 export function syncQuickChat(user, view, toast) {
   notify = toast ? (msg) => toast(msg, 'error') : null;
   const show = Boolean(user) && view !== 'chat'; // the full Chat page already shows everything
+  shouldShow = show;
   if (!show) {
     clearInterval(badgeTimer);
     if (chat) { chat.destroy(); chat = null; }
