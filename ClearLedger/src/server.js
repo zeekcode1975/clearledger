@@ -100,6 +100,15 @@ function round2(n) {
   return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 }
 
+// Supabase returns times like "2026-12-05T02:55:12.123+00:00". The pages expect
+// the older "YYYY-MM-DD HH:MM:SS" (UTC) form, so convert before sending.
+function chatTime(v) {
+  if (!v) return v;
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return v;
+  return d.toISOString().slice(0, 19).replace('T', ' ');
+}
+
 function localDateKey(date = new Date()) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -411,7 +420,7 @@ function cleanChatFile(f) {
 }
 
 function chatEntry(r) {
-  const base = { id: r.id, from_id: r.from_id, to_id: r.to_id, created_at: r.created_at };
+  const base = { id: r.id, from_id: r.from_id, to_id: r.to_id, created_at: chatTime(r.created_at) };
   if (r.deleted) return { ...base, reply_to: null, deleted: 1, body: '', attachment: '', file: null };
   return {
     ...base,
@@ -668,7 +677,7 @@ async function handleApi(req, res, urlObj) {
       const items = (users || [])
         .map((u) => {
           const last_seen = presMap.get(u.id) || null;
-          return { id: u.id, full_name: u.full_name, avatar: u.avatar, online: isOnline(last_seen), last_seen };
+          return { id: u.id, full_name: u.full_name, avatar: u.avatar, online: isOnline(last_seen), last_seen: chatTime(last_seen) };
         })
         .sort((a, b) => a.full_name.localeCompare(b.full_name, undefined, { sensitivity: 'base' }));
 
@@ -689,11 +698,11 @@ async function handleApi(req, res, urlObj) {
 
       const incoming = (incRows || []).map((r) => {
         const u = uMap.get(r.sender_id) || {};
-        return { request_id: r.id, id: r.sender_id, full_name: u.full_name || '', avatar: u.avatar || 'mochi', created_at: r.created_at };
+        return { request_id: r.id, id: r.sender_id, full_name: u.full_name || '', avatar: u.avatar || 'mochi', created_at: chatTime(r.created_at) };
       });
       const outgoing = (outRows || []).map((r) => {
         const u = uMap.get(r.receiver_id) || {};
-        return { request_id: r.id, id: r.receiver_id, full_name: u.full_name || '', avatar: u.avatar || 'mochi', created_at: r.created_at };
+        return { request_id: r.id, id: r.receiver_id, full_name: u.full_name || '', avatar: u.avatar || 'mochi', created_at: chatTime(r.created_at) };
       });
 
       return sendJson(res, 200, { incoming, outgoing });
@@ -799,7 +808,7 @@ async function handleApi(req, res, urlObj) {
       const items = (pres || []).map((p) => ({
         id: p.user_id,
         online: isOnline(p.last_seen),
-        last_seen: p.last_seen,
+        last_seen: chatTime(p.last_seen),
       }));
       return sendJson(res, 200, { items });
     }
@@ -887,7 +896,7 @@ async function handleApi(req, res, urlObj) {
             avatar: u.avatar,
             body: lastMsg.body,
             attachment: lastMsg.attachment,
-            created_at: lastMsg.created_at,
+            created_at: chatTime(lastMsg.created_at),
             from_id: lastMsg.from_id,
             deleted: lastMsg.deleted,
             file_name: lastMsg.file_name,
@@ -1411,5 +1420,4 @@ if (isMain) {
   });
 }
 
-// Vercel starts the site through this default export.
 export default requestHandler;
