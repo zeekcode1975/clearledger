@@ -19,6 +19,6 @@
   // Set GOOGLE_CLIENT_ID as a non-secret variable and GOOGLE_CLIENT_SECRET with `wrangler secret put`.
   "vars": {
     "GOOGLE_CLIENT_ID": "640972749580-citme1lo6hu3uevgiekc8ulpnlmd86nn.apps.googleusercontent.com",
-    "GOOGLE_CLIENT_ID": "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"	
+    "GOOGLE_CLIENT_SECRET": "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"	
   }
 }
