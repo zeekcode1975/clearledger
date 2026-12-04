@@ -178,9 +178,27 @@ function emptyHTML(title, hint) {
 const remembered = new Map(); // user id -> { threads, friends, incoming, outgoing, loaded, conversations, lastPartner }
 const KEEP_CONVERSATIONS = 20;
 
+// Whether this person had chats / friends / requests the last time we looked,
+// kept in the browser. It decides what to show while a list is still on its way:
+// "Loading…" only when there is something to wait for.
+const hintKey = (userId) => `cl_chat_has_${userId}`;
+function readHint(userId) {
+  try { return JSON.parse(localStorage.getItem(hintKey(userId))) || {}; } catch { return {}; }
+}
+function saveHint(userId, part) {
+  try { localStorage.setItem(hintKey(userId), JSON.stringify({ ...readHint(userId), ...part })); } catch { /* storage can be blocked */ }
+}
+// had = true: they have some -> "Loading…"; false: they have none -> the normal
+// empty message; unknown (first visit on this browser) -> nothing, so no wrong text flashes
+function waitingHTML(had, loadingText, emptyHtml) {
+  if (had === true) return emptyHTML(loadingText);
+  if (had === false) return emptyHtml;
+  return '';
+}
+
 function memoryFor(userId) {
   if (!remembered.has(userId)) {
-    remembered.set(userId, { threads: [], friends: [], incoming: [], outgoing: [], loaded: false, conversations: new Map(), lastPartner: {} });
+    remembered.set(userId, { threads: [], friends: [], incoming: [], outgoing: [], loaded: false, threadsLoaded: false, conversations: new Map(), lastPartner: {} });
   }
   return remembered.get(userId);
 }
@@ -193,7 +211,9 @@ export function createChat(root, user, opts = {}) {
     // lists on the left
     view: 'chats',                 // which tab: 'chats' | 'friends' | 'requests'
     threads: memory.threads, friends: memory.friends, incoming: memory.incoming, outgoing: memory.outgoing, results: [],
-    loaded: memory.loaded,         // false until the lists have arrived at least once
+    loaded: memory.loaded,         // false until friends and requests have arrived at least once
+    threadsLoaded: memory.threadsLoaded, // false until the conversation list has arrived at least once
+    had: readHint(user.id),        // what this person had last time (see waitingHTML)
     loadingMessages: false,        // true while a conversation's first messages are on their way
     // the open conversation
     partner: null, messages: [], lastId: 0, seenUpto: 0, seenShown: 0, sig: '',
@@ -207,7 +227,12 @@ export function createChat(root, user, opts = {}) {
   };
 
   const $ = (selector) => root.querySelector(selector);
-  const isMounted = () => root.isConnected && Boolean($('#chat-root'));
+  // True only while THIS chat is the one on screen. A chat that was closed (or
+  // replaced by a newer one in the same spot) must never draw again, even when
+  // one of its slow server answers arrives late.
+  let frame = null;   // this chat's own outer element, set at start-up
+  let closed = false; // set by destroy()
+  const isMounted = () => !closed && root.isConnected && frame !== null && $('#chat-root') === frame;
   const notify = opts.notify || ((message) => window.alert(message));
   const nameOf = (m) => (m.from_id === user.id ? 'You' : chat.partner.full_name);
   const online = (person) => Number(person.online) === 1;
@@ -272,17 +297,20 @@ export function createChat(root, user, opts = {}) {
         </section>
 
       </div>`;
+    frame = $('#chat-root');
     renderNavigation(); renderThreads(); renderHead(); renderMessages();
   }
 
   // --- Left side: tabs ---
   function renderNavigation() {
+    if (!isMounted()) return;
     root.querySelectorAll('[data-view]').forEach((button) => button.classList.toggle('on', button.dataset.view === chat.view));
     renderTabBubbles();
   }
 
   // The small red bubbles on the tabs: unread messages on "Chats", waiting requests on "Requests"
   function renderTabBubbles() {
+    if (!isMounted()) return;
     const unread = chat.threads.reduce((sum, thread) => sum + thread.unread, 0);
     $('#chat-unread-count').textContent = unread ? String(unread) : '';
     $('#chat-request-count').textContent = chat.incoming.length ? String(chat.incoming.length) : '';
@@ -290,6 +318,7 @@ export function createChat(root, user, opts = {}) {
 
   // --- Left side: the list under the tabs (chooses one of three lists) ---
   function renderThreads() {
+    if (!isMounted()) return;
     const box = $('#chat-threads');
     if (chat.view === 'friends') box.innerHTML = friendsListHTML();
     else if (chat.view === 'requests') box.innerHTML = requestsListHTML();
@@ -297,8 +326,9 @@ export function createChat(root, user, opts = {}) {
   }
 
   function threadsListHTML() {
-    if (!chat.threads.length && !chat.loaded) return emptyHTML('Loading your chats…');
-    if (!chat.threads.length) return emptyHTML('No conversations yet', 'Add a friend, then say hello.');
+    const none = emptyHTML('No conversations yet', 'Add a friend, then say hello.');
+    if (!chat.threads.length && !chat.threadsLoaded) return waitingHTML(chat.had.threads, 'Loading your chats…', none);
+    if (!chat.threads.length) return none;
     return chat.threads.map((t) => {
       const text = t.deleted ? 'Message removed' : t.body || (t.file_name ? 'Sent a file' : 'Shared a record');
       const isActive = chat.partner && chat.partner.id === t.id;
@@ -313,8 +343,9 @@ export function createChat(root, user, opts = {}) {
   }
 
   function friendsListHTML() {
-    if (!chat.friends.length && !chat.loaded) return emptyHTML('Loading your friends…');
-    if (!chat.friends.length) return emptyHTML('No friends yet', 'Search for someone above and send a friend request.');
+    const none = emptyHTML('No friends yet', 'Search for someone above and send a friend request.');
+    if (!chat.friends.length && !chat.loaded) return waitingHTML(chat.had.friends, 'Loading your friends…', none);
+    if (!chat.friends.length) return none;
     return chat.friends.map((person) => `<div class="chat-person">
       ${avatarHTML(person)}
       <button type="button" class="chat-person-main" data-person="${person.id}"><strong>${escapeHtml(person.full_name)}</strong><small>${online(person) ? 'Online' : 'Offline'}</small></button>
@@ -323,8 +354,9 @@ export function createChat(root, user, opts = {}) {
   }
 
   function requestsListHTML() {
-    if (!chat.incoming.length && !chat.outgoing.length && !chat.loaded) return emptyHTML('Loading requests…');
-    if (!chat.incoming.length && !chat.outgoing.length) return emptyHTML('No pending requests', 'Friend requests you send or receive show up here.');
+    const none = emptyHTML('No pending requests', 'Friend requests you send or receive show up here.');
+    if (!chat.incoming.length && !chat.outgoing.length && !chat.loaded) return waitingHTML(chat.had.requests, 'Loading requests…', none);
+    if (!chat.incoming.length && !chat.outgoing.length) return none;
     const received = chat.incoming.map((person) => `<div class="chat-person">
       ${avatarHTML(person)}
       <div class="chat-person-main"><strong>${escapeHtml(person.full_name)}</strong><small>Wants to connect</small></div>
@@ -341,6 +373,7 @@ export function createChat(root, user, opts = {}) {
 
   // --- Left side: the dropdown under the search box ---
   function renderSearchResults() {
+    if (!isMounted()) return;
     const results = $('#chat-results');
     results.innerHTML = chat.results.length ? chat.results.map((person) => {
       let action;
@@ -355,6 +388,7 @@ export function createChat(root, user, opts = {}) {
 
   // --- Right side: conversation header ---
   function renderHead() {
+    if (!isMounted()) return;
     const head = $('#chat-head');
     const partner = chat.partner;
     $('#chat-root').classList.toggle('has-partner', Boolean(partner));
@@ -438,6 +472,7 @@ export function createChat(root, user, opts = {}) {
 
   // --- Right side: the whole message list ---
   function renderMessages() {
+    if (!isMounted()) return;
     const log = $('#chat-log');
     if (!chat.partner) { log.innerHTML = emptyHTML('Select a conversation', 'Pick someone from the list, or add a friend to start chatting.'); return; }
     const waiting = pendingHere();
@@ -476,6 +511,7 @@ export function createChat(root, user, opts = {}) {
 
   // --- Right side: "Replying to…" and "pending attachment" bars above the composer ---
   function renderBars() {
+    if (!isMounted()) return;
     const reply = $('#chat-reply-bar');
     reply.classList.toggle('hidden', !chat.replyTo);
     reply.innerHTML = chat.replyTo
@@ -510,6 +546,8 @@ export function createChat(root, user, opts = {}) {
   async function loadThreads() {
     const data = await apiRequest('/api/chat/threads');
     chat.threads = memory.threads = data.items;
+    chat.threadsLoaded = memory.threadsLoaded = true;
+    saveHint(user.id, { threads: data.items.length > 0 });
     if (isMounted()) { renderThreads(); renderTabBubbles(); }
     if (opts.onThreads) opts.onThreads(data.items);
   }
@@ -522,6 +560,7 @@ export function createChat(root, user, opts = {}) {
     chat.incoming = memory.incoming = requests.incoming;
     chat.outgoing = memory.outgoing = requests.outgoing;
     chat.loaded = memory.loaded = true;
+    saveHint(user.id, { friends: friends.items.length > 0, requests: requests.incoming.length + requests.outgoing.length > 0 });
     if (opts.onRequests) opts.onRequests(requests.incoming);
     if (chat.partner) {
       const updated = chat.friends.find((person) => person.id === chat.partner.id);
@@ -554,6 +593,7 @@ export function createChat(root, user, opts = {}) {
     if (!chat.partner) return;
     const partnerId = chat.partner.id;
     const data = await apiRequest(`/api/chat/messages?with=${partnerId}&after=${fromStart ? 0 : chat.lastId}`);
+    if (!isMounted()) return; // this chat was closed while the answer was on its way
     if (!chat.partner || chat.partner.id !== partnerId) return; // switched conversations meanwhile
     if (fromStart) { chat.messages = []; chat.lastId = 0; chat.sig = ''; }
     chat.loadingMessages = false;
@@ -645,6 +685,7 @@ export function createChat(root, user, opts = {}) {
     } catch (err) {
       // not sent: take the bubble away and give the text and attachment back
       dropPending();
+      if (!isMounted()) throw err;
       if (sameChat()) {
         const box = $('#chat-input');
         if (box && !box.value) { box.value = body; autoGrow(); }
@@ -878,14 +919,18 @@ export function createChat(root, user, opts = {}) {
   renderFrame();
   bindEvents();
 
-  // The Quick Chat popup picks up the conversation it had open last time.
-  // It shows the remembered messages only; the regular refresh below brings the rest.
-  const lastPartner = opts.compact ? memory.lastPartner[layout] : null;
-  if (lastPartner && memory.conversations.has(lastPartner.id) && chat.friends.some((person) => person.id === lastPartner.id)) {
+  // Pick up the conversation that was open last time (the page and the popup
+  // each remember their own). The remembered messages show at once, with the
+  // header and the message box, and the refresh below brings anything newer.
+  const lastPartner = memory.lastPartner[layout];
+  if (lastPartner && chat.friends.some((person) => person.id === lastPartner.id)) {
     chat.partner = lastPartner;
     $('#chat-root').classList.add('chat-open');
-    renderThreads(); renderHead();
-    showRemembered(lastPartner);
+    renderThreads(); renderHead(); renderBars();
+    showRemembered(lastPartner); // remembered messages, or "Loading messages…" when there are none yet
+    loadMessages(!memory.conversations.has(lastPartner.id)).catch(() => {}).finally(() => {
+      if (chat.loadingMessages && chat.partner && chat.partner.id === lastPartner.id) { chat.loadingMessages = false; renderMessages(); }
+    });
   }
   Promise.all([loadThreads(), loadFriendsAndRequests()]).catch((err) => {
     if (isMounted()) $('#chat-threads').innerHTML = emptyHTML('Could not load chats', err.message);
@@ -902,7 +947,7 @@ export function createChat(root, user, opts = {}) {
 
   return {
     refresh: () => Promise.all([loadThreads(), loadMessages(false), loadFriendsAndRequests(), refreshPresence()]),
-    destroy() { stop(); root.innerHTML = ''; },
+    destroy() { closed = true; stop(); root.innerHTML = ''; },
   };
 }
 
