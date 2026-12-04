@@ -336,6 +336,103 @@ function serveStatic(req, res, pathname) {
 // ============================================================================
 // 5. API ROUTER
 // ============================================================================
+// ============================================================================
+// CHAT HELPERS (Ledger Chat: messages, files and reactions between accounts)
+// ============================================================================
+const CHAT_TABLE_SQL = `CREATE TABLE IF NOT EXISTS chat_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  from_id INTEGER NOT NULL,
+  to_id INTEGER NOT NULL,
+  body TEXT NOT NULL DEFAULT '',
+  attachment TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  read_at TEXT
+)`;
+const CHAT_REACTIONS_SQL = `CREATE TABLE IF NOT EXISTS chat_reactions (
+  message_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  emoji TEXT NOT NULL,
+  PRIMARY KEY (message_id, user_id)
+)`;
+// Columns added after the first chat version (added automatically if missing)
+const CHAT_NEW_COLUMNS = {
+  reply_to: 'INTEGER',
+  deleted: 'INTEGER NOT NULL DEFAULT 0',
+  file_name: "TEXT NOT NULL DEFAULT ''",
+  file_type: "TEXT NOT NULL DEFAULT ''",
+  file_size: 'INTEGER NOT NULL DEFAULT 0',
+  file_data: "TEXT NOT NULL DEFAULT ''",
+};
+const CHAT_MAX_LENGTH = 1000;
+const CHAT_FILE_MAX_BYTES = 1000000; // 1 MB per file (stored in the database)
+const CHAT_REACTIONS = ['✓', '★', '❗', '❤️', '😂', '👍'];
+const CHAT_FILE_TYPES = new Set([
+  'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf', 'text/plain',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+]);
+const CHAT_COLUMNS = 'id, from_id, to_id, body, attachment, created_at, reply_to, deleted, file_name, file_type, file_size';
+
+// Never trust the browser: keep only 4 short text fields of an attached record
+function cleanChatAttachment(a) {
+  if (!a || typeof a !== 'object') return '';
+  const kind = a.kind === 'salary' ? 'salary' : a.kind === 'expense' ? 'expense' : null;
+  if (!kind) return '';
+  const text = (v) => String(v ?? '').slice(0, 80);
+  return JSON.stringify({ kind, title: text(a.title), date: text(a.date), amount: text(a.amount) });
+}
+
+// Validate an uploaded file: allowed type, base64 only, max 1 MB
+function cleanChatFile(f) {
+  if (!f || typeof f !== 'object') return null;
+  const type = String(f.type || '');
+  const data = String(f.data || '');
+  if (!CHAT_FILE_TYPES.has(type) || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return null;
+  const size = Math.floor((data.length * 3) / 4) - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0);
+  if (size <= 0 || size > CHAT_FILE_MAX_BYTES) return null;
+  const name = String(f.name || 'file').replace(/[\\/:*?"<>|\r\n]/g, '_').slice(0, 80) || 'file';
+  return { name, type, size, data };
+}
+
+// What the browser receives for one entry (removed entries are blanked, file bytes are never listed)
+function chatEntry(r) {
+  const base = { id: r.id, from_id: r.from_id, to_id: r.to_id, created_at: r.created_at };
+  if (r.deleted) return { ...base, reply_to: null, deleted: 1, body: '', attachment: '', file: null };
+  return {
+    ...base, reply_to: r.reply_to || null, deleted: 0, body: r.body, attachment: r.attachment,
+    file: r.file_name ? { name: r.file_name, type: r.file_type, size: r.file_size, url: `/api/chat/file?id=${r.id}` } : null,
+  };
+}
+
+let chatTableReady = false;
+function ensureChatTable() {
+  if (chatTableReady) return;
+  db.prepare(CHAT_TABLE_SQL).run();
+  db.prepare(CHAT_REACTIONS_SQL).run();
+  const have = (db.prepare('PRAGMA table_info(chat_messages)').all()).map((c) => c.name);
+  for (const [name, type] of Object.entries(CHAT_NEW_COLUMNS)) {
+    if (!have.includes(name)) db.prepare(`ALTER TABLE chat_messages ADD COLUMN ${name} ${type}`).run();
+  }
+  chatTableReady = true;
+}
+
+// Friend requests and short-lived presence records used by Ledger Chat.
+const CHAT_SOCIAL_SQL = [
+  `CREATE TABLE IF NOT EXISTS chat_friend_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, sender_id INTEGER NOT NULL, receiver_id INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(sender_id, receiver_id), CHECK(sender_id != receiver_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS chat_presence (user_id INTEGER PRIMARY KEY, last_seen TEXT NOT NULL DEFAULT (datetime('now')))`
+];
+let chatSocialReady = false;
+function ensureChatSocialTables() {
+  if (chatSocialReady) return;
+  for (const sql of CHAT_SOCIAL_SQL) db.prepare(sql).run();
+  chatSocialReady = true;
+}
+
 async function handleApi(req, res, urlObj) {
   const { pathname, searchParams } = urlObj;
   const method = req.method;
@@ -520,6 +617,226 @@ async function handleApi(req, res, urlObj) {
   const auth = getAuthenticatedUser(db, req);
   if (!auth) return sendJson(res, 401, { error: 'Authentication required.' });
   const userId = auth.user.id;
+
+  // --------------------------------------------------------------------------
+  // Chat: journal-style messages, files and reactions between accounts
+  // --------------------------------------------------------------------------
+  if (pathname.startsWith('/api/chat/')) {
+    if (auth.user.email === DEMO_EMAIL) {
+      return sendJson(res, 403, { error: 'Chat is not available on the demo account.' });
+    }
+    ensureChatTable();
+    ensureChatSocialTables();
+    const THREAD = '((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?))';
+
+    // Friends, friend requests, and online presence.
+    if (pathname === '/api/chat/friends' && method === 'GET') {
+      const items = db.prepare(`SELECT u.id, u.full_name, u.avatar,
+        CASE WHEN p.last_seen >= datetime('now', '-75 seconds') THEN 1 ELSE 0 END AS online, p.last_seen
+        FROM chat_friend_requests f JOIN users u ON u.id = CASE WHEN f.sender_id = ? THEN f.receiver_id ELSE f.sender_id END
+        LEFT JOIN chat_presence p ON p.user_id = u.id
+        WHERE f.status = 'accepted' AND (f.sender_id = ? OR f.receiver_id = ?) ORDER BY lower(u.full_name)`
+      ).all(userId, userId, userId);
+      return sendJson(res, 200, { items });
+    }
+    if (pathname === '/api/chat/friend-requests' && method === 'GET') {
+      const incoming = db.prepare(`SELECT f.id AS request_id, u.id, u.full_name, u.avatar, f.created_at
+        FROM chat_friend_requests f JOIN users u ON u.id = f.sender_id WHERE f.receiver_id = ? AND f.status = 'pending' ORDER BY f.id DESC`).all(userId);
+      const outgoing = db.prepare(`SELECT f.id AS request_id, u.id, u.full_name, u.avatar, f.created_at
+        FROM chat_friend_requests f JOIN users u ON u.id = f.receiver_id WHERE f.sender_id = ? AND f.status = 'pending' ORDER BY f.id DESC`).all(userId);
+      return sendJson(res, 200, { incoming, outgoing });
+    }
+    if (pathname === '/api/chat/friend-request' && method === 'POST') {
+      const data = await readJsonBody(req); const other = Number(data.to);
+      if (!other || other === userId) return sendJson(res, 400, { error: 'Choose another account.' });
+      const target = db.prepare('SELECT id FROM users WHERE id = ? AND email != ?').get(other, DEMO_EMAIL);
+      if (!target) return sendJson(res, 404, { error: 'Account not found.' });
+      const existing = db.prepare(`SELECT id, sender_id, receiver_id, status FROM chat_friend_requests
+        WHERE (sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?) LIMIT 1`).get(userId, other, other, userId);
+      if (existing?.status === 'accepted') return sendJson(res, 409, { error: 'You are already friends.' });
+      if (existing?.status === 'pending') {
+        if (existing.sender_id === other) {
+          db.prepare("UPDATE chat_friend_requests SET status = 'accepted', updated_at = datetime('now') WHERE id = ?").run(existing.id);
+          return sendJson(res, 200, { ok: true, accepted: true });
+        }
+        return sendJson(res, 409, { error: 'A friend request is already pending.' });
+      }
+      db.prepare('INSERT INTO chat_friend_requests (sender_id, receiver_id) VALUES (?, ?)').run(userId, other);
+      return sendJson(res, 201, { ok: true });
+    }
+    if (pathname === '/api/chat/friend-request/respond' && method === 'POST') {
+      const data = await readJsonBody(req); const requestId = Number(data.request_id); const action = String(data.action || '');
+      const request = db.prepare("SELECT id FROM chat_friend_requests WHERE id = ? AND receiver_id = ? AND status = 'pending'").get(requestId, userId);
+      if (!request) return sendJson(res, 404, { error: 'That friend request is no longer available.' });
+      if (action === 'accept') db.prepare("UPDATE chat_friend_requests SET status = 'accepted', updated_at = datetime('now') WHERE id = ?").run(requestId);
+      else if (action === 'decline') db.prepare('DELETE FROM chat_friend_requests WHERE id = ?').run(requestId);
+      else return sendJson(res, 400, { error: 'Choose accept or decline.' });
+      return sendJson(res, 200, { ok: true });
+    }
+    if (pathname === '/api/chat/friend-request/cancel' && method === 'POST') {
+      const data = await readJsonBody(req);
+      const result = db.prepare("DELETE FROM chat_friend_requests WHERE id = ? AND sender_id = ? AND status = 'pending'").run(Number(data.request_id), userId);
+      if (!result.changes) return sendJson(res, 404, { error: 'That request is no longer available.' });
+      return sendJson(res, 200, { ok: true });
+    }
+    if (pathname === '/api/chat/friend-remove' && method === 'POST') {
+      const data = await readJsonBody(req); const other = Number(data.friend_id);
+      db.prepare("DELETE FROM chat_friend_requests WHERE status = 'accepted' AND ((sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?))").run(userId, other, other, userId);
+      return sendJson(res, 200, { ok: true });
+    }
+    if (pathname === '/api/chat/presence/heartbeat' && method === 'POST') {
+      db.prepare("INSERT INTO chat_presence (user_id, last_seen) VALUES (?, datetime('now')) ON CONFLICT(user_id) DO UPDATE SET last_seen = datetime('now')").run(userId);
+      return sendJson(res, 200, { ok: true });
+    }
+    if (pathname === '/api/chat/presence' && method === 'GET') {
+      const ids = (searchParams.get('ids') || '').split(',').map(Number).filter((id) => Number.isInteger(id) && id > 0 && id !== userId).slice(0, 50);
+      if (!ids.length) return sendJson(res, 200, { items: [] });
+      const items = db.prepare(`SELECT user_id AS id, CASE WHEN last_seen >= datetime('now', '-75 seconds') THEN 1 ELSE 0 END AS online, last_seen FROM chat_presence WHERE user_id IN (${ids.map(() => '?').join(',')})`).all(...ids);
+      return sendJson(res, 200, { items });
+    }
+
+    // Find an account by name (partial) or email (exact — emails are never listed)
+    if (pathname === '/api/chat/search' && method === 'GET') {
+      const q = (searchParams.get('q') || '').trim().toLowerCase();
+      if (q.length < 2) return sendJson(res, 200, { items: [] });
+      const like = q.replace(/[\\%_]/g, '\\$&'); // a % or _ typed by the user is just a letter, not a wildcard
+      const items = db.prepare(`SELECT u.id, u.full_name, u.avatar,
+        CASE WHEN f.status = 'accepted' THEN 'friend' WHEN f.sender_id = ? AND f.status = 'pending' THEN 'sent'
+             WHEN f.receiver_id = ? AND f.status = 'pending' THEN 'received' ELSE 'none' END AS relationship,
+        CASE WHEN p.last_seen >= datetime('now', '-75 seconds') THEN 1 ELSE 0 END AS online
+        FROM users u LEFT JOIN chat_friend_requests f ON ((f.sender_id = ? AND f.receiver_id = u.id) OR (f.sender_id = u.id AND f.receiver_id = ?))
+        LEFT JOIN chat_presence p ON p.user_id = u.id
+        WHERE u.id != ? AND u.email != ? AND (lower(u.full_name) LIKE ? ESCAPE '\\' OR lower(u.email) = ?)
+        ORDER BY u.full_name LIMIT 8`).all(userId, userId, userId, userId, userId, DEMO_EMAIL, `%${like}%`, q);
+      return sendJson(res, 200, { items });
+    }
+
+    // Conversation list: last entry per account + unread count
+    if (pathname === '/api/chat/threads' && method === 'GET') {
+      const items = db.prepare(`SELECT u.id, u.full_name, u.avatar, m.body, m.attachment, m.created_at, m.from_id, m.deleted, m.file_name,
+        CASE WHEN p.last_seen >= datetime('now', '-75 seconds') THEN 1 ELSE 0 END AS online,
+        (SELECT COUNT(*) FROM chat_messages x WHERE x.from_id = u.id AND x.to_id = ? AND x.read_at IS NULL) AS unread
+        FROM users u JOIN chat_friend_requests f ON f.status = 'accepted' AND ((f.sender_id = ? AND f.receiver_id = u.id) OR (f.sender_id = u.id AND f.receiver_id = ?))
+        LEFT JOIN chat_presence p ON p.user_id = u.id
+        JOIN chat_messages m ON m.id = (SELECT MAX(id) FROM chat_messages WHERE (from_id = ? AND to_id = u.id) OR (from_id = u.id AND to_id = ?))
+        WHERE u.id != ? ORDER BY m.id DESC`).all(userId, userId, userId, userId, userId, userId);
+      return sendJson(res, 200, { items });
+    }
+
+    const friendshipAllowed = (otherId) => Boolean(db.prepare(
+      "SELECT id FROM chat_friend_requests WHERE status = 'accepted' AND ((sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)) LIMIT 1"
+    ).get(userId, otherId, otherId, userId));
+
+    // One folio: new entries after `after`, plus fresh reactions/removals of the latest 30 and the "seen" marker
+    if (pathname === '/api/chat/messages' && method === 'GET') {
+      const other = Number(searchParams.get('with'));
+      if (!friendshipAllowed(other)) return sendJson(res, 403, { error: 'Add this person as a friend before chatting.' });
+      const after = Number(searchParams.get('after')) || 0;
+      const partner = db.prepare('SELECT id FROM users WHERE id = ?').get(other);
+      if (!partner) return sendJson(res, 404, { error: 'Account not found.' });
+      const rows = db.prepare(
+        `SELECT * FROM (SELECT ${CHAT_COLUMNS} FROM chat_messages WHERE id > ? AND ${THREAD} ORDER BY id DESC LIMIT 200) ORDER BY id`
+      ).all(after, userId, other, other, userId);
+      const recent = db.prepare(`SELECT id, deleted FROM chat_messages WHERE ${THREAD} ORDER BY id DESC LIMIT 30`).all(userId, other, other, userId);
+      let reactions = [];
+      if (recent.length) {
+        const ids = recent.map((r) => r.id);
+        reactions = db.prepare(`SELECT message_id, user_id, emoji FROM chat_reactions WHERE message_id IN (${ids.map(() => '?').join(',')})`).all(...ids);
+      }
+      const updates = recent.map((r) => ({
+        id: r.id, deleted: r.deleted,
+        reactions: reactions.filter((x) => x.message_id === r.id).map((x) => ({ user_id: x.user_id, emoji: x.emoji })),
+      }));
+      const seen = db.prepare('SELECT MAX(id) AS id FROM chat_messages WHERE from_id = ? AND to_id = ? AND read_at IS NOT NULL').get(userId, other);
+      db.prepare("UPDATE chat_messages SET read_at = datetime('now') WHERE from_id = ? AND to_id = ? AND read_at IS NULL").run(other, userId);
+      return sendJson(res, 200, { items: rows.map(chatEntry), updates, seen_upto: (seen && seen.id) || 0 });
+    }
+
+    // Post a new entry (text, stamped record, file, reply)
+    if (pathname === '/api/chat/messages' && method === 'POST') {
+      const data = await readJsonBody(req);
+      const to = Number(data.to);
+      if (!friendshipAllowed(to)) return sendJson(res, 403, { error: 'You can only message accepted friends.' });
+      const text = String(data.body || '').trim().slice(0, CHAT_MAX_LENGTH);
+      const attachment = cleanChatAttachment(data.attachment);
+      const file = cleanChatFile(data.file);
+      if (data.file && !file) return sendJson(res, 400, { error: 'That file type or size is not allowed (max 1 MB).' });
+      if (!text && !attachment && !file) return sendJson(res, 400, { error: 'Write something or attach a record.' });
+      const target = db.prepare('SELECT id, email FROM users WHERE id = ?').get(to);
+      if (!target || target.id === userId || target.email === DEMO_EMAIL) {
+        return sendJson(res, 400, { error: 'Choose another account to message.' });
+      }
+      // Anti-spam: at most 30 entries a minute, 10 files per 10 minutes, 50 MB of files stored per person
+      const lastMinute = db.prepare("SELECT COUNT(*) AS n FROM chat_messages WHERE from_id = ? AND created_at > datetime('now', '-1 minute')").get(userId);
+      if (lastMinute.n >= 30) return sendJson(res, 429, { error: 'You are sending too fast. Wait a moment.' });
+      if (file) {
+        const sentFiles = db.prepare("SELECT COUNT(*) AS n FROM chat_messages WHERE from_id = ? AND file_name != '' AND created_at > datetime('now', '-10 minutes')").get(userId);
+        const stored = db.prepare("SELECT COALESCE(SUM(file_size), 0) AS bytes FROM chat_messages WHERE from_id = ? AND file_name != ''").get(userId);
+        if (sentFiles.n >= 10) return sendJson(res, 429, { error: 'Too many files in a short time. Try again in a few minutes.' });
+        if (stored.bytes + file.size > 50000000) return sendJson(res, 400, { error: 'File storage is full. Unsend some files first.' });
+      }
+      let replyTo = null;
+      if (Number(data.reply_to)) {
+        const quoted = db.prepare(`SELECT id FROM chat_messages WHERE id = ? AND ${THREAD}`).get(Number(data.reply_to), userId, to, to, userId);
+        replyTo = quoted ? quoted.id : null;
+      }
+      const inserted = db.prepare(
+        'INSERT INTO chat_messages (from_id, to_id, body, attachment, reply_to, file_name, file_type, file_size, file_data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      ).run(userId, to, text, attachment, replyTo, file ? file.name : '', file ? file.type : '', file ? file.size : 0, file ? file.data : '');
+      return sendJson(res, 201, { id: Number(inserted.lastInsertRowid) });
+    }
+
+    // Download / show a shared file (only the two people in the folio can open it)
+    if (pathname === '/api/chat/file' && method === 'GET') {
+      const row = db.prepare('SELECT from_id, to_id, deleted, file_name, file_type, file_data FROM chat_messages WHERE id = ?').get(Number(searchParams.get('id')));
+      if (!row || row.deleted || !row.file_name || (row.from_id !== userId && row.to_id !== userId)) {
+        return sendJson(res, 404, { error: 'File not found.' });
+      }
+      if (!friendshipAllowed(row.from_id === userId ? row.to_id : row.from_id)) return sendJson(res, 403, { error: 'You are no longer friends with this person.' });
+      const headers = {
+        'Content-Type': row.file_type,
+        'Content-Disposition': `${row.file_type.startsWith('image/') ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(row.file_name)}`,
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+        'Cache-Control': 'private, max-age=3600',
+      };
+      res.writeHead(200, headers);
+      return res.end(Buffer.from(row.file_data, 'base64'));
+    }
+
+    // React to an entry (one reaction per person; same emoji again removes it)
+    if (pathname === '/api/chat/react' && method === 'POST') {
+      const data = await readJsonBody(req);
+      const id = Number(data.id);
+      const message = db.prepare('SELECT from_id, to_id FROM chat_messages WHERE id = ?').get(id);
+      if (!message || !friendshipAllowed(message.from_id === userId ? message.to_id : message.from_id)) return sendJson(res, 403, { error: 'You are no longer friends with this person.' });
+      const emoji = String(data.emoji || '');
+      if (!CHAT_REACTIONS.includes(emoji)) return sendJson(res, 400, { error: 'Unknown reaction.' });
+      const entry = db.prepare('SELECT id FROM chat_messages WHERE id = ? AND deleted = 0 AND (from_id = ? OR to_id = ?)').get(id, userId, userId);
+      if (!entry) return sendJson(res, 404, { error: 'Entry not found.' });
+      const current = db.prepare('SELECT emoji FROM chat_reactions WHERE message_id = ? AND user_id = ?').get(id, userId);
+      if (current && current.emoji === emoji) {
+        db.prepare('DELETE FROM chat_reactions WHERE message_id = ? AND user_id = ?').run(id, userId);
+      } else {
+        db.prepare('INSERT OR REPLACE INTO chat_reactions (message_id, user_id, emoji) VALUES (?, ?, ?)').run(id, userId, emoji);
+      }
+      return sendJson(res, 200, { ok: true });
+    }
+
+    // Unsend one of your own entries (it stays in the folio as "Entry removed")
+    if (pathname === '/api/chat/delete' && method === 'POST') {
+      const data = await readJsonBody(req);
+      const id = Number(data.id);
+      const message = db.prepare('SELECT from_id, to_id FROM chat_messages WHERE id = ?').get(id);
+      if (!message || !friendshipAllowed(message.from_id === userId ? message.to_id : message.from_id)) return sendJson(res, 403, { error: 'You are no longer friends with this person.' });
+      const done = db.prepare(
+        "UPDATE chat_messages SET deleted = 1, body = '', attachment = '', file_name = '', file_type = '', file_size = 0, file_data = '' WHERE id = ? AND from_id = ?"
+      ).run(id, userId);
+      if (!done.changes) return sendJson(res, 404, { error: 'Entry not found.' });
+      db.prepare('DELETE FROM chat_reactions WHERE message_id = ?').run(id);
+      return sendJson(res, 200, { ok: true });
+    }
+  }
 
   // Profile & Settings
   if (pathname === '/api/profile' && method === 'PUT') {

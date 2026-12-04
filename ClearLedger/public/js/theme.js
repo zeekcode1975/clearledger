@@ -118,6 +118,15 @@ function hexToRgba(hex, alpha) {
   return alpha >= 1 ? `#${clean}` : `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`;
 }
 
+function mixHex(hexA, hexB, weight) {
+  const a = String(hexA || '').replace('#', '');
+  const b = String(hexB || '').replace('#', '');
+  if (a.length !== 6 || b.length !== 6) return hexA;
+  const t = Math.max(0, Math.min(1, weight));
+  const ch = (i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t);
+  return `#${[0, 2, 4].map((i) => ch(i).toString(16).padStart(2, '0')).join('')}`;
+}
+
 function sliderPercent(val, min, max) {
   return `${Math.round(((val - min) / (max - min)) * 100)}%`;
 }
@@ -165,11 +174,21 @@ export function applyAppearance() {
   document.documentElement.setAttribute('data-bg', appearance.showBackground ? 'on' : 'off');
   document.documentElement.setAttribute('data-glass', solid ? 'off' : 'on');
 
+  const mutedTone = mixHex(pal.subtle, pal.border, 0.55);
+  const borderStrong = mixHex(pal.border, pal.ink, dark ? 0.14 : 0.12);
+  const heroGrid = mixHex(pal.border, pal.ink, dark ? 0.06 : 0.08);
+
   const vars = {
     '--bg-canvas': pal.canvas,
     '--bg-surface': pal.surface,
     '--bg-subtle': pal.subtle,
+    '--bg-muted': mutedTone,
     '--border': pal.border,
+    '--border-strong': borderStrong,
+    '--primary-border': borderStrong,
+    '--text-primary': pal.ink,
+    '--navy-900': dark ? pal.subtle : pal.ink,
+    '--hero-grid': heroGrid,
     '--sidebar-glass': hexToRgba(pal.surface, sidebarAlpha),
     '--topbar-glass': hexToRgba(pal.surface, topbarAlpha),
     '--card-glass': hexToRgba(pal.surface, cardAlpha),
@@ -180,9 +199,12 @@ export function applyAppearance() {
     '--glass-edge': solid
       ? '0 0 0 transparent'
       : (dark ? 'inset 0 1px 0 rgba(255, 255, 255, 0.06)' : 'inset 0 1px 0 rgba(255, 255, 255, 0.65)'),
+    '--hover-bg': dark ? 'rgba(255, 255, 255, 0.09)' : 'rgba(15, 23, 42, 0.10)',
+    '--hover-bg-strong': dark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(15, 23, 42, 0.14)',
+    '--hover-border': dark ? '#525b6b' : '#98a2b3',
     '--brand-bg': dark ? pal.accent : pal.ink,
     '--primary': pal.ink,
-    '--primary-hover': dark ? '#e2e5ea' : '#27272a',
+    '--primary-hover': dark ? '#d1d5db' : '#3f3f46',
     '--primary-text': dark ? '#111827' : '#ffffff',
     '--accent': pal.accent,
     '--accent-hover': pal.accentHover,

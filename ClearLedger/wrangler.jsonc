@@ -16,8 +16,8 @@
       "database_id": "3cc3745a-2b82-4718-bf1b-364bab19bb5a"
     }
   ],
+  // Set GOOGLE_CLIENT_ID as a non-secret variable and GOOGLE_CLIENT_SECRET with `wrangler secret put`.
   "vars": {
-    "GOOGLE_CLIENT_ID": "640972749580-citme1lo6hu3uevgiekc8ulpnlmd86nn.apps.googleusercontent.com",
-    "GOOGLE_CLIENT_SECRET": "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"
+    "GOOGLE_CLIENT_ID": "640972749580-citme1lo6hu3uevgiekc8ulpnlmd86nn.apps.googleusercontent.com"
   }
 }

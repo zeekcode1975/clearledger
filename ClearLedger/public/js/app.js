@@ -13,6 +13,8 @@ import { initTheme, toggleTheme, appearanceCardHTML, bindAppearanceControls } fr
 import { renderCashFlowChart, renderExpenseDonut } from './charts.js';
 import { initTableSorting, createBulkController } from './table.js';
 import { DEFAULT_AVATARS, resolveAvatar, avatarSVG, pickOtherRandomAvatar } from './avatars.js';
+import { renderChatView } from './chat.js';
+import { syncQuickChat } from './quickchat.js';
 import { initCustomPickers, enhancePickers, closeActivePicker } from './pickers.js';
 
 // ============================================================================
@@ -41,11 +43,29 @@ const PAYMENT_METHODS = [
 
 const CURRENCIES = ['PHP', 'USD', 'EUR', 'GBP', 'SGD', 'AUD', 'CAD', 'JPY'];
 const PAY_FREQUENCIES = ['Semi-Monthly', 'Monthly', 'Bi-Weekly', 'Weekly'];
+const SIDEBAR_COLLAPSED_KEY = 'cl_sidebar_collapsed';
+
+// Keep the signed-in user's online status fresh, even outside the Chat page.
+let presenceHeartbeatTimer = null;
+function sendPresenceHeartbeat() {
+  if (state.user && !document.hidden) {
+    apiRequest('/api/chat/presence/heartbeat', { method: 'POST', body: {} }).catch(() => {});
+  }
+}
+function startPresenceHeartbeat() {
+  clearInterval(presenceHeartbeatTimer);
+  sendPresenceHeartbeat();
+  presenceHeartbeatTimer = setInterval(sendPresenceHeartbeat, 25000);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) sendPresenceHeartbeat();
+});
 
 const VIEW_META = {
   dashboard: ['Dashboard', 'Cash Flow Overview'],
   salary: ['Salary & Basic Pay', 'Payslip & Earnings Register'],
   expenses: ['Monthly Expenses', 'Cutoff Spending Ledger'],
+  chat: ['Ledger Chat', 'Messages And Shared Records'],
   profile: ['Profile', 'Account & Security'],
   settings: ['Settings', 'Preferences & Appearance'],
 };
@@ -120,6 +140,8 @@ const els = {
   demoLoginBtn: document.getElementById('demo-login-btn'),
   sidebar: document.getElementById('sidebar'),
   sidebarBackdrop: document.getElementById('sidebar-backdrop'),
+  sidebarBrandBtn: document.getElementById('sidebar-brand-btn'),
+  sidebarCollapseBtn: document.getElementById('sidebar-collapse-btn'),
   mainContent: document.getElementById('main-content'),
   pageTitle: document.getElementById('page-title'),
   pageSubtitle: document.getElementById('page-subtitle'),
@@ -216,21 +238,39 @@ async function withBusyButton(btn, busyText, task) {
   }
 }
 
+let modalCloseTimer = null;
+
 function openModal(title, html, { wide = false } = {}) {
   closeActivePicker();
+  // Cancel a close that is still animating so a follow-up modal opens cleanly.
+  clearTimeout(modalCloseTimer);
+  const wasOpen = !els.modalOverlay.classList.contains('hidden') && !els.modalOverlay.classList.contains('is-closing');
+  els.modalOverlay.classList.remove('is-closing');
   els.modalTitle.textContent = title;
   els.modalBody.innerHTML = html;
   enhancePickers(els.modalBody);
   els.modalBox.classList.toggle('wide', wide);
   els.modalOverlay.classList.remove('hidden');
+  if (wasOpen) {
+    // Swapping content inside an open modal: soft cross-fade instead of a full re-entry.
+    els.modalBody.classList.remove('is-swapping');
+    void els.modalBody.offsetWidth;
+    els.modalBody.classList.add('is-swapping');
+  }
   document.body.classList.add('modal-open');
 }
 
 function closeModal() {
   closeActivePicker();
-  els.modalOverlay.classList.add('hidden');
-  els.modalBody.innerHTML = '';
+  if (els.modalOverlay.classList.contains('hidden') || els.modalOverlay.classList.contains('is-closing')) return;
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  els.modalOverlay.classList.add('is-closing');
   document.body.classList.remove('modal-open');
+  modalCloseTimer = setTimeout(() => {
+    els.modalOverlay.classList.add('hidden');
+    els.modalOverlay.classList.remove('is-closing');
+    els.modalBody.innerHTML = '';
+  }, reduce ? 0 : 180);
 }
 
 // Last-input persistence (remembered per user across refreshes; reset only on logout)
@@ -372,11 +412,14 @@ function showAuth() {
   closeModal();
   els.appShell.classList.add('hidden');
   els.authScreen.classList.remove('hidden');
+  syncQuickChat(null, '');
+  clearInterval(presenceHeartbeatTimer);
   document.title = 'Sign In — ClearLedger';
 }
 
 async function enterApp(user) {
   state.user = hydrateUserAvatar(user);
+  startPresenceHeartbeat();
   updateUserUI();
   els.authScreen.classList.add('hidden');
   els.appShell.classList.remove('hidden');
@@ -419,6 +462,11 @@ function setView(view) {
   document.title = `${title} — ClearLedger`;
   closeSidebarMobile();
   renderCurrentView();
+  // Animate only on tab switches, not on every data re-render.
+  els.mainContent.classList.remove('view-enter');
+  void els.mainContent.offsetWidth;
+  els.mainContent.classList.add('view-enter');
+  syncQuickChat(state.user, view, toast); // Keep Quick Chat available outside the full Ledger Chat page.
 }
 
 function closeSidebarMobile() {
@@ -426,11 +474,44 @@ function closeSidebarMobile() {
   els.sidebarBackdrop.classList.add('hidden');
 }
 
+function applySidebarCollapsed(collapsed) {
+  const isCollapsed = Boolean(collapsed);
+  const canCollapse = window.matchMedia('(min-width: 901px)').matches;
+  els.appShell.classList.toggle('sidebar-collapsed', isCollapsed);
+  if (els.sidebarCollapseBtn) {
+    els.sidebarCollapseBtn.setAttribute('aria-expanded', String(!isCollapsed));
+  }
+  if (els.sidebarBrandBtn) {
+    // When the rail is collapsed the logo is the only control that opens it back up.
+    const expands = isCollapsed && canCollapse;
+    els.sidebarBrandBtn.title = expands ? 'Expand sidebar' : 'Go to Dashboard';
+    els.sidebarBrandBtn.setAttribute('aria-label', expands ? 'Expand sidebar' : 'ClearLedger — Go to Dashboard');
+  }
+  try {
+    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, isCollapsed ? '1' : '0');
+  } catch {
+    // Ignore storage errors in private browsing modes
+  }
+}
+
+function initSidebarCollapse() {
+  try {
+    applySidebarCollapsed(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1');
+  } catch {
+    applySidebarCollapsed(false);
+  }
+}
+
+function toggleSidebarCollapse() {
+  applySidebarCollapsed(!els.appShell.classList.contains('sidebar-collapsed'));
+}
+
 function renderCurrentView() {
   switch (state.activeView) {
     case 'dashboard': renderDashboardView(); break;
     case 'salary': renderSalaryView(); break;
     case 'expenses': renderExpensesView(); break;
+    case 'chat': renderChatView(els.mainContent, state.user, (msg) => toast(msg, 'error')); break;
     case 'profile': renderProfileView(); break;
     case 'settings': renderSettingsView(); break;
     default: renderDashboardView();
@@ -2394,7 +2475,21 @@ function bindEvents() {
     toast('Signed out');
   });
 
-  // Sidebar navigation
+  // Sidebar navigation & clickable top-left brand title -> Dashboard
+  // While the rail is collapsed, the same logo click re-opens the sidebar instead.
+  if (els.sidebarBrandBtn) {
+    els.sidebarBrandBtn.addEventListener('click', () => {
+      const canCollapse = window.matchMedia('(min-width: 901px)').matches;
+      if (canCollapse && els.appShell.classList.contains('sidebar-collapsed')) {
+        applySidebarCollapsed(false);
+        return;
+      }
+      setView('dashboard');
+    });
+  }
+  if (els.sidebarCollapseBtn) {
+    els.sidebarCollapseBtn.addEventListener('click', toggleSidebarCollapse);
+  }
   document.querySelectorAll('.nav-item').forEach((btn) => {
     btn.addEventListener('click', () => setView(btn.dataset.view));
   });
@@ -2484,6 +2579,7 @@ function bindEvents() {
 
 async function boot() {
   initTheme();
+  initSidebarCollapse();
   initCustomPickers();
   setUnauthorizedHandler(() => {
     if (state.user) {
