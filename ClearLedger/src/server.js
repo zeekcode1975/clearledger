@@ -978,7 +978,18 @@ async function handleApi(req, res, urlObj) {
     if (pathname === '/api/chat/messages' && method === 'POST') {
       const data = await readJsonBody(req);
       const to = Number(data.to);
-      if (!(await friendshipAllowed(to))) {
+      // These three checks do not depend on each other, so they run together to save time
+      const oneMinAgo = new Date(Date.now() - 60 * 1000).toISOString();
+      const [allowed, { data: target }, { count: minCount }] = await Promise.all([
+        friendshipAllowed(to),
+        supabase.from('users').select('id, email').eq('id', to).maybeSingle(),
+        supabase
+          .from('chat_messages')
+          .select('id', { count: 'exact', head: true })
+          .eq('from_id', userId)
+          .gt('created_at', oneMinAgo),
+      ]);
+      if (!allowed) {
         return sendJson(res, 403, { error: 'You can only message accepted friends.' });
       }
       const text = String(data.body || '').trim().slice(0, CHAT_MAX_LENGTH);
@@ -987,17 +998,10 @@ async function handleApi(req, res, urlObj) {
       if (data.file && !file) return sendJson(res, 400, { error: 'That file type or size is not allowed (max 1 MB).' });
       if (!text && !attachment && !file) return sendJson(res, 400, { error: 'Write something or attach a record.' });
 
-      const { data: target } = await supabase.from('users').select('id, email').eq('id', to).maybeSingle();
       if (!target || target.id === userId || target.email === DEMO_EMAIL) {
         return sendJson(res, 400, { error: 'Choose another account to message.' });
       }
 
-      const oneMinAgo = new Date(Date.now() - 60 * 1000).toISOString();
-      const { count: minCount } = await supabase
-        .from('chat_messages')
-        .select('id', { count: 'exact', head: true })
-        .eq('from_id', userId)
-        .gt('created_at', oneMinAgo);
       if ((minCount || 0) >= 30) {
         return sendJson(res, 429, { error: 'You are sending too fast. Wait a moment.' });
       }
