@@ -1443,7 +1443,7 @@ function renderExpenseLedgerSection() {
                     ? `<td><input type="checkbox" data-copy-cb="expenses" data-copy-id="${e.id}" ${state.bulkCopy.selectedIds.has(e.id) ? 'checked' : ''} aria-label="Select expense to copy" /></td>`
                     : ''
               }
-              <td>${escapeHtml(formatDate(e.expense_date))}</td>
+              <td class="col-date">${escapeHtml(formatDate(e.expense_date))}</td>
               <td>
                 <strong>${escapeHtml(e.description)}</strong>
                 ${e.is_recurring ? '<span class="badge badge-indigo badge-inline">Recurring</span>' : ''}
@@ -1550,7 +1550,11 @@ function renderExpensesView() {
                   <div><span>Expenses (${c.exps.length})</span><strong class="text-crimson">-${escapeHtml(money(c.spent))}</strong></div>
                   <div><span>Remaining</span><strong class="${c.remaining < 0 ? 'text-crimson' : 'text-emerald'}">${escapeHtml(money(c.remaining))}</strong></div>
                 </div>
-                <div class="progress-track"><div class="progress-fill ${cCls}" style="width:${Math.min(100, c.pct)}%"></div></div>
+                <div class="progress-track" role="progressbar" aria-label="Expenses as a share of net pay" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, c.pct)}"><div class="progress-fill ${cCls}" style="width:${Math.min(100, c.pct)}%"></div></div>
+                <div class="budget-meta">
+                  <span class="is-${cCls}"><b>${c.pct}%</b> of net pay used</span>
+                  <span>${c.remaining < 0 ? 'Over by' : 'Left'} ${escapeHtml(money(Math.abs(c.remaining)))}</span>
+                </div>
               </div>`;
             })
             .join('')}
@@ -1559,9 +1563,12 @@ function renderExpensesView() {
         <div class="budget-item">
           <div class="budget-row-top">
             <strong>Overall Monthly Income Used</strong>
-            <span class="num">${escapeHtml(money(totalMonthSpend))} / ${escapeHtml(money(monthNetIncome))} <span class="badge badge-${deductionCls}">${spentPct}%</span></span>
+            <span class="budget-figure">
+              <span class="budget-figure-amt"><b>${escapeHtml(money(totalMonthSpend))}</b> of ${escapeHtml(money(monthNetIncome))}</span>
+              <span class="badge badge-${deductionCls}">${spentPct}%</span>
+            </span>
           </div>
-          <div class="progress-track"><div class="progress-fill ${deductionCls}" style="width:${Math.min(100, spentPct)}%"></div></div>
+          <div class="progress-track" role="progressbar" aria-label="Overall monthly income used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100, spentPct)}"><div class="progress-fill ${deductionCls}" style="width:${Math.min(100, spentPct)}%"></div></div>
         </div>
       </div>
     </div>

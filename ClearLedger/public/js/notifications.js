@@ -71,8 +71,8 @@ export function showFriendRequests(incoming) {
 // ----------------------------------------------------------------------------
 // 3. CHECKING THE SERVER FOR NEWS
 // ----------------------------------------------------------------------------
-function announce(text) {
-  if (toast) toast(text, 'success');
+function announce(text, label) {
+  if (toast) toast(text, 'info', label);
   // Tab in the background: also show a browser popup (if you allowed it)
   if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
     new Notification('ClearLedger', { body: text, icon: '/favicon.svg' });
@@ -86,8 +86,8 @@ function announceNews(now) {
   // First check after signing in: only mention friend requests that are still waiting
   if (!before) {
     const waiting = now.incoming.length;
-    if (waiting === 1) announce(`${now.incoming[0].full_name} sent you a friend request`);
-    if (waiting > 1) announce(`You have ${waiting} friend requests waiting`);
+    if (waiting === 1) announce(`${now.incoming[0].full_name} sent you a friend request`, 'Friend request');
+    if (waiting > 1) announce(`You have ${waiting} friend requests waiting`, 'Friend requests');
     return;
   }
 
@@ -95,18 +95,18 @@ function announceNews(now) {
   if (currentView !== 'chat') {
     now.threads
       .filter((thread) => thread.unread > (before.unread.get(thread.id) || 0))
-      .forEach((thread) => announce(`New message from ${thread.full_name}`));
+      .forEach((thread) => announce(`New message from ${thread.full_name}`, 'New message'));
   }
 
   // New friend requests
   now.incoming
     .filter((person) => !before.incomingIds.has(person.request_id))
-    .forEach((person) => announce(`${person.full_name} sent you a friend request`));
+    .forEach((person) => announce(`${person.full_name} sent you a friend request`, 'Friend request'));
 
   // Requests you sent that were accepted
   now.friends
     .filter((person) => before.outgoingIds.has(person.id) && !before.friendIds.has(person.id))
-    .forEach((person) => announce(`${person.full_name} accepted your friend request`));
+    .forEach((person) => announce(`${person.full_name} accepted your friend request`, 'Accepted'));
 }
 
 async function checkForNews() {

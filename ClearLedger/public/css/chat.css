@@ -63,7 +63,7 @@
 .chat-back { display: none; }
 
 /* Keyboard focus, everywhere inside the chat */
-.chat-shell :is(button, a, input, textarea):not(#chat-input):focus-visible {
+.chat-shell :is(button, a, input, textarea):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -371,7 +371,6 @@ button.chat-person-main { cursor: pointer; }
   transition: border-color .15s ease, box-shadow .15s ease;
 }
 /* While typing, the WHOLE rounded box lights up (not the text field inside it) */
-.chat-composer-box:focus-within,
 .chat-composer-box:has(.chat-input:focus) {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
@@ -390,8 +389,8 @@ button.chat-person-main { cursor: pointer; }
 }
 /* The text field itself never lights up: this switches off the green border and glow
    that styles.css gives every focused textarea (the oblong above lights up instead) */
-#chat-input:focus,
-#chat-input:focus-visible { outline: none !important; border-color: transparent !important; box-shadow: none !important; }
+.chat-composer-box .chat-input:focus,
+.chat-composer-box .chat-input:focus-visible { outline: none; border-color: transparent; box-shadow: none; }
 .chat-input::placeholder { color: var(--text-muted); }
 .chat-send {
   display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0;

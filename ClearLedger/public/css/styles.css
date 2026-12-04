@@ -2743,3 +2743,110 @@ table.ledger-table tbody tr:focus-within .row-actions {
 }
 
 /* Chat styles live in /css/chat.css */
+
+/* ==========================================================================
+   12. DEPTH, INSET WELLS & BUDGET PANELS
+   Why: in Light mode a translucent white card sits on a near-white canvas, and
+   the grey strips inside it (summary strips, segmented tabs, stat boxes) were
+   almost the same white, so boxes vanished. These tokens are built from the
+   active theme's ink colour, so they follow every colour preset, the panel
+   opacity slider and Dark mode automatically.
+   ========================================================================== */
+:root {
+  --well-bg: rgba(15, 23, 42, 0.05);
+  --well-border: rgba(15, 23, 42, 0.14);
+  --card-edge: var(--border-strong);
+}
+@supports (color: color-mix(in srgb, red 10%, transparent)) {
+  :root {
+    --well-bg: color-mix(in srgb, var(--text-primary) 5%, transparent);
+    --well-border: color-mix(in srgb, var(--text-primary) 14%, transparent);
+  }
+}
+[data-theme="dark"] {
+  --well-bg: var(--subtle-glass);
+  --well-border: var(--border);
+  --card-edge: var(--border);
+}
+
+/* Main panels: a clearer edge and a touch more lift (Light mode only) */
+[data-theme="light"] .card,
+[data-theme="light"] .verdict-panel,
+[data-theme="light"] .month-stepper {
+  border-color: var(--card-edge);
+  box-shadow: var(--shadow-sm), var(--glass-edge);
+}
+
+/* Inset wells: every grey box that lives inside a card */
+.summary-strip, [data-glass="off"] .summary-strip,
+.profile-stats, [data-glass="off"] .profile-stats,
+.ap-seg, [data-glass="off"] .ap-seg,
+.ap-slider-box,
+.avatar-choice, [data-glass="off"] .avatar-choice,
+.chat-tabs, [data-glass="off"] .chat-tabs,
+table.ledger-table thead th, [data-glass="off"] table.ledger-table thead th,
+table.ledger-table tfoot td, [data-glass="off"] table.ledger-table tfoot td {
+  background: var(--well-bg);
+}
+.summary-strip, .profile-stats, .ap-seg, .ap-slider-box { border-color: var(--well-border); }
+.avatar-choice, .ap-swatch { border-color: var(--well-border); }
+.avatar-choice:hover, .ap-swatch:hover { border-color: var(--hover-border); }
+.ap-dots { border-color: var(--well-border); }
+
+/* Segmented-tab "thumb": a raised pill that reads on top of the well */
+.ap-seg button.active, .chat-tabs button.on {
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12), 0 0 0 1px var(--well-border);
+}
+
+/* Summary strip cells: let long amounts wrap instead of spilling out */
+.summary-strip > div { min-width: 0; }
+.summary-strip div strong { display: block; overflow-wrap: anywhere; }
+.grid-equal-2 > * { min-width: 0; }
+
+/* Budget panels (Expenses > Monthly Cutoff Summary) */
+.budget-item {
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 16px 18px; min-width: 0;
+  background: var(--well-bg);
+  border: 1px solid var(--well-border);
+  border-radius: var(--radius-md);
+}
+.budget-row-top {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px 12px; flex-wrap: wrap; min-width: 0;
+}
+.budget-row-top > strong { font-size: 0.92rem; font-weight: 700; letter-spacing: -0.01em; min-width: 0; }
+.budget-row-top > .badge { flex: 0 1 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.budget-item > .cell-sub { margin-top: -6px; }
+.budget-figure { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.budget-figure-amt {
+  font-family: var(--font-mono); font-size: 0.84rem; font-weight: 600;
+  font-variant-numeric: tabular-nums; letter-spacing: -0.02em; color: var(--text-secondary);
+}
+.budget-figure-amt b { color: var(--text-primary); font-weight: 700; }
+.budget-figure .badge { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+
+/* Inside a budget panel the three figures sit in one row separated by hairlines
+   (the panel is already a well, so the strip drops its own box) */
+.budget-item .summary-strip {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0; margin: 0; padding: 0; background: none; border: 0; border-radius: 0;
+}
+.budget-item .summary-strip > div { padding: 0 12px; border-left: 1px solid var(--well-border); }
+.budget-item .summary-strip > div:first-child { padding-left: 0; border-left: 0; }
+.budget-item .summary-strip div strong { font-size: 0.92rem; }
+
+.budget-item .progress-track { background: var(--well-border); }
+.budget-meta {
+  display: flex; justify-content: space-between; gap: 10px;
+  margin-top: -4px; font-size: 0.74rem; font-weight: 600; color: var(--text-muted);
+}
+.budget-meta b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.budget-meta .is-emerald { color: var(--emerald); }
+.budget-meta .is-amber { color: var(--amber); }
+.budget-meta .is-crimson { color: var(--crimson); }
+
+/* Ledger table: keep dates on one line, keep inline tags level with the title */
+td.col-date { white-space: nowrap; color: var(--text-secondary); }
+.badge-inline { vertical-align: middle; }
+
