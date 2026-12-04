@@ -8,7 +8,14 @@ let supabaseClient = null;
 export function getSupabase() {
   if (supabaseClient) return supabaseClient;
 
-  const url = String(process.env.SUPABASE_URL || '').trim();
+  // Keep only the project address (https://xxxx.supabase.co): anything after it,
+  // such as /rest/v1/ or a trailing slash, makes Supabase answer "Invalid path specified in request URL".
+  let url = String(process.env.SUPABASE_URL || '').trim().replace(/^['"]|['"]$/g, '');
+  try {
+    url = new URL(url).origin;
+  } catch {
+    url = '';
+  }
   const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || '').trim();
 
   if (!url || !key) {
