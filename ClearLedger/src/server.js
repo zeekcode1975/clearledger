@@ -49,6 +49,12 @@ function getDb() {
       await cleanupExpiredSessions(client);
       return client;
     })();
+    // If the first connection fails, forget it so the next visit tries again
+    // instead of every later visit failing until the server restarts.
+    const attempt = dbPromise;
+    attempt.catch(() => {
+      if (dbPromise === attempt) dbPromise = null;
+    });
   }
   return dbPromise;
 }
@@ -98,6 +104,50 @@ function num(val, fallback = 0) {
 
 function round2(n) {
   return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+}
+
+// Stops with the database's own error instead of carrying on as if the step worked.
+function must(result) {
+  if (result && result.error) throw result.error;
+  return result;
+}
+
+// For side steps that should not block the visitor: the failure is written to the server logs.
+function soft(result, label) {
+  if (result && result.error) console.error('[ClearLedger DB]', label, result.error.message || result.error);
+  return result;
+}
+
+// Supabase hands back at most 1000 rows per request, so longer lists are read page by page.
+async function fetchAll(makeQuery) {
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await makeQuery().range(from, from + 999);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return rows;
+}
+
+// Removes everything that belongs to an account, then the account itself.
+async function deleteAccount(supabase, userId) {
+  for (;;) {
+    const { data: msgs } = must(
+      await supabase.from('chat_messages').select('id').or(`from_id.eq.${userId},to_id.eq.${userId}`).limit(200)
+    );
+    if (!msgs || !msgs.length) break;
+    const ids = msgs.map((m) => m.id);
+    must(await supabase.from('chat_reactions').delete().in('message_id', ids));
+    must(await supabase.from('chat_messages').delete().in('id', ids));
+  }
+  must(await supabase.from('chat_reactions').delete().eq('user_id', userId));
+  must(await supabase.from('chat_friend_requests').delete().or(`sender_id.eq.${userId},receiver_id.eq.${userId}`));
+  must(await supabase.from('chat_presence').delete().eq('user_id', userId));
+  must(await supabase.from('salary_records').delete().eq('user_id', userId));
+  must(await supabase.from('expenses').delete().eq('user_id', userId));
+  must(await supabase.from('sessions').delete().eq('user_id', userId));
+  must(await supabase.from('users').delete().eq('id', userId));
 }
 
 // Supabase returns times like "2026-12-05T02:55:12.123+00:00". The pages expect
@@ -520,20 +570,21 @@ async function handleApi(req, res, urlObj) {
       const rawName = String(profile.name || '').trim();
       const fullName = rawName.length >= 2 ? rawName : email.split('@')[0] || 'ClearLedger User';
 
-      let { data: userRow } = await supabase.from('users').select('*').eq('google_id', googleId).maybeSingle();
+      let { data: userRow } = must(await supabase.from('users').select('*').eq('google_id', googleId).maybeSingle());
       if (!userRow) {
-        const { data: byEmail } = await supabase.from('users').select('*').eq('email', email).maybeSingle();
+        const { data: byEmail } = must(await supabase.from('users').select('*').eq('email', email).maybeSingle());
         if (byEmail) {
-          const { data: linked } = await supabase
+          const { data: linked, error: linkErr } = await supabase
             .from('users')
             .update({ google_id: googleId })
             .eq('id', byEmail.id)
             .select('*')
             .single();
+          if (linkErr) throw linkErr;
           userRow = linked;
         } else {
           const randomSecret = crypto.randomBytes(32).toString('hex');
-          const { data: inserted } = await supabase
+          const { data: inserted, error: googleInsErr } = await supabase
             .from('users')
             .insert({
               full_name: fullName,
@@ -545,6 +596,7 @@ async function handleApi(req, res, urlObj) {
             })
             .select('*')
             .single();
+          if (googleInsErr) throw googleInsErr;
           userRow = inserted;
         }
       }
@@ -553,7 +605,8 @@ async function handleApi(req, res, urlObj) {
       return sendRedirect(res, '/', {
         'Set-Cookie': [clearStateCookie, buildSessionCookie(session.token)],
       });
-    } catch {
+    } catch (err) {
+      console.error('[ClearLedger Google sign-in]', err);
       return sendRedirect(res, '/?auth_error=google_failed', { 'Set-Cookie': clearStateCookie });
     }
   }
@@ -577,7 +630,7 @@ async function handleApi(req, res, urlObj) {
       return sendJson(res, 400, { error: 'Password must be at least 6 characters.' });
     }
 
-    const { data: exists } = await supabase.from('users').select('id').eq('email', email).maybeSingle();
+    const { data: exists } = must(await supabase.from('users').select('id').eq('email', email).maybeSingle());
     if (exists) {
       return sendJson(res, 409, { error: 'An account with this email already exists.' });
     }
@@ -598,7 +651,13 @@ async function handleApi(req, res, urlObj) {
       .select('*')
       .single();
 
-    if (insErr) throw insErr;
+    if (insErr) {
+      // Two sign-ups with the same email at the same moment: the database refuses the second one.
+      if (insErr.code === '23505') {
+        return sendJson(res, 409, { error: 'An account with this email already exists.' });
+      }
+      throw insErr;
+    }
 
     if (includeSample) {
       await seedSampleDataForUser(supabase, user.id);
@@ -613,7 +672,7 @@ async function handleApi(req, res, urlObj) {
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
 
-    const { data: userRow } = await supabase.from('users').select('*').eq('email', email).maybeSingle();
+    const { data: userRow } = must(await supabase.from('users').select('*').eq('email', email).maybeSingle());
     if (!userRow || !verifyPassword(password, userRow.password_hash)) {
       return sendJson(res, 401, { error: 'Invalid email or password.' });
     }
@@ -623,7 +682,7 @@ async function handleApi(req, res, urlObj) {
   }
 
   if (pathname === '/api/auth/demo' && method === 'POST') {
-    const { data: demoUser } = await supabase.from('users').select('*').eq('email', DEMO_EMAIL).maybeSingle();
+    const { data: demoUser } = must(await supabase.from('users').select('*').eq('email', DEMO_EMAIL).maybeSingle());
     if (!demoUser) return sendJson(res, 500, { error: 'Demo account unavailable.' });
     const session = await createSession(supabase, demoUser.id);
     return sendJson(res, 200, { user: safeUser(demoUser) }, { 'Set-Cookie': buildSessionCookie(session.token) });
@@ -648,12 +707,13 @@ async function handleApi(req, res, urlObj) {
 
     const friendshipAllowed = async (otherId) => {
       if (!otherId || otherId === userId) return false;
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('chat_friend_requests')
         .select('id')
         .eq('status', 'accepted')
         .or(`and(sender_id.eq.${userId},receiver_id.eq.${otherId}),and(sender_id.eq.${otherId},receiver_id.eq.${userId})`)
         .limit(1);
+      if (error) throw error;
       return Boolean(data && data.length);
     };
 
@@ -668,10 +728,11 @@ async function handleApi(req, res, urlObj) {
       const friendIds = (reqs || []).map((r) => (r.sender_id === userId ? r.receiver_id : r.sender_id));
       if (!friendIds.length) return sendJson(res, 200, { items: [] });
 
-      const [{ data: users }, { data: pres }] = await Promise.all([
+      const [{ data: users, error: usersErr }, { data: pres }] = await Promise.all([
         supabase.from('users').select('id, full_name, avatar').in('id', friendIds),
         supabase.from('chat_presence').select('user_id, last_seen').in('user_id', friendIds),
       ]);
+      if (usersErr) throw usersErr;
 
       const presMap = new Map((pres || []).map((p) => [p.user_id, p.last_seen]));
       const items = (users || [])
@@ -685,10 +746,13 @@ async function handleApi(req, res, urlObj) {
     }
 
     if (pathname === '/api/chat/friend-requests' && method === 'GET') {
-      const [{ data: incRows }, { data: outRows }] = await Promise.all([
+      const [{ data: incRows, error: incErr }, { data: outRows, error: outErr }] = await Promise.all([
         supabase.from('chat_friend_requests').select('id, sender_id, created_at').eq('receiver_id', userId).eq('status', 'pending').order('id', { ascending: false }),
         supabase.from('chat_friend_requests').select('id, receiver_id, created_at').eq('sender_id', userId).eq('status', 'pending').order('id', { ascending: false }),
       ]);
+
+      if (incErr) throw incErr;
+      if (outErr) throw outErr;
 
       const allIds = [...new Set([...(incRows || []).map((r) => r.sender_id), ...(outRows || []).map((r) => r.receiver_id)])];
       const { data: users } = allIds.length
@@ -716,20 +780,21 @@ async function handleApi(req, res, urlObj) {
       const { data: target } = await supabase.from('users').select('id').eq('id', other).neq('email', DEMO_EMAIL).maybeSingle();
       if (!target) return sendJson(res, 404, { error: 'Account not found.' });
 
-      const { data: existingRows } = await supabase
+      const { data: existingRows, error: existingErr } = await supabase
         .from('chat_friend_requests')
         .select('id, sender_id, receiver_id, status')
         .or(`and(sender_id.eq.${userId},receiver_id.eq.${other}),and(sender_id.eq.${other},receiver_id.eq.${userId})`)
         .limit(1);
+      if (existingErr) throw existingErr;
 
       const existing = existingRows && existingRows[0];
       if (existing?.status === 'accepted') return sendJson(res, 409, { error: 'You are already friends.' });
       if (existing?.status === 'pending') {
         if (existing.sender_id === other) {
-          await supabase
+          must(await supabase
             .from('chat_friend_requests')
             .update({ status: 'accepted', updated_at: new Date().toISOString() })
-            .eq('id', existing.id);
+            .eq('id', existing.id));
           return sendJson(res, 200, { ok: true, accepted: true });
         }
         return sendJson(res, 409, { error: 'A friend request is already pending.' });
@@ -744,22 +809,23 @@ async function handleApi(req, res, urlObj) {
       const data = await readJsonBody(req);
       const requestId = Number(data.request_id);
       const action = String(data.action || '');
-      const { data: request } = await supabase
+      const { data: request, error: requestErr } = await supabase
         .from('chat_friend_requests')
         .select('id')
         .eq('id', requestId)
         .eq('receiver_id', userId)
         .eq('status', 'pending')
         .maybeSingle();
+      if (requestErr) throw requestErr;
 
       if (!request) return sendJson(res, 404, { error: 'That friend request is no longer available.' });
       if (action === 'accept') {
-        await supabase
+        must(await supabase
           .from('chat_friend_requests')
           .update({ status: 'accepted', updated_at: new Date().toISOString() })
-          .eq('id', requestId);
+          .eq('id', requestId));
       } else if (action === 'decline') {
-        await supabase.from('chat_friend_requests').delete().eq('id', requestId);
+        must(await supabase.from('chat_friend_requests').delete().eq('id', requestId));
       } else {
         return sendJson(res, 400, { error: 'Choose accept or decline.' });
       }
@@ -768,13 +834,14 @@ async function handleApi(req, res, urlObj) {
 
     if (pathname === '/api/chat/friend-request/cancel' && method === 'POST') {
       const data = await readJsonBody(req);
-      const { data: deleted } = await supabase
+      const { data: deleted, error: cancelErr } = await supabase
         .from('chat_friend_requests')
         .delete()
         .eq('id', Number(data.request_id))
         .eq('sender_id', userId)
         .eq('status', 'pending')
         .select('id');
+      if (cancelErr) throw cancelErr;
       if (!deleted || !deleted.length) return sendJson(res, 404, { error: 'That request is no longer available.' });
       return sendJson(res, 200, { ok: true });
     }
@@ -782,18 +849,19 @@ async function handleApi(req, res, urlObj) {
     if (pathname === '/api/chat/friend-remove' && method === 'POST') {
       const data = await readJsonBody(req);
       const other = Number(data.friend_id);
-      await supabase
+      if (!other || other === userId) return sendJson(res, 400, { error: 'Choose another account.' });
+      must(await supabase
         .from('chat_friend_requests')
         .delete()
         .eq('status', 'accepted')
-        .or(`and(sender_id.eq.${userId},receiver_id.eq.${other}),and(sender_id.eq.${other},receiver_id.eq.${userId})`);
+        .or(`and(sender_id.eq.${userId},receiver_id.eq.${other}),and(sender_id.eq.${other},receiver_id.eq.${userId})`));
       return sendJson(res, 200, { ok: true });
     }
 
     if (pathname === '/api/chat/presence/heartbeat' && method === 'POST') {
-      await supabase
+      soft(await supabase
         .from('chat_presence')
-        .upsert({ user_id: userId, last_seen: new Date().toISOString() }, { onConflict: 'user_id' });
+        .upsert({ user_id: userId, last_seen: new Date().toISOString() }, { onConflict: 'user_id' }), 'online status');
       return sendJson(res, 200, { ok: true });
     }
 
@@ -817,15 +885,20 @@ async function handleApi(req, res, urlObj) {
       const q = (searchParams.get('q') || '').trim().toLowerCase();
       if (q.length < 2) return sendJson(res, 200, { items: [] });
 
-      const { data: candidates } = await supabase
-        .from('users')
-        .select('id, full_name, email, avatar')
-        .neq('id', userId)
-        .neq('email', DEMO_EMAIL)
-        .limit(100);
+      // The database does the matching, so every account can be found, not only the first 100.
+      const exact = q.replace(/[\\%_]/g, (c) => `\\${c}`);
+      const people = () =>
+        supabase.from('users').select('id, full_name, email, avatar').neq('id', userId).neq('email', DEMO_EMAIL);
+      const [byEmail, byName] = await Promise.all([
+        people().ilike('email', exact).limit(1),
+        people().ilike('full_name', `%${exact}%`).order('full_name', { ascending: true }).limit(8),
+      ]);
+      if (byEmail.error) throw byEmail.error;
+      if (byName.error) throw byName.error;
 
-      const matched = (candidates || [])
-        .filter((u) => u.full_name.toLowerCase().includes(q) || u.email.toLowerCase() === q)
+      const seenIds = new Set();
+      const matched = [...(byEmail.data || []), ...(byName.data || [])]
+        .filter((u) => (seenIds.has(u.id) ? false : seenIds.add(u.id)))
         .slice(0, 8);
 
       if (!matched.length) return sendJson(res, 200, { items: [] });
@@ -856,16 +929,17 @@ async function handleApi(req, res, urlObj) {
     }
 
     if (pathname === '/api/chat/threads' && method === 'GET') {
-      const { data: reqs } = await supabase
+      const { data: reqs, error: reqsErr } = await supabase
         .from('chat_friend_requests')
         .select('sender_id, receiver_id')
         .eq('status', 'accepted')
         .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`);
+      if (reqsErr) throw reqsErr;
 
       const friendIds = (reqs || []).map((r) => (r.sender_id === userId ? r.receiver_id : r.sender_id));
       if (!friendIds.length) return sendJson(res, 200, { items: [] });
 
-      const [{ data: users }, { data: pres }, { data: msgs }] = await Promise.all([
+      const [{ data: users, error: usersErr }, { data: pres }, { data: msgs, error: msgsErr }] = await Promise.all([
         supabase.from('users').select('id, full_name, avatar').in('id', friendIds),
         supabase.from('chat_presence').select('user_id, last_seen').in('user_id', friendIds),
         supabase
@@ -875,6 +949,8 @@ async function handleApi(req, res, urlObj) {
           .order('id', { ascending: false })
           .limit(500),
       ]);
+      if (usersErr) throw usersErr;
+      if (msgsErr) throw msgsErr;
 
       const uMap = new Map((users || []).map((u) => [u.id, u]));
       const presMap = new Map((pres || []).map((p) => [p.user_id, p.last_seen]));
@@ -923,7 +999,7 @@ async function handleApi(req, res, urlObj) {
 
       const threadFilter = `and(from_id.eq.${userId},to_id.eq.${other}),and(from_id.eq.${other},to_id.eq.${userId})`;
 
-      const [{ data: newRows }, { data: recentRows }, { data: seenRows }] = await Promise.all([
+      const [{ data: newRows, error: newErr }, { data: recentRows }, { data: seenRows }] = await Promise.all([
         supabase
           .from('chat_messages')
           .select('id, from_id, to_id, body, attachment, created_at, reply_to, deleted, file_name, file_type, file_size')
@@ -947,6 +1023,7 @@ async function handleApi(req, res, urlObj) {
           .limit(1),
       ]);
 
+      if (newErr) throw newErr;
       const orderedNew = (newRows || []).sort((a, b) => a.id - b.id);
       const recent = recentRows || [];
       let reactions = [];
@@ -964,12 +1041,12 @@ async function handleApi(req, res, urlObj) {
         reactions: reactions.filter((x) => x.message_id === r.id).map((x) => ({ user_id: x.user_id, emoji: x.emoji })),
       }));
 
-      await supabase
+      soft(await supabase
         .from('chat_messages')
         .update({ read_at: new Date().toISOString() })
         .eq('from_id', other)
         .eq('to_id', userId)
-        .is('read_at', null);
+        .is('read_at', null), 'mark as read');
 
       const seenUpto = (seenRows && seenRows[0]?.id) || 0;
       return sendJson(res, 200, { items: orderedNew.map(chatEntry), updates, seen_upto: seenUpto });
@@ -1110,9 +1187,9 @@ async function handleApi(req, res, urlObj) {
         .maybeSingle();
 
       if (current && current.emoji === emoji) {
-        await supabase.from('chat_reactions').delete().eq('message_id', id).eq('user_id', userId);
+        must(await supabase.from('chat_reactions').delete().eq('message_id', id).eq('user_id', userId));
       } else {
-        await supabase.from('chat_reactions').upsert({ message_id: id, user_id: userId, emoji }, { onConflict: 'message_id,user_id' });
+        must(await supabase.from('chat_reactions').upsert({ message_id: id, user_id: userId, emoji }, { onConflict: 'message_id,user_id' }));
       }
       return sendJson(res, 200, { ok: true });
     }
@@ -1125,15 +1202,16 @@ async function handleApi(req, res, urlObj) {
         return sendJson(res, 403, { error: 'You are no longer friends with this person.' });
       }
 
-      const { data: done } = await supabase
+      const { data: done, error: doneErr } = await supabase
         .from('chat_messages')
         .update({ deleted: 1, body: '', attachment: '', file_name: '', file_type: '', file_size: 0, file_data: '' })
         .eq('id', id)
         .eq('from_id', userId)
         .select('id');
 
+      if (doneErr) throw doneErr;
       if (!done || !done.length) return sendJson(res, 404, { error: 'Entry not found.' });
-      await supabase.from('chat_reactions').delete().eq('message_id', id);
+      soft(await supabase.from('chat_reactions').delete().eq('message_id', id), 'clear reactions');
       return sendJson(res, 200, { ok: true });
     }
   }
@@ -1155,7 +1233,7 @@ async function handleApi(req, res, urlObj) {
         if (auth.user.email === DEMO_EMAIL) {
           return sendJson(res, 400, { error: 'Demo account email cannot be changed.' });
         }
-        const { data: dup } = await supabase.from('users').select('id').eq('email', candidate).neq('id', userId).maybeSingle();
+        const { data: dup } = must(await supabase.from('users').select('id').eq('email', candidate).neq('id', userId).maybeSingle());
         if (dup) {
           return sendJson(res, 409, { error: 'That email address is already in use.' });
         }
@@ -1187,14 +1265,14 @@ async function handleApi(req, res, urlObj) {
       if (String(body.new_password).length < 6) {
         return sendJson(res, 400, { error: 'New password must be at least 6 characters.' });
       }
-      const { data: userRow } = await supabase.from('users').select('password_hash').eq('id', userId).single();
+      const { data: userRow } = must(await supabase.from('users').select('password_hash').eq('id', userId).single());
       if (!verifyPassword(String(body.current_password || ''), userRow.password_hash)) {
         return sendJson(res, 400, { error: 'Current password is incorrect.' });
       }
-      await supabase
+      must(await supabase
         .from('users')
         .update({ password_hash: hashPassword(String(body.new_password)) })
-        .eq('id', userId);
+        .eq('id', userId));
     }
 
     const { data: updated, error } = await supabase
@@ -1216,12 +1294,12 @@ async function handleApi(req, res, urlObj) {
   }
 
   if (pathname === '/api/auth/logout-others' && method === 'POST') {
-    const { data: deleted } = await supabase
+    const { data: deleted } = must(await supabase
       .from('sessions')
       .delete()
       .eq('user_id', userId)
       .neq('token', auth.token)
-      .select('token');
+      .select('token'));
     return sendJson(res, 200, { ok: true, revoked: (deleted || []).length });
   }
 
@@ -1230,12 +1308,12 @@ async function handleApi(req, res, urlObj) {
       return sendJson(res, 400, { error: 'Demo account data cannot be cleared.' });
     }
     const body = await readJsonBody(req);
-    const { data: userRow } = await supabase.from('users').select('password_hash').eq('id', userId).single();
+    const { data: userRow } = must(await supabase.from('users').select('password_hash').eq('id', userId).single());
     if (!verifyPassword(String(body.password || ''), userRow.password_hash)) {
       return sendJson(res, 400, { error: 'Incorrect password.' });
     }
-    await supabase.from('salary_records').delete().eq('user_id', userId);
-    await supabase.from('expenses').delete().eq('user_id', userId);
+    must(await supabase.from('salary_records').delete().eq('user_id', userId));
+    must(await supabase.from('expenses').delete().eq('user_id', userId));
     return sendJson(res, 200, { ok: true });
   }
 
@@ -1244,11 +1322,11 @@ async function handleApi(req, res, urlObj) {
       return sendJson(res, 400, { error: 'Demo account cannot be deleted.' });
     }
     const body = await readJsonBody(req);
-    const { data: userRow } = await supabase.from('users').select('password_hash').eq('id', userId).single();
+    const { data: userRow } = must(await supabase.from('users').select('password_hash').eq('id', userId).single());
     if (!verifyPassword(String(body.password || ''), userRow.password_hash)) {
       return sendJson(res, 400, { error: 'Incorrect password.' });
     }
-    await supabase.from('users').delete().eq('id', userId);
+    await deleteAccount(supabase, userId);
     return sendJson(res, 200, { ok: true }, { 'Set-Cookie': buildClearSessionCookie() });
   }
 
@@ -1259,21 +1337,18 @@ async function handleApi(req, res, urlObj) {
 
   if (pathname === '/api/salaries' && method === 'GET') {
     const month = searchParams.get('month');
-    let query = supabase
-      .from('salary_records')
-      .select('*')
-      .eq('user_id', userId)
-      .order('pay_date', { ascending: false })
-      .order('id', { ascending: false });
-
-    if (month && MONTH_RX.test(month)) {
-      const { start, end } = monthRange(month);
-      query = query.gte('pay_date', start).lte('pay_date', end);
-    }
-
-    const { data: rows, error } = await query;
-    if (error) throw error;
-    return sendJson(res, 200, { items: rows || [] });
+    const range = month && MONTH_RX.test(month) ? monthRange(month) : null;
+    const rows = await fetchAll(() => {
+      let query = supabase
+        .from('salary_records')
+        .select('*')
+        .eq('user_id', userId)
+        .order('pay_date', { ascending: false })
+        .order('id', { ascending: false });
+      if (range) query = query.gte('pay_date', range.start).lte('pay_date', range.end);
+      return query;
+    });
+    return sendJson(res, 200, { items: rows });
   }
 
   if (pathname === '/api/salaries' && method === 'POST') {
@@ -1320,21 +1395,18 @@ async function handleApi(req, res, urlObj) {
 
   if (pathname === '/api/expenses' && method === 'GET') {
     const month = searchParams.get('month');
-    let query = supabase
-      .from('expenses')
-      .select('*')
-      .eq('user_id', userId)
-      .order('expense_date', { ascending: false })
-      .order('id', { ascending: false });
-
-    if (month && MONTH_RX.test(month)) {
-      const { start, end } = monthRange(month);
-      query = query.gte('expense_date', start).lte('expense_date', end);
-    }
-
-    const { data: rows, error } = await query;
-    if (error) throw error;
-    return sendJson(res, 200, { items: rows || [] });
+    const range = month && MONTH_RX.test(month) ? monthRange(month) : null;
+    const rows = await fetchAll(() => {
+      let query = supabase
+        .from('expenses')
+        .select('*')
+        .eq('user_id', userId)
+        .order('expense_date', { ascending: false })
+        .order('id', { ascending: false });
+      if (range) query = query.gte('expense_date', range.start).lte('expense_date', range.end);
+      return query;
+    });
+    return sendJson(res, 200, { items: rows });
   }
 
   if (pathname === '/api/expenses' && method === 'POST') {
@@ -1380,12 +1452,13 @@ async function handleApi(req, res, urlObj) {
   }
 
   if (pathname === '/api/export/xlsx' && method === 'GET') {
-    const [{ data: salaries }, { data: expenses }] = await Promise.all([
-      supabase.from('salary_records').select('*').eq('user_id', userId).order('pay_date', { ascending: false }).order('id', { ascending: false }),
-      supabase.from('expenses').select('*').eq('user_id', userId).order('expense_date', { ascending: false }).order('id', { ascending: false }),
+    // A failed read stops here instead of producing an empty spreadsheet.
+    const [salaries, expenses] = await Promise.all([
+      fetchAll(() => supabase.from('salary_records').select('*').eq('user_id', userId).order('pay_date', { ascending: false }).order('id', { ascending: false })),
+      fetchAll(() => supabase.from('expenses').select('*').eq('user_id', userId).order('expense_date', { ascending: false }).order('id', { ascending: false })),
     ]);
 
-    const buffer = generateFinancialWorkbook({ user: auth.user, salaries: salaries || [], expenses: expenses || [] });
+    const buffer = generateFinancialWorkbook({ user: auth.user, salaries, expenses });
     const filename = `ClearLedger_${localDateKey()}.xlsx`;
     res.writeHead(200, {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
