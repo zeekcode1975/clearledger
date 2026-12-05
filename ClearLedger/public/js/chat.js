@@ -22,7 +22,7 @@ import { avatarSVG } from './avatars.js';
 // ----------------------------------------------------------------------------
 // 1. SETTINGS & DATA
 // ----------------------------------------------------------------------------
-const CHAT_VERSION = 'Chat version 7';     // shows when you rest the mouse on the word "Messages"
+const CHAT_VERSION = 'Chat version 8';     // shows when you rest the mouse on the word "Messages"
 const POLL_MS = 4000;                      // how often an open chat checks for news
 const FILE_MAX = 1000000;                  // 1 MB per file
 const GROUP_GAP_MS = 5 * 60 * 1000;        // messages from one person within 5 min share a group
@@ -180,21 +180,14 @@ const remembered = new Map(); // user id -> { threads, friends, incoming, outgoi
 const KEEP_CONVERSATIONS = 20;
 
 // Whether this person had chats / friends / requests the last time we looked,
-// kept in the browser. It decides what to show while a list is still on its way:
-// "Loading…" only when there is something to wait for.
+// kept in the browser. It is used to double-check a suspiciously empty answer
+// from a slow database before the real empty message is shown.
 const hintKey = (userId) => `cl_chat_has_${userId}`;
 function readHint(userId) {
   try { return JSON.parse(localStorage.getItem(hintKey(userId))) || {}; } catch { return {}; }
 }
 function saveHint(userId, part) {
   try { localStorage.setItem(hintKey(userId), JSON.stringify({ ...readHint(userId), ...part })); } catch { /* storage can be blocked */ }
-}
-// had = true: they have some -> "Loading…"; false: they have none -> the normal
-// empty message; unknown (first visit on this browser) -> nothing, so no wrong text flashes
-function waitingHTML(had, loadingText, emptyHtml) {
-  if (had === true) return emptyHTML(loadingText);
-  if (had === false) return emptyHtml;
-  return '';
 }
 
 // The lists (conversations, friends, requests) are also kept for this browser tab,
@@ -212,6 +205,9 @@ function saveLists(userId, memory) {
     sessionStorage.setItem(listsKey(userId), JSON.stringify({
       threads: memory.threads, friends: memory.friends, incoming: memory.incoming, outgoing: memory.outgoing,
       loaded: memory.loaded, threadsLoaded: memory.threadsLoaded,
+      // Remember which conversation was open, so a page refresh brings it back
+      // instead of showing an empty conversation pane.
+      lastPartner: memory.lastPartner,
     }));
   } catch { /* storage can be full or blocked */ }
 }
@@ -221,10 +217,11 @@ function memoryFor(userId) {
   if (!remembered.has(userId)) {
     const saved = readLists(userId);
     const list = (value) => (Array.isArray(value) ? value : []);
+    const map = (value) => (value && typeof value === 'object' ? value : {});
     remembered.set(userId, {
       threads: list(saved.threads), friends: list(saved.friends), incoming: list(saved.incoming), outgoing: list(saved.outgoing),
       loaded: saved.loaded === true, threadsLoaded: saved.threadsLoaded === true,
-      conversations: new Map(), lastPartner: {},
+      conversations: new Map(), lastPartner: map(saved.lastPartner),
     });
   }
   return remembered.get(userId);
@@ -240,7 +237,13 @@ export function createChat(root, user, opts = {}) {
     threads: memory.threads, friends: memory.friends, incoming: memory.incoming, outgoing: memory.outgoing, results: [],
     loaded: memory.loaded,         // false until friends and requests have arrived at least once
     threadsLoaded: memory.threadsLoaded, // false until the conversation list has arrived at least once
-    had: readHint(user.id),        // what this person had last time (see waitingHTML)
+    had: readHint(user.id),        // what this person had last time (used to double-check empty answers)
+    // Every new chat starts by saying "Loading…" until its first answer arrives.
+    // The cached lists below are shown straight away when there are any, so this
+    // only ever replaces a wrong "No conversations yet" with an honest wait.
+    loadingThreads: true,
+    loadingFriends: true,
+    loadingRequests: true,
     loadingMessages: false,        // true while a conversation's first messages are on their way
     // the open conversation
     partner: null, messages: [], lastId: 0, seenUpto: 0, seenShown: 0, sig: '',
@@ -353,9 +356,11 @@ export function createChat(root, user, opts = {}) {
   }
 
   function threadsListHTML() {
-    const none = emptyHTML('No conversations yet', 'Add a friend, then say hello.');
-    if (!chat.threads.length && !chat.threadsLoaded) return waitingHTML(chat.had.threads, 'Loading your chats…', none);
-    if (!chat.threads.length) return none;
+    // Never say "No conversations yet" before the first answer has arrived.
+    // A cached list (if any) is already on screen, so this only shows when the
+    // list really is still empty and we are still waiting on the server.
+    if (!chat.threads.length && chat.loadingThreads) return emptyHTML('Loading conversations…', 'Fetching your latest chats.');
+    if (!chat.threads.length) return emptyHTML('No conversations yet', 'Add a friend, then say hello.');
     return chat.threads.map((t) => {
       const text = t.deleted ? 'Message removed' : t.body || (t.file_name ? 'Sent a file' : 'Shared a record');
       const isActive = chat.partner && chat.partner.id === t.id;
@@ -370,9 +375,8 @@ export function createChat(root, user, opts = {}) {
   }
 
   function friendsListHTML() {
-    const none = emptyHTML('No friends yet', 'Search for someone above and send a friend request.');
-    if (!chat.friends.length && !chat.loaded) return waitingHTML(chat.had.friends, 'Loading your friends…', none);
-    if (!chat.friends.length) return none;
+    if (!chat.friends.length && chat.loadingFriends) return emptyHTML('Loading your friends…');
+    if (!chat.friends.length) return emptyHTML('No friends yet', 'Search for someone above and send a friend request.');
     return chat.friends.map((person) => `<div class="chat-person">
       ${avatarHTML(person)}
       <button type="button" class="chat-person-main" data-person="${person.id}"><strong>${escapeHtml(person.full_name)}</strong><small>${online(person) ? 'Online' : 'Offline'}</small></button>
@@ -381,9 +385,8 @@ export function createChat(root, user, opts = {}) {
   }
 
   function requestsListHTML() {
-    const none = emptyHTML('No pending requests', 'Friend requests you send or receive show up here.');
-    if (!chat.incoming.length && !chat.outgoing.length && !chat.loaded) return waitingHTML(chat.had.requests, 'Loading requests…', none);
-    if (!chat.incoming.length && !chat.outgoing.length) return none;
+    if (!chat.incoming.length && !chat.outgoing.length && chat.loadingRequests) return emptyHTML('Loading requests…');
+    if (!chat.incoming.length && !chat.outgoing.length) return emptyHTML('No pending requests', 'Friend requests you send or receive show up here.');
     const received = chat.incoming.map((person) => `<div class="chat-person">
       ${avatarHTML(person)}
       <div class="chat-person-main"><strong>${escapeHtml(person.full_name)}</strong><small>Wants to connect</small></div>
@@ -522,17 +525,27 @@ export function createChat(root, user, opts = {}) {
 
   // Messages you just sent that the server has not confirmed yet. They show at
   // once, and step aside as soon as the saved copy arrives.
-  function pendingHere() {
-    if (!chat.partner) return [];
-    return chat.pending.filter((p) => p.to_id === chat.partner.id
-      && !chat.messages.some((m) => m.id > p.afterId && m.from_id === user.id && (m.body || '') === p.body));
+  function isPendingSaved(p) {
+    if (p.id) return chat.messages.some((m) => m.id === p.id);
+    if (!p.body) return false; // an attachment-only bubble cannot be matched safely
+    return chat.messages.some((m) => m.id > p.afterId && m.from_id === user.id && (m.body || '') === p.body);
   }
 
+  function pendingHere() {
+    if (!chat.partner) return [];
+    return chat.pending.filter((p) => p.to_id === chat.partner.id && !isPendingSaved(p));
+  }
+
+  // The bubble shown while a message is on its way: same text, reply, record and
+  // file as the real message, so nothing waits in the "Write a message" box.
   function pendingHTML(p) {
-    const text = p.body || p.label;
-    // p.sent: the server has saved it, the full copy is on its way
-    return `<div class="msg mine first last"${p.sent ? '' : ' style="opacity:0.6"'}><div class="msg-stack">
-      <div class="msg-line"><div class="msg-bubble"><p class="msg-text">${escapeHtml(text)}</p></div></div>
+    const quote = p.replyTo
+      ? `<div class="msg-quote"><b>${escapeHtml(nameOf(p.replyTo))}</b><span>${escapeHtml(preview(p.replyTo))}</span></div>` : '';
+    const record = p.record ? recordCardHTML(p.record) : '';
+    const file = p.file ? `<div class="chat-file">${fileInnerHTML(p.file)}</div>` : '';
+    const bare = !p.body && !quote && (p.record || p.file);
+    return `<div class="msg mine first last pending"><div class="msg-stack">
+      <div class="msg-line"><div class="msg-bubble${bare ? ' bare' : ''}">${quote}${p.body ? `<p class="msg-text">${escapeHtml(p.body)}</p>` : ''}${record}${file}</div></div>
       <span class="msg-meta">${p.sent ? clock(new Date().toISOString()) : 'Sending…'}</span>
     </div></div>`;
   }
@@ -574,41 +587,71 @@ export function createChat(root, user, opts = {}) {
   // Someone who had chats and suddenly gets an empty answer is asked about once
   // more before the list is emptied: a slow or failing database can answer
   // "nothing" by mistake, and that must not flash "No conversations yet".
-  async function loadThreads() {
+  // Only one list request runs at a time, so the poll, the first load and a
+  // message send cannot pile up on the database together.
+  let threadsJob = null;
+  function loadThreads() {
+    if (!threadsJob) {
+      threadsJob = doLoadThreads().finally(() => { threadsJob = null; });
+    }
+    return threadsJob;
+  }
+
+  async function doLoadThreads() {
     let data = await apiRequest('/api/chat/threads');
-    const expected = chat.threads.length > 0 || (!chat.threadsLoaded && chat.had.threads === true);
-    if (!data.items.length && expected) {
-      await wait(600);
+    // A slow or busy database can answer "nothing" by mistake. When we already
+    // show chats, had chats last time, or are still on the first load, ask a
+    // couple more times before we let an empty answer replace them.
+    const expected = chat.threads.length > 0 || chat.loadingThreads || chat.had.threads === true;
+    for (let attempt = 0; !data.items.length && expected && attempt < 2; attempt += 1) {
+      await wait(500 + attempt * 700);
       data = await apiRequest('/api/chat/threads');
     }
     chat.threads = memory.threads = data.items;
     chat.threadsLoaded = memory.threadsLoaded = true;
-    saveHint(user.id, { threads: data.items.length > 0 });
+    chat.loadingThreads = false;
+    chat.had.threads = data.items.length > 0;
+    saveHint(user.id, { threads: chat.had.threads });
     saveLists(user.id, memory);
     if (isMounted()) { renderThreads(); renderTabBubbles(); }
     if (opts.onThreads) opts.onThreads(data.items);
   }
 
-  async function loadFriendsAndRequests() {
+  let friendsJob = null;
+  function loadFriendsAndRequests() {
+    if (!friendsJob) {
+      friendsJob = doLoadFriendsAndRequests().finally(() => { friendsJob = null; });
+    }
+    return friendsJob;
+  }
+
+  async function doLoadFriendsAndRequests() {
     let [friends, requests] = await Promise.all([
       apiRequest('/api/chat/friends'), apiRequest('/api/chat/friend-requests'),
     ]);
-    const expected = chat.friends.length > 0 || (!chat.loaded && chat.had.friends === true);
-    if (!friends.items.length && expected) { // same double-check as the conversation list
-      await wait(600);
+    const expected = chat.friends.length > 0 || chat.loadingFriends || chat.had.friends === true;
+    for (let attempt = 0; !friends.items.length && expected && attempt < 2; attempt += 1) {
+      await wait(500 + attempt * 700); // same double-check as the conversation list
       friends = await apiRequest('/api/chat/friends');
     }
     chat.friends = memory.friends = friends.items;
     chat.incoming = memory.incoming = requests.incoming;
     chat.outgoing = memory.outgoing = requests.outgoing;
     chat.loaded = memory.loaded = true;
-    saveHint(user.id, { friends: friends.items.length > 0, requests: requests.incoming.length + requests.outgoing.length > 0 });
-    saveLists(user.id, memory);
+    chat.loadingFriends = false;
+    chat.loadingRequests = false;
+    chat.had.friends = friends.items.length > 0;
+    chat.had.requests = requests.incoming.length + requests.outgoing.length > 0;
+    saveHint(user.id, { friends: chat.had.friends, requests: chat.had.requests });
     if (opts.onRequests) opts.onRequests(requests.incoming);
     if (chat.partner) {
       const updated = chat.friends.find((person) => person.id === chat.partner.id);
-      if (updated) chat.partner = { ...chat.partner, ...updated };
+      if (updated) {
+        chat.partner = { ...chat.partner, ...updated };
+        memory.lastPartner[layout] = chat.partner; // keep the remembered copy fresh
+      }
     }
+    saveLists(user.id, memory);
     if (isMounted()) { renderThreads(); renderNavigation(); renderHead(); }
   }
 
@@ -640,11 +683,14 @@ export function createChat(root, user, opts = {}) {
     if (!chat.partner || chat.partner.id !== partnerId) return; // switched conversations meanwhile
     if (fromStart) { chat.messages = []; chat.lastId = 0; chat.sig = ''; }
     chat.loadingMessages = false;
-    const fresh = data.items.filter((m) => m.id > chat.lastId); // never add the same message twice
+    // never add the same message twice (a sent bubble may already be on screen)
+    const fresh = data.items.filter((m) => m.id > chat.lastId && !chat.messages.some((x) => x.id === m.id));
     if (fresh.length) {
       chat.messages.push(...fresh);
       chat.lastId = fresh[fresh.length - 1].id;
     }
+    // If the server copy of a "Sending…" bubble has arrived, drop the copy.
+    chat.pending = chat.pending.filter((p) => !isPendingSaved(p));
     // fresh reactions / removals for the latest messages
     for (const update of data.updates) {
       const m = chat.messages.find((x) => x.id === update.id);
@@ -693,24 +739,78 @@ export function createChat(root, user, opts = {}) {
     $('#chat-root').classList.add('chat-open');
     renderThreads(); renderBars(); renderHead();
     memory.lastPartner[layout] = person;
+    saveLists(user.id, memory);
     showRemembered(person);
-    try { await loadMessages(true); } finally {
-      if (chat.loadingMessages && chat.partner && chat.partner.id === person.id) { chat.loadingMessages = false; renderMessages(); }
+    try {
+      await loadMessages(true);
+    } catch {
+      // The list stays on "Loading messages…" and the next poll tries again.
+      // Never replace a real conversation with "Say hello" because the server
+      // was slow to answer.
     }
     loadThreads().catch(() => {});
+  }
+
+  // Put a conversation (back) on top of the list the moment a message is sent,
+  // so a brand-new chat appears without waiting for the next server round-trip.
+  function rememberSentThread(partner, body, file) {
+    const existing = chat.threads.find((t) => t.id === partner.id);
+    const entry = {
+      ...(existing || {
+        id: partner.id, full_name: partner.full_name, avatar: partner.avatar,
+        online: partner.online, unread: 0,
+      }),
+      body,
+      attachment: '',
+      created_at: new Date().toISOString(),
+      from_id: user.id,
+      deleted: 0,
+      file_name: file ? file.name : '',
+    };
+    chat.threads = memory.threads = [entry, ...chat.threads.filter((t) => t.id !== partner.id)];
+    chat.had.threads = true;
+    saveHint(user.id, { threads: true });
+    saveLists(user.id, memory);
+    if (isMounted()) { renderThreads(); renderTabBubbles(); }
+  }
+
+  // Turn the pending bubble into the real message as soon as the server hands
+  // back its id. The next refresh quietly fills in the exact saved copy.
+  function confirmPending(pending, id) {
+    if (!id || chat.messages.some((m) => m.id === id)) return;
+    chat.messages.push({
+      id,
+      from_id: user.id,
+      to_id: pending.to_id,
+      body: pending.body,
+      attachment: pending.record ? JSON.stringify(pending.record) : '',
+      reply_to: pending.replyTo ? pending.replyTo.id : null,
+      created_at: new Date().toISOString(),
+      deleted: 0,
+      file: pending.file ? {
+        name: pending.file.name, type: pending.file.type,
+        size: pending.file.size, url: `/api/chat/file?id=${id}`,
+      } : null,
+    });
+    chat.messages.sort((a, b) => a.id - b.id);
   }
 
   async function sendMessage() {
     const input = $('#chat-input');
     const body = input.value.trim();
     if (!chat.partner || (!body && !chat.record && !chat.file)) return;
-    const partnerId = chat.partner.id;
+    const partner = chat.partner;
+    const partnerId = partner.id;
     const kept = { record: chat.record, file: chat.file, replyTo: chat.replyTo };
     const payload = { to: partnerId, body, attachment: kept.record, file: kept.file, reply_to: kept.replyTo ? kept.replyTo.id : null };
     const sameChat = () => Boolean(chat.partner) && chat.partner.id === partnerId;
 
-    // Show the message and empty the box right away; the server catches up behind it.
-    const pending = { to_id: partnerId, body, afterId: chat.lastId, label: kept.file ? `Sending ${kept.file.name}…` : 'Sending…' };
+    // Empty the composer and show the message in the conversation at once. The
+    // "Write a message" box never waits for the server; the bubble says Sending…
+    const pending = {
+      to_id: partnerId, body, afterId: chat.lastId, id: null,
+      record: kept.record, file: kept.file, replyTo: kept.replyTo,
+    };
     chat.pending.push(pending);
     input.value = ''; autoGrow();
     chat.drafts[partnerId] = '';
@@ -723,8 +823,9 @@ export function createChat(root, user, opts = {}) {
     // one at a time, so messages arrive in the order you sent them
     const turn = chat.sendQueue.catch(() => {}).then(() => apiRequest('/api/chat/messages', { method: 'POST', body: payload }));
     chat.sendQueue = turn;
+    let saved;
     try {
-      await turn;
+      saved = await turn;
     } catch (err) {
       // not sent: take the bubble away and give the text and attachment back
       dropPending();
@@ -739,14 +840,25 @@ export function createChat(root, user, opts = {}) {
       }
       throw err;
     }
-    pending.sent = true;
-    if (sameChat() && isMounted()) renderMessages();
-    try {
-      if (sameChat()) await loadMessages(false);
-    } finally {
+
+    // The server saved it: swap "Sending…" for the real bubble now, then let the
+    // normal refresh catch up with anything the other side sent meanwhile.
+    pending.id = Number(saved && saved.id) || null;
+    if (pending.id) {
+      if (sameChat() && isMounted()) {
+        confirmPending(pending, pending.id);
+        rememberConversation();
+        renderMessages();
+        $('#chat-log').scrollTop = $('#chat-log').scrollHeight;
+      }
       dropPending();
-      if (sameChat() && isMounted()) { renderMessages(); $('#chat-log').scrollTop = $('#chat-log').scrollHeight; }
+    } else {
+      // No id in the answer: keep the bubble until a refresh finds the saved copy.
+      pending.sent = true;
+      if (sameChat() && isMounted()) renderMessages();
     }
+    rememberSentThread(partner, body, kept.file);
+    if (sameChat()) loadMessages(false).catch(() => {});
     loadThreads().catch(() => {});
   }
 
@@ -883,7 +995,7 @@ export function createChat(root, user, opts = {}) {
         if (removeButton) return await removeFriend(Number(removeButton.dataset.removeFriend));
 
         // -- right side: header --
-        if (t.closest('#chat-back')) { box.classList.remove('chat-open'); memory.lastPartner[layout] = null; return; }
+        if (t.closest('#chat-back')) { box.classList.remove('chat-open'); memory.lastPartner[layout] = null; saveLists(user.id, memory); return; }
         if (t.closest('#chat-more')) { chat.headMenu = !chat.headMenu; renderHead(); return; }
 
         // -- right side: composer --
@@ -967,14 +1079,20 @@ export function createChat(root, user, opts = {}) {
   // Pick up the conversation that was open last time (the page and the popup
   // each remember their own). The remembered messages show at once, with the
   // header and the message box, and the refresh below brings anything newer.
-  const lastPartner = memory.lastPartner[layout];
-  if (lastPartner && chat.friends.some((person) => person.id === lastPartner.id)) {
+  const rememberedPartner = memory.lastPartner[layout];
+  const lastPartner = rememberedPartner && typeof rememberedPartner === 'object' ? rememberedPartner : null;
+  const knownFriend = Boolean(lastPartner) && chat.friends.some((person) => person.id === lastPartner.id);
+  // Bring the conversation back after a refresh. Before the friends list has
+  // arrived we trust the remembered person; once it is loaded we only reopen
+  // people who are still friends.
+  if (lastPartner && (knownFriend || !chat.loaded)) {
     chat.partner = lastPartner;
     $('#chat-root').classList.add('chat-open');
     renderThreads(); renderHead(); renderBars();
     showRemembered(lastPartner); // remembered messages, or "Loading messages…" when there are none yet
-    loadMessages(!memory.conversations.has(lastPartner.id)).catch(() => {}).finally(() => {
-      if (chat.loadingMessages && chat.partner && chat.partner.id === lastPartner.id) { chat.loadingMessages = false; renderMessages(); }
+    loadMessages(!memory.conversations.has(lastPartner.id)).catch(() => {
+      // Keep "Loading messages…" and let the poll retry instead of showing an
+      // empty conversation that is not really empty.
     });
   }
   // First load. A slow start is tried again a few times while the list keeps
@@ -987,7 +1105,7 @@ export function createChat(root, user, opts = {}) {
       const err = failed.reason || {};
       const refused = err.status >= 400 && err.status < 500; // e.g. signed out, or the demo account
       if (refused || attempt >= 3) {
-        if (!chat.threads.length && !chat.threadsLoaded) $('#chat-threads').innerHTML = emptyHTML('Could not load chats', err.message);
+        if (!chat.threads.length && chat.loadingThreads) $('#chat-threads').innerHTML = emptyHTML('Could not load chats', err.message || 'Check your connection, then try again.');
         return; // the regular check below keeps trying in the background
       }
       await wait(1200 * attempt);
@@ -995,17 +1113,24 @@ export function createChat(root, user, opts = {}) {
     }
   })();
 
-  // Poll while visible; stop on its own when the chat leaves the page
-  const refreshNow = async () => {
-    if (document.hidden || (opts.isActive && !opts.isActive())) return;
-    try { await Promise.all([loadThreads(), loadMessages(false), loadFriendsAndRequests(), refreshPresence()]); } catch { /* ignore a failed poll */ }
+  // Poll while visible; stop on its own when the chat leaves the page. One
+  // refresh runs at a time, so a slow database never gets overlapping polls.
+  let refreshing = null;
+  const refreshNow = () => {
+    if (document.hidden || (opts.isActive && !opts.isActive())) return Promise.resolve();
+    if (!refreshing) {
+      refreshing = Promise.all([loadThreads(), loadMessages(false), loadFriendsAndRequests(), refreshPresence()])
+        .catch(() => { /* ignore a failed poll */ })
+        .finally(() => { refreshing = null; });
+    }
+    return refreshing;
   };
   const stop = () => { clearInterval(chat.timer); document.removeEventListener('visibilitychange', refreshNow); };
   chat.timer = setInterval(() => { if (!isMounted()) stop(); else refreshNow(); }, POLL_MS);
   document.addEventListener('visibilitychange', refreshNow); // catch up the moment you come back to the tab
 
   return {
-    refresh: () => Promise.all([loadThreads(), loadMessages(false), loadFriendsAndRequests(), refreshPresence()]),
+    refresh: refreshNow,
     destroy() { closed = true; stop(); root.innerHTML = ''; },
   };
 }

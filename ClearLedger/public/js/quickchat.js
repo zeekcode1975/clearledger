@@ -327,6 +327,9 @@ export function syncQuickChat(user, view, toast) {
   }
   me = user;
   clearInterval(badgeTimer);
+  // Show the launcher at once; the unread number catches up on its own. This
+  // keeps Quick Chat available even when the first thread check is slow.
+  if (user.email !== 'demo@clearledger.app') el.classList.remove('hidden');
   refreshBadge();
   badgeTimer = setInterval(refreshBadge, 10000);
 }
