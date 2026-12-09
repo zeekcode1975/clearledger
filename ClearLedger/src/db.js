@@ -8,18 +8,18 @@ let supabaseClient = null;
 export function getSupabase() {
   if (supabaseClient) return supabaseClient;
 
-  // Keep only the project address (https://xxxx.supabase.co): anything after it,
-  // such as /rest/v1/ or a trailing slash, makes Supabase answer "Invalid path specified in request URL".
-  let url = String(process.env.SUPABASE_URL || '').trim().replace(/^['"]|['"]$/g, '');
+  let url = "https://trackerledger.supabase.co";
   try {
     url = new URL(url).origin;
   } catch {
     url = '';
   }
-  const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || '').trim();
+  
+  // THIS IS YOUR SECRET KEY. DO NOT SHARE THIS FILE PUBLICLY.
+  const key = "sb_secret_RbLru53NqQ0pT368bcr0zQ_QMv3YFvO";
 
   if (!url || !key) {
-    throw new Error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY / SUPABASE_ANON_KEY in environment variables.');
+    throw new Error('Missing URL or KEY.');
   }
 
   supabaseClient = createClient(url, key, {
@@ -177,9 +177,7 @@ export async function seedSampleDataForUser(supabase, userId) {
 export { DEFAULT_AVATARS };
 
 // ============================================================================
-// Timer sessions — every query is scoped to the user id resolved from cl_session.
-// A running session is "active" while resumed_at is set and "paused" while it is null;
-// actual_duration_seconds holds the time banked before the current running stretch.
+// Timer sessions
 // ============================================================================
 const TIMER_TABLE = 'timer_sessions';
 
@@ -230,7 +228,6 @@ export async function startTimerSession(supabase, userId, { label, mode, planned
       status: 'running',
     })
     .select('*').single();
-  // 23505 = the one-running-session-per-user index.
   if (error && error.code === '23505') return { conflict: true };
   if (error) throw error;
   return { item: data };
@@ -289,7 +286,6 @@ export async function deleteTimerSession(supabase, userId, id) {
   return Boolean(data && data.length);
 }
 
-// tzOffsetMinutes is the browser's getTimezoneOffset(), so "today" matches the user's local day.
 export async function getTimerStats(supabase, userId, tzOffsetMinutes = 0, now = Date.now()) {
   const rows = [];
   for (let offset = 0; ; offset += 1000) {
