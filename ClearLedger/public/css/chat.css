@@ -139,3 +139,6 @@ button.msg-quote.jumpable:hover { filter: brightness(1.08); }
   .chat-lb-stage { padding: 8px 12px 20px; }
   .chat-lb-nav { width: 38px; height: 38px; }
 }
+
+.chat-lb, .msg.msg-flash .msg-bubble { animation: none; }
+.chat-lb-img, .chat-img-btn, .chat-jump-bottom { transition: none; }
