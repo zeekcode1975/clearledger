@@ -8,7 +8,7 @@ let supabaseClient = null;
 export function getSupabase() {
   if (supabaseClient) return supabaseClient;
 
-  let url = "https://trackerledger.supabase.co";
+  let url = "https://trackerledger.vercel.app";
   try {
     url = new URL(url).origin;
   } catch {
