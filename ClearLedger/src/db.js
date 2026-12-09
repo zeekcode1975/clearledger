@@ -8,20 +8,20 @@ let supabaseClient = null;
 export function getSupabase() {
   if (supabaseClient) return supabaseClient;
 
-  let url = "https://trackerledger.supabase.co";
-  try {
-    url = new URL(url).origin;
-  } catch {
-    url = '';
-  }
-  
-  // THIS IS YOUR SECRET KEY. DO NOT SHARE THIS FILE PUBLICLY.
-  const key = "sb_secret_RbLru53NqQ0pT368bcr0zQ_QMv3YFvO";
+  // Use Vercel Environment Variables
+  const url = process.env.SUPABASE_URL || "https://trackerledger.supabase.co";
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || "sb_secret_RbLru53NqQ0pT368bcr0zQ_QMv3YFvO";
 
   if (!url || !key) {
     throw new Error('Missing URL or KEY.');
   }
 
+  supabaseClient = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  return supabaseClient;
+}
   supabaseClient = createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
