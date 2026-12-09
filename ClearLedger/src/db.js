@@ -175,3 +175,145 @@ export async function seedSampleDataForUser(supabase, userId) {
 }
 
 export { DEFAULT_AVATARS };
+
+// ============================================================================
+// Timer sessions — every query is scoped to the user id resolved from cl_session.
+// A running session is "active" while resumed_at is set and "paused" while it is null;
+// actual_duration_seconds holds the time banked before the current running stretch.
+// ============================================================================
+const TIMER_TABLE = 'timer_sessions';
+
+export function timerElapsedSeconds(row, now = Date.now()) {
+  const banked = Number(row.actual_duration_seconds) || 0;
+  if (row.status !== 'running' || !row.resumed_at) return banked;
+  return banked + Math.max(0, Math.floor((now - Date.parse(row.resumed_at)) / 1000));
+}
+
+function cappedSeconds(row, now) {
+  const elapsed = timerElapsedSeconds(row, now);
+  return row.mode === 'timer' && row.planned_duration_seconds
+    ? Math.min(elapsed, row.planned_duration_seconds)
+    : elapsed;
+}
+
+export async function getRunningTimerSession(supabase, userId) {
+  const { data, error } = await supabase
+    .from(TIMER_TABLE).select('*')
+    .eq('user_id', userId).eq('status', 'running')
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function listTimerSessions(supabase, userId, { limit = 20, offset = 0 } = {}) {
+  const { data, error } = await supabase
+    .from(TIMER_TABLE).select('*')
+    .eq('user_id', userId).neq('status', 'running')
+    .order('started_at', { ascending: false }).order('id', { ascending: false })
+    .range(offset, offset + limit - 1);
+  if (error) throw error;
+  return data || [];
+}
+
+export async function startTimerSession(supabase, userId, { label, mode, plannedSeconds }) {
+  const now = new Date().toISOString();
+  const { data, error } = await supabase
+    .from(TIMER_TABLE)
+    .insert({
+      user_id: userId,
+      label: label || 'Focus session',
+      mode,
+      planned_duration_seconds: mode === 'timer' ? plannedSeconds : null,
+      actual_duration_seconds: 0,
+      started_at: now,
+      resumed_at: now,
+      status: 'running',
+    })
+    .select('*').single();
+  // 23505 = the one-running-session-per-user index.
+  if (error && error.code === '23505') return { conflict: true };
+  if (error) throw error;
+  return { item: data };
+}
+
+async function updateRunning(supabase, userId, id, changes) {
+  const { data, error } = await supabase
+    .from(TIMER_TABLE).update(changes)
+    .eq('id', id).eq('user_id', userId).eq('status', 'running')
+    .select('*').maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+async function findRunning(supabase, userId, id) {
+  const { data, error } = await supabase
+    .from(TIMER_TABLE).select('*')
+    .eq('id', id).eq('user_id', userId).eq('status', 'running')
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+export async function pauseTimerSession(supabase, userId, id) {
+  const row = await findRunning(supabase, userId, id);
+  if (!row) return null;
+  if (!row.resumed_at) return row;
+  return updateRunning(supabase, userId, id, { actual_duration_seconds: cappedSeconds(row, Date.now()), resumed_at: null });
+}
+
+export async function resumeTimerSession(supabase, userId, id) {
+  const row = await findRunning(supabase, userId, id);
+  if (!row) return null;
+  if (row.resumed_at) return row;
+  return updateRunning(supabase, userId, id, { resumed_at: new Date().toISOString() });
+}
+
+export async function finishTimerSession(supabase, userId, id, status) {
+  const row = await findRunning(supabase, userId, id);
+  if (!row) return null;
+  const now = Date.now();
+  return updateRunning(supabase, userId, id, {
+    status,
+    actual_duration_seconds: cappedSeconds(row, now),
+    resumed_at: null,
+    ended_at: new Date(now).toISOString(),
+  });
+}
+
+export async function deleteTimerSession(supabase, userId, id) {
+  const { data, error } = await supabase
+    .from(TIMER_TABLE).delete()
+    .eq('id', id).eq('user_id', userId)
+    .select('id');
+  if (error) throw error;
+  return Boolean(data && data.length);
+}
+
+// tzOffsetMinutes is the browser's getTimezoneOffset(), so "today" matches the user's local day.
+export async function getTimerStats(supabase, userId, tzOffsetMinutes = 0, now = Date.now()) {
+  const rows = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await supabase
+      .from(TIMER_TABLE).select('actual_duration_seconds, ended_at, started_at')
+      .eq('user_id', userId).eq('status', 'completed')
+      .order('id', { ascending: true })
+      .range(offset, offset + 999);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  const shift = tzOffsetMinutes * 60000;
+  const local = new Date(now - shift);
+  local.setUTCHours(0, 0, 0, 0);
+  const todayStart = local.getTime() + shift;
+  const weekStart = todayStart - ((local.getUTCDay() + 6) % 7) * 86400000;
+  return rows.reduce((s, r) => {
+    const end = Date.parse(r.ended_at || r.started_at);
+    const secs = Number(r.actual_duration_seconds) || 0;
+    if (end >= todayStart) s.todaySeconds += secs;
+    if (end >= weekStart) s.weekSeconds += secs;
+    s.count += 1;
+    s.longestSeconds = Math.max(s.longestSeconds, secs);
+    return s;
+  }, { todaySeconds: 0, weekSeconds: 0, count: 0, longestSeconds: 0 });
+}

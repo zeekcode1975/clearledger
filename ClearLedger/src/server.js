@@ -3,7 +3,18 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { initDatabase, seedSampleDataForUser } from './db.js';
+import {
+  initDatabase,
+  seedSampleDataForUser,
+  getRunningTimerSession,
+  listTimerSessions,
+  startTimerSession,
+  pauseTimerSession,
+  resumeTimerSession,
+  finishTimerSession,
+  deleteTimerSession,
+  getTimerStats,
+} from './db.js';
 import {
   hashPassword,
   verifyPassword,
@@ -1328,6 +1339,50 @@ async function handleApi(req, res, urlObj) {
     }
     await deleteAccount(supabase, userId);
     return sendJson(res, 200, { ok: true }, { 'Set-Cookie': buildClearSessionCookie() });
+  }
+
+  // ---------------- Timer sessions (user id always comes from the cl_session cookie) ----------------
+  if (pathname === '/api/timer/sessions' && method === 'GET') {
+    const limit = Math.min(100, Math.max(1, Math.floor(num(searchParams.get('limit'), 20))));
+    const offset = Math.max(0, Math.floor(num(searchParams.get('offset'), 0)));
+    const tz = Math.max(-840, Math.min(840, Math.floor(num(searchParams.get('tzOffset'), 0))));
+    const [items, running, stats] = await Promise.all([
+      listTimerSessions(supabase, userId, { limit, offset }),
+      getRunningTimerSession(supabase, userId),
+      getTimerStats(supabase, userId, tz),
+    ]);
+    return sendJson(res, 200, { items, running, stats, serverNow: new Date().toISOString() });
+  }
+
+  if (pathname === '/api/timer/sessions' && method === 'POST') {
+    const b = (await readJsonBody(req)) || {};
+    const mode = b.mode === 'stopwatch' ? 'stopwatch' : b.mode === 'timer' ? 'timer' : null;
+    if (!mode) return sendJson(res, 400, { error: 'Mode must be "timer" or "stopwatch".' });
+    const plannedSeconds = Math.floor(num(b.plannedSeconds, 0));
+    if (mode === 'timer' && (plannedSeconds < 1 || plannedSeconds > 24 * 3600)) {
+      return sendJson(res, 400, { error: 'Timer length must be between 1 second and 24 hours.' });
+    }
+    const label = String(b.label ?? '').trim().slice(0, 120);
+    const result = await startTimerSession(supabase, userId, { label, mode, plannedSeconds });
+    if (result.conflict) return sendJson(res, 409, { error: 'You already have a session running.' });
+    return sendJson(res, 201, { item: result.item, serverNow: new Date().toISOString() });
+  }
+
+  const timerMatch = pathname.match(/^\/api\/timer\/sessions\/([0-9a-f-]{36})(?:\/(pause|resume|complete|cancel))?$/i);
+  if (timerMatch) {
+    const [, id, action] = timerMatch;
+    if (!action && method === 'DELETE') {
+      const ok = await deleteTimerSession(supabase, userId, id);
+      if (!ok) return sendJson(res, 404, { error: 'Timer session not found.' });
+      return sendJson(res, 200, { ok: true });
+    }
+    if (action && method === 'POST') {
+      const item = action === 'pause' ? await pauseTimerSession(supabase, userId, id)
+        : action === 'resume' ? await resumeTimerSession(supabase, userId, id)
+        : await finishTimerSession(supabase, userId, id, action === 'complete' ? 'completed' : 'cancelled');
+      if (!item) return sendJson(res, 404, { error: 'No running session with that id.' });
+      return sendJson(res, 200, { item, serverNow: new Date().toISOString() });
+    }
   }
 
   if (pathname === '/api/dashboard' && method === 'GET') {

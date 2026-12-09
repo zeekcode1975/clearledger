@@ -1,0 +1,38 @@
+/* ClearLedger — Focus Timer view. Uses the app's existing design tokens. */
+.timer-layout { display: grid; grid-template-columns: minmax(320px, 420px) 1fr; gap: 20px; align-items: start; }
+.timer-body { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.timer-mode { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-subtle); }
+.timer-ring { position: relative; width: min(240px, 100%); aspect-ratio: 1; }
+.timer-ring svg { width: 100%; height: 100%; display: block; }
+.timer-ring-track { fill: none; stroke: var(--bg-muted); stroke-width: 10; }
+.timer-ring-progress { fill: none; stroke: var(--accent); stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset 0.25s linear; }
+.timer-ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.timer-readout { font-family: var(--font-mono); font-size: 2.6rem; font-weight: 600; letter-spacing: -0.02em; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.timer-state { font-size: 0.76rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); }
+.timer-ring.is-running .timer-state { color: var(--accent); }
+.timer-presets { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.timer-presets[hidden] { display: none; }
+.timer-presets .btn.active { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+.timer-custom input, .timer-label-field input {
+  font: inherit; font-size: 0.84rem; color: var(--text-primary); background: var(--bg-surface);
+  border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px;
+}
+.timer-custom input { width: 92px; }
+.timer-label-field { display: flex; flex-direction: column; gap: 6px; width: 100%; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); }
+.timer-label-field input { padding: 9px 12px; }
+.timer-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+.timer-controls .btn-primary { min-width: 130px; }
+.timer-side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.timer-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.timer-stat { padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.timer-stat-label { font-size: 0.74rem; color: var(--text-muted); font-weight: 600; }
+.timer-stat-value { font-family: var(--font-mono); font-size: 1.15rem; color: var(--text-primary); }
+.timer-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.timer-status { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; border: 1px solid; }
+.timer-status.completed { color: var(--emerald); background: var(--emerald-soft); border-color: var(--emerald-border); }
+.timer-status.cancelled { color: var(--text-muted); background: var(--bg-subtle); border-color: var(--border); }
+.timer-more { display: flex; justify-content: center; padding: 12px; }
+@media (max-width: 1100px) { .timer-layout { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .timer-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .timer-ring-progress { transition: none; } }
+.timer-layout .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

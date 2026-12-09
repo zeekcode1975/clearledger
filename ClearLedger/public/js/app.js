@@ -14,6 +14,7 @@ import { renderCashFlowChart, renderExpenseDonut } from './charts.js';
 import { initTableSorting, createBulkController } from './table.js';
 import { DEFAULT_AVATARS, resolveAvatar, avatarSVG, pickOtherRandomAvatar } from './avatars.js';
 import { renderChatView } from './chat.js';
+import { renderTimerView, destroyTimerView } from './timer.js';
 import { syncQuickChat } from './quickchat.js';
 import { syncNotifications } from './notifications.js';
 import { initCustomPickers, enhancePickers, closeActivePicker } from './pickers.js';
@@ -67,6 +68,7 @@ const VIEW_META = {
   salary: ['Salary & Basic Pay', 'Payslip & Earnings Register'],
   expenses: ['Monthly Expenses', 'Cutoff Spending Ledger'],
   chat: ['Ledger Chat', 'Messages And Shared Records'],
+  timer: ['Focus Timer', 'Timed Work Sessions'],
   profile: ['Profile', 'Account & Security'],
   settings: ['Settings', 'Preferences & Appearance'],
 };
@@ -510,11 +512,13 @@ function toggleSidebarCollapse() {
 }
 
 function renderCurrentView() {
+  if (state.activeView !== 'timer') destroyTimerView(); // stop the timer view's clock when it is hidden
   switch (state.activeView) {
     case 'dashboard': renderDashboardView(); break;
     case 'salary': renderSalaryView(); break;
     case 'expenses': renderExpensesView(); break;
     case 'chat': renderChatView(els.mainContent, state.user, (msg) => toast(msg, 'error')); break;
+    case 'timer': renderTimerView(els.mainContent, (msg) => toast(msg, 'error')); break;
     case 'profile': renderProfileView(); break;
     case 'settings': renderSettingsView(); break;
     default: renderDashboardView();
