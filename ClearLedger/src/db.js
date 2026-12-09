@@ -8,9 +8,9 @@ let supabaseClient = null;
 export function getSupabase() {
   if (supabaseClient) return supabaseClient;
 
-  // Use Vercel Environment Variables (Fallback to hardcoded if missing)
-  const url = process.env.SUPABASE_URL || "https://trackerledger.supabase.co";
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || "sb_secret_N1uIShfjmGg9IrbF6HMDvw_9M_OQHo-";
+  // Hardcoded to guarantee it works
+  const url = "https://trackerledger.supabase.co";
+  const key = "sb_secret_N1uIShfjmGg9IrbF6HMDvw_9M_OQHo-";
 
   if (!url || !key) {
     throw new Error('Missing URL or KEY.');
