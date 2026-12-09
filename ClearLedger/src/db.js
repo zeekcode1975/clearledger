@@ -9,8 +9,8 @@ export function getSupabase() {
   if (supabaseClient) return supabaseClient;
 
   // Hardcoded to guarantee it works
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SECRET_KEY;
+  const url = "https://lnrzkahoexsfkizjiwyb.supabase.co";
+  const key = "sb_secret_XEOu7ElxVLE8wGgTjXDM8g_gkmOPf3K";
 
   if (!url || !key) {
     throw new Error('Missing URL or KEY.');
