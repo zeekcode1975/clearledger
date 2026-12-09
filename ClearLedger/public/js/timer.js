@@ -69,6 +69,7 @@ export function renderTimerView(container, notify = () => {}) {
   };
   container.innerHTML = shellHTML();
   bindControls();
+  renderAll();
   document.addEventListener('visibilitychange', ui.onVisible);
   document.addEventListener('keydown', ui.onKey);
   ui.interval = setInterval(tick, 250);
@@ -169,48 +170,49 @@ function shellHTML() {
           <h3 class="card-title">Focus Timer</h3>
           <p class="card-subtitle">Space start/pause · S save · R discard</p>
         </div>
-        <div class="timer-mode" role="group" aria-label="Timer mode">
-          <button type="button" class="btn btn-sm" data-mode="timer">Countdown</button>
-          <button type="button" class="btn btn-sm" data-mode="stopwatch">Stopwatch</button>
+        <div class="ap-seg timer-mode" role="group" aria-label="Timer mode">
+          <button type="button" data-mode="timer" disabled>Countdown</button>
+          <button type="button" data-mode="stopwatch" disabled>Stopwatch</button>
         </div>
       </div>
       <div class="card-body timer-body">
-        <div class="timer-ring" role="timer" aria-live="off">
+        <div class="timer-ring is-loading" role="timer" aria-live="off" aria-busy="true">
           <svg viewBox="0 0 240 240" aria-hidden="true">
             <circle class="timer-ring-track" cx="120" cy="120" r="${RING_R}" />
             <circle class="timer-ring-progress" cx="120" cy="120" r="${RING_R}"
               stroke-dasharray="${RING_C}" stroke-dashoffset="${RING_C}" transform="rotate(-90 120 120)" />
           </svg>
           <div class="timer-ring-center">
-            <span class="timer-readout" id="timer-readout">25:00</span>
-            <span class="timer-state" id="timer-state">Ready</span>
+            <span class="timer-skel timer-skel-readout" aria-hidden="true"></span>
+            <span class="timer-readout" id="timer-readout"></span>
+            <span class="timer-state" id="timer-state">Loading…</span>
           </div>
         </div>
         <div class="timer-presets" id="timer-presets" role="group" aria-label="Presets">
-          ${PRESETS.map((m) => `<button type="button" class="btn btn-sm btn-outline" data-preset="${m}">${m} min</button>`).join('')}
+          ${PRESETS.map((m) => `<button type="button" class="btn btn-sm btn-outline" data-preset="${m}" disabled>${m} min</button>`).join('')}
           <label class="timer-custom">
             <span class="sr-only">Custom minutes</span>
-            <input type="number" id="timer-custom" min="1" max="1440" placeholder="Custom" inputmode="numeric" />
+            <input type="number" id="timer-custom" min="1" max="1440" placeholder="Custom" inputmode="numeric" disabled />
           </label>
         </div>
         <label class="timer-label-field">
           <span>What are you working on?</span>
-          <input type="text" id="timer-label" maxlength="120" placeholder="e.g. Reconcile March payslips" />
+          <input type="text" id="timer-label" maxlength="120" placeholder="e.g. Reconcile March payslips" disabled />
         </label>
         <div class="timer-controls" id="timer-controls">
-          <button type="button" class="btn btn-outline" data-action="cancel" title="Discard session (R)">Discard</button>
-          <button type="button" class="btn btn-primary btn-lg" data-action="main" title="Start, pause or resume (Space)">Start</button>
-          <button type="button" class="btn btn-outline" data-action="complete" title="Stop and save (S)">Stop &amp; save</button>
+          <button type="button" class="btn btn-outline" data-action="cancel" title="Discard session (R)" disabled>Discard</button>
+          <button type="button" class="btn btn-primary btn-lg" data-action="main" title="Start, pause or resume (Space)" disabled>Start</button>
+          <button type="button" class="btn btn-outline" data-action="complete" title="Stop and save (S)" disabled>Stop &amp; save</button>
         </div>
       </div>
     </div>
 
     <div class="timer-side">
-      <div class="timer-stats" id="timer-stats"></div>
+      <div class="timer-stats is-loading" id="timer-stats" aria-busy="true"></div>
       <div class="card">
         <div class="card-header"><h3 class="card-title">Session History</h3></div>
         <div class="card-body card-body-flush">
-          <div class="table-wrap" id="timer-history"></div>
+          <div class="table-wrap is-loading" id="timer-history" aria-busy="true"></div>
         </div>
       </div>
     </div>
@@ -220,19 +222,19 @@ function shellHTML() {
 function bindControls() {
   const c = ui.container;
   c.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => {
-    if (ui.running || ui.busy) return;
+    if (!ui.loaded || ui.running || ui.busy) return;
     ui.mode = b.dataset.mode;
     renderAll();
   }));
   c.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => {
-    if (ui.running || ui.busy) return;
+    if (!ui.loaded || ui.running || ui.busy) return;
     ui.plannedSeconds = Number(b.dataset.preset) * 60;
     c.querySelector('#timer-custom').value = '';
     renderAll();
   }));
   c.querySelector('#timer-custom').addEventListener('change', (e) => {
     const mins = Math.floor(Number(e.target.value));
-    if (ui.running || !Number.isFinite(mins) || mins < 1 || mins > 1440) return;
+    if (!ui.loaded || ui.running || !Number.isFinite(mins) || mins < 1 || mins > 1440) return;
     ui.plannedSeconds = mins * 60;
     renderAll();
   });
@@ -255,16 +257,15 @@ function renderAll() {
   const c = ui.container;
   const locked = Boolean(ui.running) || ui.busy || !ui.loaded;
   c.querySelectorAll('[data-mode]').forEach((b) => {
-    const on = b.dataset.mode === ui.mode;
-    b.classList.toggle('btn-primary', on);
-    b.classList.toggle('btn-ghost', !on);
+    const on = ui.loaded && b.dataset.mode === ui.mode;
+    b.classList.toggle('active', on);
     b.setAttribute('aria-pressed', String(on));
-    b.disabled = locked && !on;
+    b.disabled = !ui.loaded || (locked && !on);
   });
   const presets = c.querySelector('#timer-presets');
-  presets.hidden = ui.mode !== 'timer';
+  presets.hidden = ui.loaded && ui.mode !== 'timer';
   presets.querySelectorAll('[data-preset]').forEach((b) => {
-    const on = Number(b.dataset.preset) * 60 === ui.plannedSeconds;
+    const on = ui.loaded && Number(b.dataset.preset) * 60 === ui.plannedSeconds;
     b.classList.toggle('active', on);
     b.setAttribute('aria-pressed', String(on));
     b.disabled = locked;
@@ -286,13 +287,26 @@ function renderControls() {
   const main = c.querySelector('[data-action="main"]');
   main.textContent = ui.busy ? 'Saving…' : !r ? 'Start' : r.resumed_at ? 'Pause' : 'Resume';
   main.disabled = ui.busy || !ui.loaded;
-  c.querySelector('[data-action="complete"]').disabled = ui.busy || !r;
-  c.querySelector('[data-action="cancel"]').disabled = ui.busy || !r;
+  c.querySelector('[data-action="complete"]').disabled = ui.busy || !ui.loaded || !r;
+  c.querySelector('[data-action="cancel"]').disabled = ui.busy || !ui.loaded || !r;
 }
 
 function renderRing() {
   if (!ui) return;
   const c = ui.container;
+  const ring = c.querySelector('.timer-ring');
+  const progressEl = c.querySelector('.timer-ring-progress');
+  const readoutEl = c.querySelector('#timer-readout');
+  const stateEl = c.querySelector('#timer-state');
+  if (!ui.loaded) {
+    ring.classList.add('is-loading');
+    ring.classList.remove('is-running', 'is-ready');
+    ring.setAttribute('aria-busy', 'true');
+    progressEl.setAttribute('stroke-dashoffset', String(RING_C));
+    readoutEl.textContent = '';
+    stateEl.textContent = 'Loading…';
+    return;
+  }
   const r = ui.running;
   const secs = elapsed(r);
   const planned = r ? (r.planned_duration_seconds || ui.plannedSeconds) : ui.plannedSeconds;
@@ -304,37 +318,82 @@ function renderRing() {
     shown = Math.floor(secs);
     progress = (secs % 60) / 60;
   }
-  c.querySelector('#timer-readout').textContent = clock(shown);
-  c.querySelector('.timer-ring-progress').setAttribute('stroke-dashoffset', String(RING_C * (1 - progress)));
-  c.querySelector('#timer-state').textContent = !ui.loaded ? 'Loading…' : !r ? 'Ready' : r.resumed_at ? 'Running' : 'Paused';
-  c.querySelector('.timer-ring').classList.toggle('is-running', Boolean(r && r.resumed_at));
+  const wasLoading = ring.classList.contains('is-loading');
+  ring.classList.remove('is-loading');
+  ring.removeAttribute('aria-busy');
+  if (wasLoading) ring.classList.add('is-ready');
+  readoutEl.textContent = clock(shown);
+  progressEl.setAttribute('stroke-dashoffset', String(RING_C * (1 - progress)));
+  stateEl.textContent = !r ? 'Ready' : r.resumed_at ? 'Running' : 'Paused';
+  ring.classList.toggle('is-running', Boolean(r && r.resumed_at));
 }
 
 function renderStats() {
+  const el = ui.container.querySelector('#timer-stats');
+  const labels = ['Focus today', 'This week', 'Sessions', 'Longest'];
+  if (!ui.loaded) {
+    el.classList.add('is-loading');
+    el.setAttribute('aria-busy', 'true');
+    el.innerHTML = labels.map((label) => `
+      <div class="card timer-stat">
+        <span class="timer-stat-label">${label}</span>
+        <span class="timer-skel timer-skel-stat" aria-hidden="true"></span>
+      </div>`).join('');
+    return;
+  }
+  const wasLoading = el.classList.contains('is-loading');
+  el.classList.remove('is-loading');
+  el.removeAttribute('aria-busy');
   const s = ui.stats || { todaySeconds: 0, weekSeconds: 0, count: 0, longestSeconds: 0 };
-  const items = [['Focus today', duration(s.todaySeconds)], ['This week', duration(s.weekSeconds)], ['Sessions', String(s.count)], ['Longest', duration(s.longestSeconds)]];
-  ui.container.querySelector('#timer-stats').innerHTML = items.map(([label, value]) => `
-    <div class="card timer-stat"><span class="timer-stat-label">${label}</span><strong class="timer-stat-value">${ui.loaded ? value : '—'}</strong></div>`).join('');
+  const items = [[labels[0], duration(s.todaySeconds)], [labels[1], duration(s.weekSeconds)], [labels[2], String(s.count)], [labels[3], duration(s.longestSeconds)]];
+  el.innerHTML = items.map(([label, value]) => `
+    <div class="card timer-stat">
+      <span class="timer-stat-label">${label}</span>
+      <strong class="timer-stat-value kpi-value${wasLoading ? ' timer-fade-in' : ''}">${value}</strong>
+    </div>`).join('');
 }
 
 function renderHistory() {
   const el = ui.container.querySelector('#timer-history');
-  if (!ui.loaded) { el.innerHTML = '<div class="empty-state">Loading sessions…</div>'; return; }
+  if (!ui.loaded) {
+    el.classList.add('is-loading');
+    el.setAttribute('aria-busy', 'true');
+    const widths = ['62%', '48%', '74%', '55%'];
+    el.innerHTML = `
+      <table class="ledger-table timer-skel-table" aria-label="Loading session history">
+        <thead><tr><th>Session</th><th>Started</th><th>Mode</th><th class="num">Duration</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>
+          ${widths.map((w) => `
+            <tr>
+              <td><span class="timer-skel timer-skel-line" style="width:${w}"></span></td>
+              <td><span class="timer-skel timer-skel-line timer-skel-date"></span></td>
+              <td><span class="timer-skel timer-skel-line timer-skel-mode"></span></td>
+              <td class="num"><span class="timer-skel timer-skel-line timer-skel-dur"></span></td>
+              <td><span class="timer-skel timer-skel-pill"></span></td>
+              <td><span class="timer-skel timer-skel-line timer-skel-act"></span></td>
+            </tr>`).join('')}
+        </tbody>
+      </table>`;
+    return;
+  }
+  const wasLoading = el.classList.contains('is-loading');
+  el.classList.remove('is-loading');
+  el.removeAttribute('aria-busy');
   if (!ui.items.length) {
-    el.innerHTML = '<div class="empty-state"><strong>No sessions yet</strong>Start the timer and your finished sessions will appear here.</div>';
+    el.innerHTML = `<div class="empty-state${wasLoading ? ' timer-fade-in' : ''}"><strong>No sessions yet</strong>Start the timer and your finished sessions will appear here.</div>`;
     return;
   }
   el.innerHTML = `
-    <table class="ledger-table">
-      <thead><tr><th>Session</th><th>Started</th><th>Mode</th><th>Duration</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <table class="ledger-table${wasLoading ? ' timer-fade-in' : ''}">
+      <thead><tr><th>Session</th><th>Started</th><th>Mode</th><th class="num">Duration</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>
         ${ui.items.map((s) => `
           <tr>
             <td>${escapeHtml(s.label || 'Untitled session')}</td>
-            <td>${when(s.started_at)}</td>
+            <td class="col-date">${when(s.started_at)}</td>
             <td>${s.mode === 'timer' ? 'Countdown' : 'Stopwatch'}</td>
-            <td class="timer-mono">${duration(s.actual_duration_seconds)}</td>
-            <td><span class="timer-status ${s.status}">${s.status === 'completed' ? 'Completed' : 'Discarded'}</span></td>
+            <td class="num">${duration(s.actual_duration_seconds)}</td>
+            <td><span class="badge ${s.status === 'completed' ? 'badge-emerald' : 'badge-neutral'}">${s.status === 'completed' ? 'Completed' : 'Discarded'}</span></td>
             <td><button type="button" class="btn btn-sm btn-link-danger" data-delete="${escapeHtml(s.id)}" aria-label="Delete session">Delete</button></td>
           </tr>`).join('')}
       </tbody>
