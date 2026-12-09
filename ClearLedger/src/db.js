@@ -10,7 +10,7 @@ export function getSupabase() {
 
   // Hardcoded to guarantee it works
   const url = "https://lnrzkahoexsfkizjiwyb.supabase.co";
-  const key = "sb_secret_N1uIShfjmGg9IrbF6HMDvw_9M_OQHo-";
+  const key = "sb_secret_prVdidJ-aIiYz9_PO_EHMQ_1zI8GIgz";
 
   if (!url || !key) {
     throw new Error('Missing URL or KEY.');
