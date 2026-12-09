@@ -9,7 +9,7 @@ export function getSupabase() {
   if (supabaseClient) return supabaseClient;
 
   // Hardcoded to guarantee it works
-  const url = "https://rpzkohaexsfkzjwyb.supabase.co";
+  const url = "https://lnrzkahoexsfkizjiwyb.supabase.co";
   const key = "sb_secret_N1uIShfjmGg9IrbF6HMDvw_9M_OQHo-";
 
   if (!url || !key) {
