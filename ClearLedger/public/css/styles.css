@@ -2958,3 +2958,211 @@ td.col-date { white-space: nowrap; color: var(--text-secondary); }
   .main-content.is-refreshing { transition: none; }
 }
 
+/* ============================================================================
+   UNIFIED WORKSPACE LOADER (AppLoader) — Shimmer Skeletons & Fade-In Reveal
+   ============================================================================ */
+@keyframes clShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes clFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.cl-fade-in {
+  animation: clFadeIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.is-refreshing {
+  position: relative;
+  opacity: 0.72;
+  transition: opacity 0.18s ease;
+  pointer-events: none;
+}
+
+.cl-load-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cl-skel {
+  display: block;
+  border-radius: 10px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--line) 55%, transparent) 20%,
+    color-mix(in srgb, var(--text) 10%, transparent) 50%,
+    color-mix(in srgb, var(--line) 55%, transparent) 80%
+  );
+  background-size: 220% 100%;
+  animation: clShimmer 1.45s ease-in-out infinite;
+}
+
+.cl-skel-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cl-skel-pill { width: 170px; height: 34px; border-radius: 999px; }
+.cl-skel-btn { width: 120px; height: 36px; border-radius: 10px; }
+.cl-skel-line { height: 14px; border-radius: 7px; }
+.cl-skel-line.xs { width: 32%; height: 11px; }
+.cl-skel-line.sm { width: 42%; }
+.cl-skel-line.md { width: 58%; height: 18px; }
+.cl-skel-line.lg { width: 38%; height: 36px; border-radius: 10px; }
+.cl-skel-track { width: 100%; height: 12px; border-radius: 999px; }
+.cl-skel-box { height: 64px; border-radius: 12px; }
+.cl-skel-chart { width: 100%; height: 180px; border-radius: 12px; }
+.cl-skel-field { width: 100%; height: 42px; border-radius: 10px; }
+.cl-skel-date { width: 84px; }
+.cl-skel-badge { width: 72px; height: 22px; border-radius: 999px; }
+.cl-skel-num { width: 76px; margin-left: auto; }
+.cl-skel-avatar { width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0; }
+.cl-skel-ring { width: 210px; height: 210px; border-radius: 50%; margin: 6px auto; }
+
+.cl-skel-hero,
+.cl-skel-card,
+.cl-skel-stat-card,
+.cl-skel-table-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+}
+
+.cl-skel-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cl-skel-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cl-skel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.cl-skel-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cl-skel-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) auto auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.cl-skel-row:last-child { border-bottom: 0; }
+
+.cl-skel-chat {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  min-height: 460px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.cl-skel-chat-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-right: 1px solid var(--line);
+}
+
+.cl-skel-chat-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cl-skel-chat-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.cl-skel-chat-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 14px;
+  padding: 22px;
+}
+
+.cl-skel-bubble {
+  height: 44px;
+  width: 58%;
+  border-radius: 16px;
+}
+
+.cl-skel-bubble.short { width: 34%; }
+.cl-skel-bubble.right { align-self: flex-end; width: 46%; }
+
+.cl-skel-timer {
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.cl-skel-ring-card {
+  align-items: center;
+  justify-content: center;
+  min-height: 360px;
+}
+
+.cl-skel-timer-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cl-load-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 24px;
+}
+
+.cl-load-error strong {
+  font-size: 16px;
+  color: var(--text);
+}
+
+.cl-load-error p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+@media (max-width: 900px) {
+  .cl-skel-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cl-skel-grid,
+  .cl-skel-timer,
+  .cl-skel-chat { grid-template-columns: 1fr; }
+  .cl-skel-chat-rail { border-right: 0; border-bottom: 1px solid var(--line); }
+  .cl-skel-metrics { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cl-skel { animation: none; }
+  .cl-fade-in { animation: none; }
+}

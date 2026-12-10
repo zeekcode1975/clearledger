@@ -11,6 +11,7 @@
 import { apiRequest, escapeHtml, formatMoney, formatDate, todayStr } from './api.js';
 import { showUnreadMessages, showFriendRequests } from './notifications.js';
 import { avatarSVG } from './avatars.js';
+import { openEmojiPicker, closeEmojiPicker, isEmojiPickerOpen, insertAtCursor } from './emoji-picker.js';
 
 // ----------------------------------------------------------------------------
 // 1. SETTINGS & DATA
@@ -34,14 +35,7 @@ const FILE_TYPES = {
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 };
 
-const EMOJI = {
-  Faces: ['😀 grin happy', '😂 laugh tears', '🙂 smile', '😉 wink', '😍 love eyes', '😎 cool', '🤔 think', '😅 sweat', '😢 sad cry', '😡 angry', '😴 sleep', '🥳 party', '🤯 mind blown', '🙏 please thanks pray'],
-  Hands: ['👍 like yes', '👎 dislike no', '👏 clap', '🙌 praise', '🤝 deal handshake', '👋 wave hello', '✌️ peace', '💪 strong', '🫡 salute', '👀 eyes look'],
-  Hearts: ['❤️ love heart', '🧡 orange heart', '💛 yellow heart', '💚 green heart', '💙 blue heart', '💜 purple heart', '🖤 black heart', '💔 broken heart', '✨ sparkle', '🔥 fire hot'],
-  Money: ['💰 money bag', '💵 cash', '💳 card', '🏦 bank', '📈 growth up', '📉 down loss', '🧾 receipt', '🪙 coin', '💸 spending', '🎯 goal target', '✅ done check', '⚠️ warning', '❗ urgent', '📌 pin'],
-  Food: ['🍕 pizza', '🍔 burger', '🍜 noodles', '🍚 rice', '☕ coffee', '🧋 milk tea', '🍰 cake', '🍎 apple', '🍺 beer', '🥗 salad'],
-  Life: ['🏠 home', '🚌 bus commute', '🚗 car', '✈️ travel plane', '🎁 gift', '🎉 celebrate', '📱 phone', '💡 idea light', '🌧️ rain', '☀️ sun', '🌙 moon night', '🎵 music'],
-};
+// Emoji catalog & popover are provided by ./emoji-picker.js
 
 // ----------------------------------------------------------------------------
 // 2. SMALL HELPERS
@@ -194,6 +188,7 @@ const ICON_PATHS = {
   send: '<path d="M21 3L10 14" /><path d="M21 3l-7 18-4-8-8-4z" />',
   reply: '<path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 016 6v2" />',
   copy: '<rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />',
+  edit: '<path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4L16.5 3.5z" />',
   check: '<polyline points="20 6 9 17 4 12" />',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />',
   close: '<path d="M6 6l12 12M18 6L6 18" />',
@@ -441,7 +436,8 @@ export function createChat(root, user, opts = {}) {
     convoMatches: [],
     convoMatchIndex: 0,
     unreadBelow: 0,
-    emojiCat: 'Faces',
+    editingId: null,
+    editSaving: false,
     stick: true,
     timer: null,
   };
@@ -499,7 +495,7 @@ export function createChat(root, user, opts = {}) {
 
   function closePanels() {
     if (!isMounted()) return;
-    $('#chat-emoji')?.classList.add('hidden');
+    closeEmojiPicker();
     $('#chat-picker')?.classList.add('hidden');
     root.querySelectorAll('.chat-tool.on').forEach((button) => button.classList.remove('on'));
   }
@@ -619,7 +615,6 @@ export function createChat(root, user, opts = {}) {
           </div>
 
           <div class="chat-composer">
-            <div id="chat-emoji" class="chat-popover chat-emoji hidden"></div>
             <div id="chat-picker" class="chat-popover chat-picker hidden"></div>
             <div id="chat-reply-bar" class="chat-context hidden"></div>
             <div id="chat-attach-bar" class="chat-context hidden"></div>
@@ -799,10 +794,17 @@ export function createChat(root, user, opts = {}) {
     const mine = m.from_id === user.id;
     const { first, last } = groupFlags(index);
     const seen = mine && m.id === chat.seenShown ? ' · Seen' : '';
-    const meta = last ? `<span class="msg-meta">${clock(m.created_at)}${seen}</span>` : '';
+    const editedTag = !m.deleted && m.edited_at
+      ? `<span class="msg-edited" title="${escapeHtml(`Edited ${fullTimestamp(m.edited_at)}`)}">(edited)</span>`
+      : '';
+    const meta = (last || editedTag)
+      ? `<span class="msg-meta">${last ? `${clock(m.created_at)}${seen}` : ''}${editedTag}</span>`
+      : '';
     const tooltip = escapeHtml(fullTimestamp(m.created_at));
     const hasPicker = chat.pickerId === m.id;
-    const rowClass = `msg ${mine ? 'mine' : 'theirs'}${first ? ' first' : ''}${last ? ' last' : ''}${chat.activeId === m.id ? ' active' : ''}${hasPicker ? ' has-picker' : ''}`;
+    const isEditing = mine && !m.deleted && chat.editingId === m.id;
+    const canEdit = mine && !m.deleted && Boolean(m.body);
+    const rowClass = `msg ${mine ? 'mine' : 'theirs'}${first ? ' first' : ''}${last ? ' last' : ''}${chat.activeId === m.id ? ' active' : ''}${hasPicker ? ' has-picker' : ''}${isEditing ? ' is-editing-row' : ''}`;
 
     if (m.deleted) {
       return `<div class="${rowClass}" data-id="${m.id}"><div class="msg-stack">
@@ -815,29 +817,43 @@ export function createChat(root, user, opts = {}) {
       : '';
 
     const record = parseJson(m.attachment);
-    const bare = !m.body && !quote && (record || m.file);
+    const bare = !isEditing && !m.body && !quote && (record || m.file);
 
     const groups = {};
     (m.reactions || []).forEach((r) => { (groups[r.emoji] = groups[r.emoji] || []).push(r.user_id); });
     const chips = Object.entries(groups).map(([emoji, ids]) =>
       `<button type="button" class="chat-chip${ids.includes(user.id) ? ' mine' : ''}" data-act="pick" data-emoji="${emoji}">${emoji} ${ids.length}</button>`).join('');
 
-    const toolbar = `<div class="msg-tools">
+    const toolbar = isEditing ? '' : `<div class="msg-tools">
       <button type="button" data-act="react" title="React" aria-label="React">${icon('smile')}</button>
       <button type="button" data-act="reply" title="Reply" aria-label="Reply">${icon('reply')}</button>
+      ${canEdit ? `<button type="button" data-act="edit" title="Edit message" aria-label="Edit message">${icon('edit')}</button>` : ''}
       ${m.body ? `<button type="button" data-act="copy" title="Copy text" aria-label="Copy message">${icon('copy')}</button>` : ''}
       ${mine ? `<button type="button" data-act="unsend" title="Unsend" aria-label="Unsend">${icon('trash')}</button>` : ''}
     </div>`;
 
-    const picker = hasPicker
+    const picker = hasPicker && !isEditing
       ? `<div class="msg-picker" role="group" aria-label="Add reaction">${REACTIONS.map((e) => `<button type="button" data-act="pick" data-emoji="${e}" aria-label="React with ${e}">${e}</button>`).join('')}</div>`
       : '';
 
+    const bodyContent = isEditing
+      ? `<div class="msg-edit-box">
+          <textarea class="msg-edit-input" data-edit-input="${m.id}" rows="1" maxlength="${MAX_MESSAGE_CHARS}" aria-label="Edit message" ${chat.editSaving ? 'disabled' : ''}>${escapeHtml(m.body || '')}</textarea>
+          <div class="msg-edit-footer">
+            <span class="msg-edit-hint">Enter to save · Esc to cancel</span>
+            <div class="msg-edit-actions">
+              <button type="button" class="msg-edit-btn cancel" data-act="edit-cancel" ${chat.editSaving ? 'disabled' : ''}>Cancel</button>
+              <button type="button" class="msg-edit-btn save" data-act="edit-save" ${chat.editSaving ? 'disabled' : ''}>${chat.editSaving ? 'Saving…' : 'Save'}</button>
+            </div>
+          </div>
+        </div>`
+      : (m.body ? `<p class="msg-text">${linkifyText(m.body)}</p>` : '');
+
     return `<div class="${rowClass}" data-id="${m.id}"><div class="msg-stack">
       <div class="msg-line">
-        <div class="msg-bubble${bare ? ' bare' : ''}" title="${tooltip}">
+        <div class="msg-bubble${bare ? ' bare' : ''}${isEditing ? ' is-editing' : ''}" title="${tooltip}">
           ${quote}
-          ${m.body ? `<p class="msg-text">${linkifyText(m.body)}</p>` : ''}
+          ${bodyContent}
           ${recordCardHTML(record)}${fileHTML(m.file)}
         </div>
         ${toolbar}
@@ -954,20 +970,101 @@ export function createChat(root, user, opts = {}) {
     updateComposerState();
   }
 
-  function renderEmoji() {
-    $('#chat-emoji').innerHTML = `
-      <input id="chat-emoji-search" type="text" placeholder="Search emoji (money, love, coffee)" autocomplete="off" aria-label="Search emoji" />
-      <div class="chat-emoji-tabs">${Object.keys(EMOJI).map((c) => `<button type="button" class="${c === chat.emojiCat ? 'on' : ''}" data-cat="${c}">${c}</button>`).join('')}</div>
-      <div id="chat-emoji-grid" class="chat-emoji-grid"></div>`;
-    renderEmojiGrid();
+  function autoGrowEditInput(ta) {
+    if (!ta) return;
+    ta.style.height = 'auto';
+    ta.style.height = `${Math.min(Math.max(ta.scrollHeight, 44), 180)}px`;
   }
 
-  function renderEmojiGrid() {
-    const q = ($('#chat-emoji-search') || { value: '' }).value.trim().toLowerCase();
-    const list = q ? Object.values(EMOJI).flat().filter((e) => e.toLowerCase().includes(q)) : EMOJI[chat.emojiCat];
-    $('#chat-emoji-grid').innerHTML = list.length
-      ? list.map((e) => `<button type="button" data-emoji-insert="${e.split(' ')[0]}" title="${escapeHtml(e.split(' ').slice(1).join(' '))}">${e.split(' ')[0]}</button>`).join('')
-      : '<p class="chat-status">No emoji found.</p>';
+  function startEdit(id) {
+    const msg = chat.messages.find((x) => x.id === id);
+    if (!msg || msg.from_id !== user.id || msg.deleted || !msg.body) return;
+    closePanels();
+    setReactionPicker(null);
+    chat.editingId = id;
+    chat.editSaving = false;
+    chat.activeId = null;
+    renderMessages();
+    const ta = root.querySelector(`[data-edit-input="${id}"]`);
+    if (ta) {
+      autoGrowEditInput(ta);
+      ta.focus();
+      const end = ta.value.length;
+      try { ta.setSelectionRange(end, end); } catch { /* ignore */ }
+      ta.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }
+
+  function cancelEdit({ focusComposer = false } = {}) {
+    if (chat.editingId == null) return;
+    chat.editingId = null;
+    chat.editSaving = false;
+    renderMessages();
+    if (focusComposer) $('#chat-input')?.focus();
+  }
+
+  async function saveEdit(id) {
+    if (chat.editSaving) return;
+    const msg = chat.messages.find((x) => x.id === id);
+    if (!msg || msg.from_id !== user.id || msg.deleted) {
+      cancelEdit();
+      return;
+    }
+    const ta = root.querySelector(`[data-edit-input="${id}"]`);
+    if (!ta) {
+      cancelEdit();
+      return;
+    }
+    const nextText = ta.value.trim();
+    if (!nextText) {
+      ta.classList.remove('is-invalid');
+      void ta.offsetWidth;
+      ta.classList.add('is-invalid');
+      ta.focus();
+      setTimeout(() => ta.classList.remove('is-invalid'), 320);
+      return;
+    }
+    if (nextText.length > MAX_MESSAGE_CHARS) {
+      notify(`Message cannot exceed ${MAX_MESSAGE_CHARS} characters.`, 'error');
+      ta.focus();
+      return;
+    }
+    if (nextText === (msg.body || '').trim()) {
+      cancelEdit({ focusComposer: true });
+      return;
+    }
+
+    const prevBody = msg.body;
+    const prevEditedAt = msg.edited_at || null;
+    chat.editSaving = true;
+    // Optimistic update
+    msg.body = nextText;
+    msg.edited_at = prevEditedAt || new Date().toISOString();
+    chat.editingId = null;
+    chat.editSaving = false;
+    rememberConversation();
+    renderMessages();
+
+    try {
+      const res = await apiRequest(`/api/chat/messages/${id}`, {
+        method: 'PATCH',
+        body: { body: nextText },
+      });
+      if (!isMounted()) return;
+      if (typeof res?.body === 'string') msg.body = res.body;
+      if (res?.edited_at) msg.edited_at = res.edited_at;
+      rememberConversation();
+      renderMessages();
+      loadThreads().catch(() => {});
+    } catch (err) {
+      msg.body = prevBody;
+      msg.edited_at = prevEditedAt;
+      if (isMounted()) {
+        rememberConversation();
+        renderMessages();
+      }
+      notify(err?.message || 'Could not save message edit.', 'error');
+    }
   }
 
   // ---- In-conversation search ----------------------------------------------
@@ -1177,13 +1274,22 @@ export function createChat(root, user, opts = {}) {
       const m = chat.messages.find((x) => x.id === update.id);
       if (!m) continue;
       m.reactions = update.reactions;
-      if (update.deleted && !m.deleted) Object.assign(m, { deleted: 1, body: '', attachment: '', file: null });
+      if (update.deleted && !m.deleted) {
+        Object.assign(m, { deleted: 1, body: '', attachment: '', file: null, edited_at: null });
+        if (chat.editingId === m.id) {
+          chat.editingId = null;
+          chat.editSaving = false;
+        }
+      } else if (!update.deleted && typeof update.body === 'string') {
+        if (chat.editingId !== m.id && update.body !== m.body) m.body = update.body;
+        if (update.edited_at !== undefined) m.edited_at = update.edited_at;
+      }
     }
     chat.seenUpto = Number(data?.seen_upto) || 0;
     rememberConversation();
 
     const sig = `${chat.lastId}|${chat.seenUpto}|${JSON.stringify(updates)}`;
-    if (fromStart || sig !== chat.sig) {
+    if (fromStart || (sig !== chat.sig && chat.editingId == null)) {
       chat.sig = sig;
       renderMessages();
     }
@@ -1237,6 +1343,8 @@ export function createChat(root, user, opts = {}) {
       replyTo: null,
       activeId: null,
       pickerId: null,
+      editingId: null,
+      editSaving: false,
       headMenu: false,
       unreadBelow: 0,
     });
@@ -1460,6 +1568,8 @@ export function createChat(root, user, opts = {}) {
         replyTo: null,
         record: null,
         file: null,
+        editingId: null,
+        editSaving: false,
       });
       const input = $('#chat-input');
       if (input) input.value = '';
@@ -1495,13 +1605,23 @@ export function createChat(root, user, opts = {}) {
   }
 
   function toggleEmojiPanel() {
-    const panel = $('#chat-emoji');
-    const wasOpen = !panel.classList.contains('hidden');
-    closePanels();
-    if (wasOpen) return;
-    renderEmoji();
-    panel.classList.remove('hidden');
-    $('#chat-emoji-btn').classList.add('on');
+    const btn = $('#chat-emoji-btn');
+    if (!btn) return;
+    $('#chat-picker')?.classList.add('hidden');
+    $('#chat-attach-btn')?.classList.remove('on');
+    const opened = openEmojiPicker({
+      anchor: btn,
+      onSelect: (emoji) => {
+        const input = $('#chat-input');
+        if (!input) return;
+        insertAtCursor(input, emoji);
+        autoGrow();
+      },
+      onClose: () => {
+        $('#chat-emoji-btn')?.classList.remove('on');
+      },
+    });
+    btn.classList.toggle('on', Boolean(opened));
   }
 
   async function chooseFile(rawFile) {
@@ -1681,7 +1801,7 @@ export function createChat(root, user, opts = {}) {
       try {
         if (!t.closest('.chat-search')) $('#chat-results').classList.add('hidden');
         if (chat.headMenu && !t.closest('.chat-head-more')) setHeadMenuOpen(false);
-        if (!t.closest('#chat-emoji') && !t.closest('#chat-emoji-btn') && !t.closest('#chat-picker') && !t.closest('#chat-attach-btn')) {
+        if (!t.closest('#chat-emoji-btn') && !t.closest('#chat-picker') && !t.closest('#chat-attach-btn')) {
           closePanels();
         }
         if (chat.pickerId != null && !t.closest('.msg-picker') && !t.closest('[data-act="react"]')) {
@@ -1813,18 +1933,7 @@ export function createChat(root, user, opts = {}) {
         }
         if (t.closest('#chat-reply-clear')) { chat.replyTo = null; return renderBars(); }
 
-        const cat = t.closest('[data-cat]');
-        if (cat) { chat.emojiCat = cat.dataset.cat; return renderEmoji(); }
 
-        const insert = t.closest('[data-emoji-insert]');
-        if (insert) {
-          const input = $('#chat-input');
-          const at = input.selectionStart ?? input.value.length;
-          input.setRangeText(insert.dataset.emojiInsert, at, input.selectionEnd ?? at, 'end');
-          autoGrow();
-          input.focus();
-          return;
-        }
 
         const pick = t.closest('.chat-pick');
         if (pick) {
@@ -1841,7 +1950,7 @@ export function createChat(root, user, opts = {}) {
         const message = chat.messages.find((x) => x.id === id);
         const action = t.closest('[data-act]');
         if (!action) {
-          if (t.closest('a, button')) return;
+          if (t.closest('a, button, textarea, .msg-edit-box')) return;
           setReactionPicker(null);
           setActiveMessage(chat.activeId === id ? null : id);
           return;
@@ -1875,6 +1984,9 @@ export function createChat(root, user, opts = {}) {
           setTimeout(() => { if (action.isConnected) action.innerHTML = icon('copy'); }, 1400);
           return;
         }
+        if (action.dataset.act === 'edit') { startEdit(id); return; }
+        if (action.dataset.act === 'edit-save') return await saveEdit(id);
+        if (action.dataset.act === 'edit-cancel') { cancelEdit({ focusComposer: true }); return; }
         if (action.dataset.act === 'unsend') return await unsend(id, action);
       } catch (err) {
         fail(err);
@@ -1897,6 +2009,34 @@ export function createChat(root, user, opts = {}) {
         return;
       }
 
+      if (e.target.matches('[data-edit-input]')) {
+        const editId = Number(e.target.dataset.editInput);
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          e.stopPropagation();
+          saveEdit(editId).catch(fail);
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          cancelEdit({ focusComposer: true });
+          return;
+        }
+        return;
+      }
+
+      if (e.target.id === 'chat-input' && e.key === 'ArrowUp' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.target.value.trim() === '') {
+        for (let i = chat.messages.length - 1; i >= 0; i -= 1) {
+          const m = chat.messages[i];
+          if (m.from_id === user.id && !m.deleted && m.body) {
+            e.preventDefault();
+            startEdit(m.id);
+            return;
+          }
+        }
+      }
+
       if (e.target.id === 'chat-input' && e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         sendMessage().catch(fail);
@@ -1908,7 +2048,13 @@ export function createChat(root, user, opts = {}) {
         return;
       }
       if (e.key === 'Escape') {
-        const emojiOpen = !$('#chat-emoji')?.classList.contains('hidden');
+        if (chat.editingId != null) {
+          e.preventDefault();
+          e.stopPropagation();
+          cancelEdit({ focusComposer: true });
+          return;
+        }
+        const emojiOpen = isEmojiPickerOpen();
         const pickerOpen = !$('#chat-picker')?.classList.contains('hidden');
         const resultsOpen = !$('#chat-results')?.classList.contains('hidden');
         const hadOpenOverlay = emojiOpen || pickerOpen || resultsOpen || chat.pickerId != null || chat.headMenu || chat.convoSearchOpen;
@@ -1939,7 +2085,7 @@ export function createChat(root, user, opts = {}) {
 
     box.addEventListener('input', (e) => {
       if (e.target.id === 'chat-input') return autoGrow();
-      if (e.target.id === 'chat-emoji-search') return renderEmojiGrid();
+      if (e.target.matches('[data-edit-input]')) return autoGrowEditInput(e.target);
       if (e.target.id === 'chat-convo-search-input') {
         chat.convoSearchQuery = e.target.value;
         runConvoSearch();
@@ -2068,6 +2214,7 @@ export function createChat(root, user, opts = {}) {
       if (msgAbort) msgAbort.abort();
       revokePendingPreview(chat.file);
       chat.pending.forEach((p) => revokePendingPreview(p.file));
+      closeEmojiPicker();
       closeImageViewer();
       root.innerHTML = '';
     },

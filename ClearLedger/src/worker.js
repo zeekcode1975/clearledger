@@ -541,6 +541,7 @@ const CHAT_NEW_COLUMNS = {
   file_type: "TEXT NOT NULL DEFAULT ''",
   file_size: 'INTEGER NOT NULL DEFAULT 0',
   file_data: "TEXT NOT NULL DEFAULT ''",
+  edited_at: 'TEXT',
 };
 const CHAT_MAX_LENGTH = 1000;
 const CHAT_FILE_MAX_BYTES = 1000000; // 1 MB per file (stored in the database)
@@ -550,7 +551,7 @@ const CHAT_FILE_TYPES = new Set([
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ]);
-const CHAT_COLUMNS = 'id, from_id, to_id, body, attachment, created_at, reply_to, deleted, file_name, file_type, file_size';
+const CHAT_COLUMNS = 'id, from_id, to_id, body, attachment, created_at, edited_at, reply_to, deleted, file_name, file_type, file_size';
 
 // Never trust the browser: keep only 4 short text fields of an attached record
 function cleanChatAttachment(a) {
@@ -575,7 +576,7 @@ function cleanChatFile(f) {
 
 // What the browser receives for one entry (removed entries are blanked, file bytes are never listed)
 function chatEntry(r) {
-  const base = { id: r.id, from_id: r.from_id, to_id: r.to_id, created_at: r.created_at };
+  const base = { id: r.id, from_id: r.from_id, to_id: r.to_id, created_at: r.created_at, edited_at: r.edited_at || null };
   if (r.deleted) return { ...base, reply_to: null, deleted: 1, body: '', attachment: '', file: null };
   return {
     ...base, reply_to: r.reply_to || null, deleted: 0, body: r.body, attachment: r.attachment,
@@ -999,14 +1000,17 @@ async function handleApi(req, urlObj, db, env) {
       const rows = await db.prepare(
         `SELECT * FROM (SELECT ${CHAT_COLUMNS} FROM chat_messages WHERE id > ? AND ${THREAD} ORDER BY id DESC LIMIT 200) ORDER BY id`
       ).all(after, userId, other, other, userId);
-      const recent = await db.prepare(`SELECT id, deleted FROM chat_messages WHERE ${THREAD} ORDER BY id DESC LIMIT 30`).all(userId, other, other, userId);
+      const recent = await db.prepare(`SELECT id, deleted, body, edited_at FROM chat_messages WHERE ${THREAD} ORDER BY id DESC LIMIT 30`).all(userId, other, other, userId);
       let reactions = [];
       if (recent.length) {
         const ids = recent.map((r) => r.id);
         reactions = await db.prepare(`SELECT message_id, user_id, emoji FROM chat_reactions WHERE message_id IN (${ids.map(() => '?').join(',')})`).all(...ids);
       }
       const updates = recent.map((r) => ({
-        id: r.id, deleted: r.deleted,
+        id: r.id,
+        deleted: r.deleted,
+        body: r.deleted ? '' : r.body,
+        edited_at: r.edited_at || null,
         reactions: reactions.filter((x) => x.message_id === r.id).map((x) => ({ user_id: x.user_id, emoji: x.emoji })),
       }));
       const seen = await db.prepare('SELECT MAX(id) AS id FROM chat_messages WHERE from_id = ? AND to_id = ? AND read_at IS NOT NULL').get(userId, other);
@@ -1082,6 +1086,35 @@ async function handleApi(req, urlObj, db, env) {
         await db.prepare('INSERT OR REPLACE INTO chat_reactions (message_id, user_id, emoji) VALUES (?, ?, ?)').run(id, userId, emoji);
       }
       return sendJson(200, { ok: true });
+    }
+
+    // Edit one of your own entries
+    const editMatch = method === 'PATCH' ? pathname.match(/^\/api\/chat\/messages\/(\d+)$/) : null;
+    if (editMatch) {
+      const id = Number(editMatch[1]);
+      const data = await readJsonBody(req);
+      const text = String(data.body || '').trim();
+      if (!text) return sendJson(400, { error: 'Message cannot be empty.' });
+      if (text.length > CHAT_MAX_LENGTH) {
+        return sendJson(400, { error: `Message cannot exceed ${CHAT_MAX_LENGTH} characters.` });
+      }
+      const row = await db
+        .prepare('SELECT id, from_id, to_id, body, deleted, edited_at FROM chat_messages WHERE id = ?')
+        .get(id);
+      if (!row) return sendJson(404, { error: 'Message not found.' });
+      if (row.from_id !== userId) return sendJson(403, { error: 'You can only edit your own messages.' });
+      if (row.deleted) return sendJson(400, { error: 'Removed messages cannot be edited.' });
+      if (!(await friendshipAllowed(row.to_id))) {
+        return sendJson(403, { error: 'You are no longer friends with this person.' });
+      }
+      if (row.body === text) {
+        return sendJson(200, { id: row.id, body: row.body, edited_at: row.edited_at || null, unchanged: true });
+      }
+      await db
+        .prepare("UPDATE chat_messages SET body = ?, edited_at = datetime('now') WHERE id = ? AND from_id = ?")
+        .run(text, id, userId);
+      const updated = await db.prepare('SELECT edited_at FROM chat_messages WHERE id = ?').get(id);
+      return sendJson(200, { id, body: text, edited_at: updated ? updated.edited_at : null });
     }
 
     // Unsend one of your own entries (it stays in the folio as "Entry removed")

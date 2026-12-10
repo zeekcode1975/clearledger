@@ -481,7 +481,13 @@ function cleanChatFile(f) {
 }
 
 function chatEntry(r) {
-  const base = { id: r.id, from_id: r.from_id, to_id: r.to_id, created_at: chatTime(r.created_at) };
+  const base = {
+    id: r.id,
+    from_id: r.from_id,
+    to_id: r.to_id,
+    created_at: chatTime(r.created_at),
+    edited_at: r.edited_at ? chatTime(r.edited_at) : null,
+  };
   if (r.deleted) return { ...base, reply_to: null, deleted: 1, body: '', attachment: '', file: null };
   return {
     ...base,
@@ -1010,17 +1016,21 @@ async function handleApi(req, res, urlObj) {
 
       const threadFilter = `and(from_id.eq.${userId},to_id.eq.${other}),and(from_id.eq.${other},to_id.eq.${userId})`;
 
-      const [{ data: newRows, error: newErr }, { data: recentRows }, { data: seenRows }] = await Promise.all([
+      let [
+        { data: newRows, error: newErr },
+        { data: recentRows, error: recentErr },
+        { data: seenRows },
+      ] = await Promise.all([
         supabase
           .from('chat_messages')
-          .select('id, from_id, to_id, body, attachment, created_at, reply_to, deleted, file_name, file_type, file_size')
+          .select('id, from_id, to_id, body, attachment, created_at, edited_at, reply_to, deleted, file_name, file_type, file_size')
           .gt('id', after)
           .or(threadFilter)
           .order('id', { ascending: false })
           .limit(200),
         supabase
           .from('chat_messages')
-          .select('id, deleted')
+          .select('id, deleted, body, edited_at')
           .or(threadFilter)
           .order('id', { ascending: false })
           .limit(30),
@@ -1033,6 +1043,27 @@ async function handleApi(req, res, urlObj) {
           .order('id', { ascending: false })
           .limit(1),
       ]);
+
+      if ((newErr && String(newErr.message || '').includes('edited_at')) || (recentErr && String(recentErr.message || '').includes('edited_at'))) {
+        const [fbNew, fbRecent] = await Promise.all([
+          supabase
+            .from('chat_messages')
+            .select('id, from_id, to_id, body, attachment, created_at, reply_to, deleted, file_name, file_type, file_size')
+            .gt('id', after)
+            .or(threadFilter)
+            .order('id', { ascending: false })
+            .limit(200),
+          supabase
+            .from('chat_messages')
+            .select('id, deleted, body')
+            .or(threadFilter)
+            .order('id', { ascending: false })
+            .limit(30),
+        ]);
+        newRows = fbNew.data;
+        newErr = fbNew.error;
+        recentRows = fbRecent.data;
+      }
 
       if (newErr) throw newErr;
       const orderedNew = (newRows || []).sort((a, b) => a.id - b.id);
@@ -1049,6 +1080,8 @@ async function handleApi(req, res, urlObj) {
       const updates = recent.map((r) => ({
         id: r.id,
         deleted: r.deleted,
+        body: r.deleted ? '' : r.body,
+        edited_at: r.edited_at ? chatTime(r.edited_at) : null,
         reactions: reactions.filter((x) => x.message_id === r.id).map((x) => ({ user_id: x.user_id, emoji: x.emoji })),
       }));
 
@@ -1144,6 +1177,58 @@ async function handleApi(req, res, urlObj) {
 
       if (error) throw error;
       return sendJson(res, 201, { id: inserted.id });
+    }
+
+    const editMatch = method === 'PATCH' ? pathname.match(/^\/api\/chat\/messages\/(\d+)$/) : null;
+    if (editMatch) {
+      const id = Number(editMatch[1]);
+      const data = await readJsonBody(req);
+      const text = String(data.body || '').trim();
+      if (!text) return sendJson(res, 400, { error: 'Message cannot be empty.' });
+      if (text.length > CHAT_MAX_LENGTH) {
+        return sendJson(res, 400, { error: `Message cannot exceed ${CHAT_MAX_LENGTH} characters.` });
+      }
+
+      const { data: row, error: fetchErr } = await supabase
+        .from('chat_messages')
+        .select('id, from_id, to_id, body, deleted')
+        .eq('id', id)
+        .maybeSingle();
+      if (fetchErr) throw fetchErr;
+      if (!row) return sendJson(res, 404, { error: 'Message not found.' });
+      if (row.from_id !== userId) return sendJson(res, 403, { error: 'You can only edit your own messages.' });
+      if (row.deleted) return sendJson(res, 400, { error: 'Removed messages cannot be edited.' });
+      if (!(await friendshipAllowed(row.to_id))) {
+        return sendJson(res, 403, { error: 'You are no longer friends with this person.' });
+      }
+
+      if (row.body === text) {
+        return sendJson(res, 200, { id: row.id, body: row.body, edited_at: null, unchanged: true });
+      }
+
+      const nowIso = new Date().toISOString();
+      let editedAt = chatTime(nowIso);
+      const { error: updErr } = await supabase
+        .from('chat_messages')
+        .update({ body: text, edited_at: nowIso })
+        .eq('id', id)
+        .eq('from_id', userId);
+
+      if (updErr) {
+        if (String(updErr.message || '').includes('edited_at')) {
+          const { error: fallbackErr } = await supabase
+            .from('chat_messages')
+            .update({ body: text })
+            .eq('id', id)
+            .eq('from_id', userId);
+          if (fallbackErr) throw fallbackErr;
+          editedAt = null;
+        } else {
+          throw updErr;
+        }
+      }
+
+      return sendJson(res, 200, { id, body: text, edited_at: editedAt });
     }
 
     if (pathname === '/api/chat/file' && method === 'GET') {

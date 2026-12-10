@@ -4,6 +4,7 @@
 // Elapsed time comes from timestamps (not tick counts), so background tabs never drift.
 // ============================================================================
 import { apiRequest, escapeHtml } from './api.js';
+import { AppLoader } from './loader.js';
 
 const PRESETS = [5, 15, 25, 45, 60];
 const RING_R = 108;
@@ -64,23 +65,61 @@ export function renderTimerView(container, notify = () => {}) {
     container, notify,
     mode: 'timer', plannedSeconds: 25 * 60, label: '',
     running: null, items: [], stats: null, hasMore: false,
-    busy: false, loaded: false, skew: 0, interval: 0,
+    busy: false, loaded: false, mounted: false, skew: 0, interval: 0,
     onVisible: () => tick(), onKey: handleKey,
   };
-  container.innerHTML = shellHTML();
+  load(false);
+}
+
+function mountTimerShell(me) {
+  if (me.mounted || ui !== me) return;
+  me.mounted = true;
+  me.container.innerHTML = shellHTML();
   bindControls();
-  renderAll();
-  document.addEventListener('visibilitychange', ui.onVisible);
-  document.addEventListener('keydown', ui.onKey);
-  ui.interval = setInterval(tick, 250);
-  load();
+  document.addEventListener('visibilitychange', me.onVisible);
+  document.addEventListener('keydown', me.onKey);
+  me.interval = setInterval(tick, 250);
 }
 
 async function load(append = false) {
   const me = ui;
+  if (!me) return;
+  const offset = append ? me.items.length : 0;
+  const fetchSessions = () =>
+    apiRequest(`/api/timer/sessions?limit=20&offset=${offset}&tzOffset=${new Date().getTimezoneOffset()}`);
+
+  if (!append && !me.mounted) {
+    const res = await AppLoader.wrap(me.container, fetchSessions, {
+      preset: 'timer',
+      mode: 'skeleton',
+      minMs: 220,
+      errorTitle: 'Unable to load Focus Timer',
+      onRetry: () => renderTimerView(me.container, me.notify),
+      onError: (err) => {
+        if (ui === me) me.notify(err?.message || 'Could not load timer sessions.');
+      },
+      reveal: true,
+    });
+    if (!res.ok || !res.applied || ui !== me) return;
+    const data = res.value;
+    noteSkew(data.serverNow);
+    me.items = data.items || [];
+    me.hasMore = me.items.length === 20;
+    me.running = data.running;
+    me.stats = data.stats;
+    if (me.running) {
+      me.mode = me.running.mode;
+      me.label = me.running.label || '';
+      if (me.running.planned_duration_seconds) me.plannedSeconds = me.running.planned_duration_seconds;
+    }
+    me.loaded = true;
+    mountTimerShell(me);
+    renderAll();
+    return;
+  }
+
   try {
-    const offset = append ? me.items.length : 0;
-    const data = await apiRequest(`/api/timer/sessions?limit=20&offset=${offset}&tzOffset=${new Date().getTimezoneOffset()}`);
+    const data = await fetchSessions();
     if (ui !== me) return;
     noteSkew(data.serverNow);
     me.items = append ? [...me.items, ...data.items] : data.items;
@@ -95,7 +134,11 @@ async function load(append = false) {
     me.loaded = true;
     renderAll();
   } catch (err) {
-    if (ui === me) { me.loaded = true; renderAll(); me.notify(err.message || 'Could not load timer sessions.'); }
+    if (ui === me) {
+      me.loaded = true;
+      if (me.mounted) renderAll();
+      me.notify(err.message || 'Could not load timer sessions.');
+    }
   }
 }
 
