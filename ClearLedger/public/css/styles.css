@@ -2333,6 +2333,11 @@ table.ledger-table tbody tr:focus-within .row-actions {
   border-color: var(--crimson-border);
   color: var(--crimson);
 }
+.toast.info .toast-icon {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
 .toast-msg {
   flex: 1;
   line-height: 1.35;
@@ -2370,6 +2375,7 @@ table.ledger-table tbody tr:focus-within .row-actions {
   animation: toastBar var(--toast-ms, 3000ms) linear forwards;
 }
 .toast.error .toast-progress { background: var(--crimson); }
+.toast.info .toast-progress { background: var(--accent); }
 .toast.is-paused .toast-progress { animation-play-state: paused; }
 @keyframes toastIn {
   from { opacity: 0; transform: translateY(10px) scale(0.97); }
@@ -2745,7 +2751,7 @@ table.ledger-table tbody tr:focus-within .row-actions {
 /* Chat styles live in /css/chat.css */
 
 /* ==========================================================================
-   12. DEPTH, INSET WELLS & BUDGET PANELS
+   14. DEPTH, INSET WELLS & BUDGET PANELS
    Why: in Light mode a translucent white card sits on a near-white canvas, and
    the grey strips inside it (summary strips, segmented tabs, stat boxes) were
    almost the same white, so boxes vanished. These tokens are built from the
@@ -2849,4 +2855,106 @@ table.ledger-table tfoot td, [data-glass="off"] table.ledger-table tfoot td {
 /* Ledger table: keep dates on one line, keep inline tags level with the title */
 td.col-date { white-space: nowrap; color: var(--text-secondary); }
 .badge-inline { vertical-align: middle; }
+
+/* ==========================================================================
+   15. WORKSPACE LOADING SKELETONS, REFRESH STATE & ERROR RECOVERY
+   ========================================================================== */
+.main-content.is-refreshing {
+  opacity: 0.72;
+  transition: opacity 0.14s ease;
+  pointer-events: none;
+}
+
+.cl-load-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.cl-skel-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cl-skel {
+  display: block;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--well-bg) 25%,
+    var(--hover-bg) 50%,
+    var(--well-bg) 75%
+  );
+  background-size: 220% 100%;
+  animation: clSkelShimmer 1.35s ease-in-out infinite;
+}
+.cl-skel-pill { width: 210px; height: 38px; border-radius: 999px; }
+.cl-skel-btn { width: 132px; height: 36px; border-radius: var(--radius-md); }
+.cl-skel-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px;
+}
+.cl-skel-line.sm { width: 140px; height: 14px; }
+.cl-skel-line.md { width: 180px; height: 18px; }
+.cl-skel-line.lg { width: 240px; height: 32px; }
+.cl-skel-track { width: 100%; height: 12px; border-radius: 999px; }
+.cl-skel-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 4px;
+}
+.cl-skel-box { height: 58px; border-radius: var(--radius-md); }
+.cl-skel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.cl-skel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+}
+.cl-skel-chart { height: 190px; border-radius: var(--radius-md); }
+
+.cl-load-error {
+  max-width: 460px;
+  margin: 48px auto;
+  padding: 28px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.cl-load-error strong {
+  font-size: 1rem;
+  color: var(--text-primary);
+}
+.cl-load-error p {
+  margin: 0 0 6px;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+@keyframes clSkelShimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+@media (max-width: 760px) {
+  .cl-skel-metrics,
+  .cl-skel-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cl-skel { animation: none; }
+  .main-content.is-refreshing { transition: none; }
+}
 
