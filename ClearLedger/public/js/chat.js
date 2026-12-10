@@ -16,8 +16,10 @@ import { openEmojiPicker, closeEmojiPicker, isEmojiPickerOpen, insertAtCursor } 
 // ----------------------------------------------------------------------------
 // 1. SETTINGS & DATA
 // ----------------------------------------------------------------------------
-const CHAT_VERSION = 'Chat version 9';
-const POLL_MS = 4000;
+const CHAT_VERSION = 'Chat version 10';
+const ACTIVE_POLL_MS = 1200; // Fast sync when a conversation is open & visible
+const IDLE_POLL_MS = 3000;   // Inbox sync when no thread is open
+const META_POLL_MS = 15000;  // Friends & presence refresh cadence
 const FILE_MAX = 1000000;
 const MAX_MESSAGE_CHARS = 1000;
 const GROUP_GAP_MS = 5 * 60 * 1000;
@@ -782,6 +784,30 @@ export function createChat(root, user, opts = {}) {
     updateComposerState();
   }
 
+  function updateHeadPresence() {
+    if (!isMounted() || !chat.partner) return;
+    const head = $('#chat-head');
+    if (!head || !head.firstElementChild) {
+      renderHead();
+      return;
+    }
+    const isOnline = online(chat.partner);
+    const nameEl = head.querySelector('.chat-head-text strong');
+    if (nameEl && nameEl.textContent !== String(chat.partner.full_name || '')) {
+      nameEl.textContent = chat.partner.full_name || '';
+    }
+    const presenceEl = head.querySelector('.chat-presence');
+    if (presenceEl) {
+      presenceEl.classList.toggle('online', isOnline);
+      presenceEl.classList.toggle('offline', !isOnline);
+      presenceEl.title = isOnline ? 'Online' : 'Offline';
+    }
+    const statusEl = head.querySelector('.chat-head-text small');
+    if (statusEl) {
+      statusEl.innerHTML = `<span class="chat-dot ${isOnline ? 'online' : 'offline'}"></span>${isOnline ? 'Online' : 'Offline'}`;
+    }
+  }
+
   function groupFlags(index) {
     const joins = (a, b) => a && b && a.from_id === b.from_id
       && localDay(a.created_at) === localDay(b.created_at)
@@ -872,8 +898,13 @@ export function createChat(root, user, opts = {}) {
       if ((m.body || '') !== (p.body || '')) return false;
       if (p.file) return Boolean(m.file && m.file.name === p.file.name);
       if (p.record) {
-        const rec = parseRecord(m.attachment);
-        return Boolean(rec && rec.kind === p.record.kind && rec.title === p.record.title && Number(rec.amount) === Number(p.record.amount));
+        const rec = parseJson(m.attachment);
+        return Boolean(
+          rec
+          && rec.kind === p.record.kind
+          && rec.title === p.record.title
+          && String(rec.amount) === String(p.record.amount)
+        );
       }
       return Boolean(p.body);
     });
@@ -1139,6 +1170,14 @@ export function createChat(root, user, opts = {}) {
       data = await apiRequest('/api/chat/threads');
     }
     const items = Array.isArray(data?.items) ? data.items : [];
+    let activeThreadHasNew = false;
+    if (chat.partner) {
+      const activeThread = items.find((t) => t.id === chat.partner.id);
+      if (activeThread && Number(activeThread.unread) > 0) {
+        activeThreadHasNew = true;
+        activeThread.unread = 0;
+      }
+    }
     chat.threads = memory.threads = items;
     chat.threadsLoaded = memory.threadsLoaded = true;
     chat.loadingThreads = false;
@@ -1147,6 +1186,9 @@ export function createChat(root, user, opts = {}) {
     saveHint(user.id, { threads: chat.had.threads });
     if (isMounted()) { renderThreads(); renderTabBubbles(); }
     if (opts.onThreads) opts.onThreads(items);
+    if (activeThreadHasNew && isActiveNow()) {
+      loadMessages(false).catch(() => {});
+    }
   }
 
   let friendsJob = null;
@@ -1192,7 +1234,7 @@ export function createChat(root, user, opts = {}) {
         saveLastPartners(user.id, memory.lastPartner);
       }
     }
-    if (isMounted()) { renderThreads(); renderNavigation(); renderHead(); }
+    if (isMounted()) { renderThreads(); renderNavigation(); updateHeadPresence(); }
   }
 
   async function refreshPresence() {
@@ -1204,7 +1246,7 @@ export function createChat(root, user, opts = {}) {
     const statuses = new Map((data.items || []).map((person) => [person.id, person]));
     for (const person of [...chat.friends, ...chat.threads]) Object.assign(person, statuses.get(person.id) || {});
     if (chat.partner) Object.assign(chat.partner, statuses.get(chat.partner.id) || {});
-    if (isMounted()) { renderThreads(); renderHead(); }
+    if (isMounted()) { renderThreads(); updateHeadPresence(); }
   }
 
   async function loadSearchAgain() {
@@ -1223,9 +1265,9 @@ export function createChat(root, user, opts = {}) {
     if (!chat.partner) return;
     const partnerId = chat.partner.id;
     const seq = ++msgSeq;
-    if (fromStart && msgAbort) msgAbort.abort();
+    if (msgAbort) msgAbort.abort();
     const controller = new AbortController();
-    if (fromStart) msgAbort = controller;
+    msgAbort = controller;
 
     let data;
     try {
@@ -1362,10 +1404,8 @@ export function createChat(root, user, opts = {}) {
     memory.lastPartner[layout] = person;
     saveLastPartners(user.id, memory.lastPartner);
     showRemembered(person);
-    try {
-      await loadMessages(true);
-    } catch { /* error retry card rendered by loadMessages */ }
-    loadThreads().catch(() => {});
+    schedulePoll();
+    await Promise.allSettled([loadMessages(true), loadThreads()]);
   }
 
   function rememberSentThread(partner, body, file) {
@@ -1818,9 +1858,19 @@ export function createChat(root, user, opts = {}) {
 
         if (t.closest('[data-retry-threads]')) {
           chat.loadingThreads = true;
+          chat.loadingFriends = true;
+          chat.loadingRequests = true;
           chat.threadsError = '';
           renderThreads();
-          await Promise.all([loadThreads(), loadFriendsAndRequests()]);
+          try {
+            await Promise.all([loadThreads(), loadFriendsAndRequests()]);
+          } catch (retryErr) {
+            chat.loadingThreads = false;
+            chat.loadingFriends = false;
+            chat.loadingRequests = false;
+            chat.threadsError = retryErr?.message || 'Check your connection and try again.';
+            if (isMounted()) renderThreads();
+          }
           return;
         }
         if (t.closest('[data-retry-messages]')) {
@@ -1913,6 +1963,7 @@ export function createChat(root, user, opts = {}) {
           box.classList.remove('chat-open');
           memory.lastPartner[layout] = null;
           saveLastPartners(user.id, memory.lastPartner);
+          schedulePoll();
           return;
         }
         if (t.closest('#chat-more')) { setHeadMenuOpen(!chat.headMenu); return; }
@@ -2143,46 +2194,79 @@ export function createChat(root, user, opts = {}) {
   })();
 
   let refreshing = null;
-  const refreshNow = () => {
+  let lastMetaAt = Date.now();
+
+  const pollDelay = () => (chat.partner ? ACTIVE_POLL_MS : IDLE_POLL_MS);
+
+  const schedulePoll = () => {
+    clearTimeout(chat.timer);
+    chat.timer = null;
+    if (closed || paused) return;
+    chat.timer = setTimeout(async () => {
+      chat.timer = null;
+      if (closed) {
+        stop();
+        return;
+      }
+      if (isActiveNow()) await refreshNow();
+      schedulePoll();
+    }, pollDelay());
+  };
+
+  const refreshNow = ({ forceMeta = false } = {}) => {
     if (document.hidden || !isActiveNow()) return Promise.resolve();
     if (!refreshing) {
-      refreshing = Promise.all([
-        loadThreads(),
-        loadMessages(false),
-        loadFriendsAndRequests(),
-        refreshPresence(),
-      ])
-        .catch(() => {})
-        .finally(() => { refreshing = null; });
+      const now = Date.now();
+      const runMeta = forceMeta || (now - lastMetaAt >= META_POLL_MS);
+      if (runMeta) lastMetaAt = now;
+
+      const jobs = [loadThreads()];
+      if (chat.partner) jobs.push(loadMessages(false));
+      if (runMeta) {
+        jobs.push(loadFriendsAndRequests(), refreshPresence());
+      }
+
+      refreshing = Promise.allSettled(jobs).finally(() => {
+        refreshing = null;
+      });
     }
     return refreshing;
   };
 
   const onVisibility = () => {
-    if (!document.hidden && isActiveNow()) refreshNow();
+    if (!document.hidden && isActiveNow()) {
+      refreshNow({ forceMeta: true });
+      schedulePoll();
+    }
+  };
+
+  const onFocus = () => {
+    if (!document.hidden && isActiveNow()) {
+      refreshNow();
+      schedulePoll();
+    }
   };
 
   const stop = () => {
-    clearInterval(chat.timer);
+    clearTimeout(chat.timer);
     chat.timer = null;
     clearTimeout(searchTimer);
     searchTimer = null;
     document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('focus', onFocus);
   };
 
   const startPolling = () => {
-    if (chat.timer || closed) return;
-    chat.timer = setInterval(() => {
-      if (closed) stop();
-      else if (isActiveNow()) refreshNow();
-    }, POLL_MS);
+    if (closed) return;
     document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', onFocus);
+    schedulePoll();
   };
 
   startPolling();
 
   return {
-    refresh: refreshNow,
+    refresh: () => refreshNow({ forceMeta: true }),
     getPartnerId: () => (chat.partner ? chat.partner.id : null),
     async openPartner(partnerId) {
       const id = Number(partnerId);
@@ -2198,14 +2282,16 @@ export function createChat(root, user, opts = {}) {
     },
     pause() {
       paused = true;
+      clearTimeout(chat.timer);
+      chat.timer = null;
       closePanels();
       setHeadMenuOpen(false);
     },
     resume() {
       if (closed) return;
       paused = false;
-      if (!chat.timer) startPolling();
-      refreshNow();
+      refreshNow({ forceMeta: true });
+      schedulePoll();
     },
     destroy() {
       closed = true;
