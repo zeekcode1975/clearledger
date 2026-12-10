@@ -545,7 +545,7 @@
 
       <nav class="sidebar-nav" aria-label="Main navigation">
         <div class="nav-section-label">Overview</div>
-        <button type="button" class="nav-item active" data-view="dashboard" data-tooltip="Dashboard" aria-label="Dashboard">
+        <button type="button" class="nav-item active" data-view="dashboard" data-tooltip="Dashboard" aria-label="Dashboard" aria-current="page">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg>
           <span>Dashboard</span>
         </button>
@@ -595,7 +595,7 @@
           </button>
 
           <div class="quick-add-wrap">
-            <button type="button" id="quick-add-btn" class="btn btn-primary">+ Quick Entry</button>
+            <button type="button" id="quick-add-btn" class="btn btn-primary" aria-haspopup="menu" aria-expanded="false">+ Quick Entry</button>
             <div id="quick-add-menu" class="dropdown-menu hidden">
               <button type="button" data-quick="salary">Add Salary / Payslip</button>
               <button type="button" data-quick="expense">Log Monthly Expense</button>
@@ -640,7 +640,7 @@
   </div>
 
   <!-- ==================== 3. MODAL CONTAINER ==================== -->
-  <div id="modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true">
+  <div id="modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div id="modal-box" class="modal-box">
       <div class="modal-header">
         <h3 id="modal-title">Modal</h3>
