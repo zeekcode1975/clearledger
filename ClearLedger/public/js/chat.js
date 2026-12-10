@@ -1,20 +1,17 @@
 // ============================================================================
 // ClearLedger — Ledger Chat
-// A clean messenger between friends' accounts. Supports clipboard image paste
-// (with auto-compression), drag & drop, in-app lightbox gallery, payslip /
-// expense cards, files, reactions, quoted jump-to-message replies, inline
-// formatting, and unsending.
+// A clean messenger between friends' accounts. Messages can carry a payslip or
+// expense card, a file, reactions and a quoted reply, and can be unsent.
 //
 // FILE MAP (read top to bottom):
 //   1. Settings & data      — constants, allowed files, emoji list
-//   2. Small helpers        — dates, text/formatting, image compression
+//   2. Small helpers        — dates, text, file reading
 //   3. Icons                — every icon the chat uses, in one place
 //   4. HTML pieces          — small functions: data in -> HTML string out
-//   5. In-app Lightbox      — Messenger/Discord-style image gallery viewer
-//   6. createChat()         — one chat instance:
-//        6a. state          6b. rendering         6c. talking to the server
-//        6d. actions        6e. events            6f. start-up & polling
-//   7. Full page entry point (called by app.js)
+//   5. createChat()         — one chat instance:
+//        5a. state          5b. rendering         5c. talking to the server
+//        5d. actions        5e. events            5f. start-up & polling
+//   6. Full page entry point (called by app.js)
 //
 // All styling lives in /css/chat.css.
 // ============================================================================
@@ -25,10 +22,9 @@ import { avatarSVG } from './avatars.js';
 // ----------------------------------------------------------------------------
 // 1. SETTINGS & DATA
 // ----------------------------------------------------------------------------
-const CHAT_VERSION = 'Chat version 9';     // shows when you rest the mouse on the word "Messages"
+const CHAT_VERSION = 'Chat version 8';     // shows when you rest the mouse on the word "Messages"
 const POLL_MS = 4000;                      // how often an open chat checks for news
-const FILE_MAX = 1000000;                  // 1 MB per file (server limit)
-const IMAGE_COMPRESS_TARGET = 920000;      // safety margin under 1 MB for compressed pasted/dropped images
+const FILE_MAX = 1000000;                  // 1 MB per file
 const GROUP_GAP_MS = 5 * 60 * 1000;        // messages from one person within 5 min share a group
 const REACTIONS = ['👍', '❤️', '😂', '✓', '❗', '★'];
 
@@ -38,13 +34,6 @@ const FILE_TYPES = {
   pdf: 'application/pdf', txt: 'text/plain',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-};
-
-const MIME_TO_EXT = {
-  'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp',
-  'application/pdf': 'pdf', 'text/plain': 'txt',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
 };
 
 // Emoji panel: each entry is "emoji keywords" — the keywords power the search box
@@ -60,6 +49,8 @@ const EMOJI = {
 // ----------------------------------------------------------------------------
 // 2. SMALL HELPERS
 // ----------------------------------------------------------------------------
+// The database stores UTC. Older times look like "2026-12-05 02:55:12" (no zone, so add Z);
+// Supabase times look like "2026-12-05T02:55:12.123+00:00" (zone already included).
 const toDate = (iso) => {
   const s = String(iso ?? '').trim();
   const hasZone = /T.*([zZ]|[+-]\d{2}(:?\d{2})?)$/.test(s);
@@ -76,6 +67,7 @@ function niceSize(bytes) {
   return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
+// "Today", "Yesterday", or a date — for the dividers inside a conversation
 function dayLabel(day) {
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
@@ -84,6 +76,7 @@ function dayLabel(day) {
   return formatDate(day);
 }
 
+// Short time for the conversation list: "3:42 PM", "Yesterday" or "Dec 4"
 function listTime(iso) {
   const day = localDay(iso);
   const yesterday = new Date();
@@ -93,137 +86,13 @@ function listTime(iso) {
   return toDate(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-// Safe inline formatting (Slack / Discord style) + auto-linkify URLs.
-// Always escapes HTML first so no user text can inject markup or scripts.
-function formatMessageBody(raw) {
-  const codes = [];
-  let html = escapeHtml(raw || '');
-
-  // Protect `inline code` spans before formatting or linkifying
-  html = html.replace(/`([^`\n]+)`/g, (_, code) => {
-    const idx = codes.push(`<code class="msg-code">${code}</code>`) - 1;
-    return `\u0000C${idx}\u0000`;
-  });
-
-  // Auto-link http:// and https:// URLs while keeping trailing punctuation outside the link
-  html = html.replace(/\bhttps?:\/\/[^\s<]+/g, (match) => {
-    let url = match;
-    let tail = '';
-    while (/[.,!?:;'"\]]$/.test(url)) {
-      tail = url.slice(-1) + tail;
-      url = url.slice(0, -1);
-    }
-    while (url.endsWith(')') && (url.match(/\(/g) || []).length < (url.match(/\)/g) || []).length) {
-      tail = ')' + tail;
-      url = url.slice(0, -1);
-    }
-    return `<a class="msg-link" href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>${tail}`;
-  });
-
-  // **bold**, ~~strikethrough~~, *italic*
-  html = html
-    .replace(/\*\*([^\n*]+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/~~([^\n~]+?)~~/g, '<s>$1</s>')
-    .replace(/(^|[\s(])\*([^\s*][^\n*]*?)\*(?=$|[\s.,!?:;)])/g, '$1<em>$2</em>');
-
-  return html.replace(/\u0000C(\d+)\u0000/g, (_, i) => codes[Number(i)]);
-}
-
-function readBlobAsBase64(blob) {
+function readFileAsBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
     reader.onerror = () => reject(new Error('Could not read that file.'));
-    reader.readAsDataURL(blob);
+    reader.readAsDataURL(file);
   });
-}
-
-function loadImageElement(blob) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(blob);
-    const img = new Image();
-    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not decode that image.')); };
-    img.src = url;
-  });
-}
-
-function canvasToBlob(canvas, type, quality) {
-  return new Promise((resolve) => canvas.toBlob((b) => resolve(b), type, quality));
-}
-
-function stampImageName(originalName, ext) {
-  const base = String(originalName || '').trim();
-  const isGeneric = !base || /^image(\.[a-z0-9]+)?$/i.test(base);
-  if (isGeneric) {
-    const d = new Date();
-    const pad = (n) => String(n).padStart(2, '0');
-    const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
-    return `image-${stamp}.${ext}`;
-  }
-  const stem = base.replace(/\.[^.]+$/, '');
-  return `${stem}.${ext}`;
-}
-
-// Automatically downscale & compress pasted/dropped images that exceed 1 MB
-// (browsers usually put copied online images on the clipboard as huge PNGs).
-async function prepareFileForUpload(file) {
-  const rawExt = (file.name || '').includes('.') ? file.name.split('.').pop().toLowerCase() : '';
-  let mime = MIME_TO_EXT[file.type] ? file.type : FILE_TYPES[rawExt] || '';
-  if (!mime && file.type && file.type.startsWith('image/')) mime = 'image/png';
-  if (!mime) throw new Error('That file type is not allowed. Use an image, PDF, TXT, DOCX or XLSX.');
-
-  const isImage = mime.startsWith('image/');
-  let blob = file;
-  let finalMime = mime;
-  let finalName = isImage ? stampImageName(file.name, MIME_TO_EXT[mime] || 'png') : (file.name || `file.${MIME_TO_EXT[mime] || 'bin'}`);
-
-  // Keep animated GIFs intact unless oversized; compress all other oversized images via canvas
-  if (isImage && mime !== 'image/gif' && blob.size > IMAGE_COMPRESS_TARGET) {
-    const img = await loadImageElement(blob);
-    const origW = img.naturalWidth || img.width;
-    const origH = img.naturalHeight || img.height;
-    const maxDims = [1920, 1440, 1080, 800];
-    const qualities = [0.85, 0.72, 0.58, 0.45];
-
-    let best = null;
-    outer: for (const maxDim of maxDims) {
-      const scale = Math.min(1, maxDim / Math.max(origW, origH, 1));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(origW * scale));
-      canvas.height = Math.max(1, Math.round(origH * scale));
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-      for (const targetType of ['image/webp', 'image/jpeg']) {
-        for (const q of qualities) {
-          const candidate = await canvasToBlob(canvas, targetType, q);
-          if (!candidate || candidate.type !== targetType) break; // browser doesn't encode this format
-          if (!best || candidate.size < best.size) best = candidate;
-          if (candidate.size <= IMAGE_COMPRESS_TARGET) {
-            best = candidate;
-            break outer;
-          }
-        }
-      }
-    }
-
-    if (best && best.size <= FILE_MAX) {
-      blob = best;
-      finalMime = best.type;
-      finalName = stampImageName(file.name, MIME_TO_EXT[finalMime] || 'jpg');
-    }
-  }
-
-  if (blob.size > FILE_MAX) {
-    throw new Error(mime === 'image/gif'
-      ? 'That GIF is over the 1 MB limit.'
-      : 'That file is too big. The limit is 1 MB.');
-  }
-
-  const data = await readBlobAsBase64(blob);
-  const previewUrl = isImage ? `data:${finalMime};base64,${data}` : '';
-  return { name: finalName, type: finalMime, size: blob.size, data, previewUrl };
 }
 
 // ----------------------------------------------------------------------------
@@ -231,7 +100,6 @@ async function prepareFileForUpload(file) {
 // ----------------------------------------------------------------------------
 const ICON_PATHS = {
   back: '<path d="M15 5l-7 7 7 7" />',
-  next: '<path d="M9 5l7 7-7 7" />',
   search: '<circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" />',
   smile: '<circle cx="12" cy="12" r="9" /><path d="M8.5 14.2c.9 1.1 2 1.6 3.5 1.6s2.6-.5 3.5-1.6" /><path d="M9 9.5h.01M15 9.5h.01" />',
   clip: '<path d="M20 11.5l-8.2 8.2a5 5 0 01-7.1-7.1l8.6-8.6a3.3 3.3 0 014.7 4.7l-8.6 8.6a1.7 1.7 0 01-2.4-2.4l7.9-7.9" />',
@@ -243,13 +111,8 @@ const ICON_PATHS = {
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />',
   close: '<path d="M6 6l12 12M18 6L6 18" />',
   more: '<circle cx="5" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="19" cy="12" r="1.2" />',
-  copy: '<rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />',
-  check: '<path d="M5 12.5l4.5 4.5L19 7.5" />',
-  download: '<path d="M12 4v11m0 0l-4-4m4 4l4-4" /><path d="M5 19h14" />',
-  zoomIn: '<circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5M11 8v6M8 11h6" />',
-  zoomOut: '<circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5M8 11h6" />',
-  arrowDown: '<path d="M12 5v14m0 0l-5-5m5 5l5-5" />',
-  image: '<rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="8.5" cy="10" r="1.5" /><path d="M21 15l-4.5-4.5L11 16l-2.5-2.5L3 19" />',
+  chat: '<path d="M4 5h16v11H9l-5 4z" /><path d="M8 9h8M8 12h5" />',
+  people: '<circle cx="9" cy="8" r="3.2" /><path d="M3 20c.4-3.4 2.8-5.2 6-5.2s5.6 1.8 6 5.2" /><path d="M16 5.3a3 3 0 010 5.4M18.5 14.8c1.4.7 2.3 2.1 2.5 4.2" />',
 };
 
 function icon(name) {
@@ -267,6 +130,7 @@ function avatarHTML(person) {
   </span>`;
 }
 
+// A payslip or expense shared in the conversation, drawn like a small receipt
 function recordCardHTML(record) {
   if (!record) return '';
   const isSalary = record.kind === 'salary';
@@ -280,20 +144,19 @@ function recordCardHTML(record) {
   </div>`;
 }
 
+// The inside of a file card (icon tile + name + size). Used for sent AND pending files.
 function fileInnerHTML(file, hint) {
-  const ext = (file.name.split('.').pop() || 'FILE').toUpperCase().slice(0, 4);
+  const ext = file.name.split('.').pop().toUpperCase().slice(0, 4);
   return `<span class="chat-file-icon">${escapeHtml(ext)}</span>
     <span class="chat-file-text"><strong>${escapeHtml(file.name)}</strong><small>${niceSize(file.size)}${hint ? ` · ${hint}` : ''}</small></span>`;
 }
 
-// Images open the in-app Messenger-style lightbox; non-images stay download cards
-function fileHTML(file, messageId) {
+// A file sent in the conversation: images show a preview, everything else is a download card
+function fileHTML(file) {
   if (!file) return '';
   const url = escapeHtml(file.url);
   if (file.type.startsWith('image/')) {
-    return `<button type="button" class="chat-img-btn" data-lightbox-id="${messageId}" aria-label="View image ${escapeHtml(file.name)}">
-      <img class="chat-img" src="${url}" alt="${escapeHtml(file.name)}" loading="lazy" />
-    </button>`;
+    return `<a class="chat-img-link" href="${url}" target="_blank" rel="noopener"><img class="chat-img" src="${url}" alt="${escapeHtml(file.name)}" /></a>`;
   }
   return `<a class="chat-file" href="${url}" target="_blank" rel="noopener" download="${escapeHtml(file.name)}">${fileInnerHTML(file, 'Download')}</a>`;
 }
@@ -303,194 +166,33 @@ function emptyHTML(title, hint) {
 }
 
 // ----------------------------------------------------------------------------
-// 5. IN-APP IMAGE LIGHTBOX (Messenger / Discord style — mounted on body)
+// 5. THE CHAT (one instance per place it is shown)
+//    opts.compact   -> small popup layout (Quick Chat)
+//    opts.isActive  -> return false to pause polling (e.g. popup is closed)
+//    opts.onThreads -> called with the conversation list (for unread badges)
+//    opts.onRequests -> called with the friend requests you received (for badges)
+//    opts.notify    -> shows an error message
 // ----------------------------------------------------------------------------
-const lightbox = (() => {
-  let root = null;
-  let items = [];
-  let index = 0;
-  let zoomed = false;
-  let touchStartX = null;
-
-  function ensureDOM() {
-    if (root) return root;
-    root = document.createElement('div');
-    root.id = 'chat-lightbox';
-    root.className = 'chat-lb hidden';
-    root.setAttribute('role', 'dialog');
-    root.setAttribute('aria-modal', 'true');
-    root.setAttribute('aria-label', 'Image viewer');
-    root.innerHTML = `
-      <div class="chat-lb-bar">
-        <div class="chat-lb-meta">
-          <strong class="chat-lb-sender"></strong>
-          <small class="chat-lb-sub"></small>
-        </div>
-        <div class="chat-lb-actions">
-          <span class="chat-lb-counter"></span>
-          <button type="button" class="chat-lb-btn" data-lb="zoom" title="Zoom in / out" aria-label="Zoom">${icon('zoomIn')}</button>
-          <button type="button" class="chat-lb-btn" data-lb="copy" title="Copy image" aria-label="Copy image">${icon('copy')}</button>
-          <a class="chat-lb-btn" data-lb="download" title="Download image" aria-label="Download image" download>${icon('download')}</a>
-          <button type="button" class="chat-lb-btn" data-lb="close" title="Close (Esc)" aria-label="Close viewer">${icon('close')}</button>
-        </div>
-      </div>
-      <div class="chat-lb-stage">
-        <button type="button" class="chat-lb-nav prev" data-lb="prev" aria-label="Previous image">${icon('back')}</button>
-        <img class="chat-lb-img" alt="" />
-        <button type="button" class="chat-lb-nav next" data-lb="next" aria-label="Next image">${icon('next')}</button>
-      </div>
-      <div class="chat-lb-toast hidden"></div>`;
-    document.body.appendChild(root);
-
-    root.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-lb]');
-      if (btn) {
-        const act = btn.dataset.lb;
-        if (act === 'close') close();
-        else if (act === 'prev') step(-1);
-        else if (act === 'next') step(1);
-        else if (act === 'zoom') toggleZoom();
-        else if (act === 'copy') copyCurrentImage();
-        return;
-      }
-      if (e.target.classList.contains('chat-lb-img')) {
-        toggleZoom();
-        return;
-      }
-      if (e.target === root || e.target.classList.contains('chat-lb-stage')) {
-        close();
-      }
-    });
-
-    // Mobile swipe left/right between photos
-    root.addEventListener('touchstart', (e) => {
-      if (zoomed || e.touches.length !== 1) return;
-      touchStartX = e.touches[0].clientX;
-    }, { passive: true });
-    root.addEventListener('touchend', (e) => {
-      if (touchStartX === null || zoomed) return;
-      const dx = e.changedTouches[0].clientX - touchStartX;
-      touchStartX = null;
-      if (Math.abs(dx) > 48) step(dx < 0 ? 1 : -1);
-    }, { passive: true });
-
-    return root;
-  }
-
-  function flashToast(text) {
-    const el = root.querySelector('.chat-lb-toast');
-    el.textContent = text;
-    el.classList.remove('hidden');
-    clearTimeout(el._t);
-    el._t = setTimeout(() => el.classList.add('hidden'), 1800);
-  }
-
-  async function copyCurrentImage() {
-    const img = root.querySelector('.chat-lb-img');
-    if (!img || !img.complete || !img.naturalWidth) return;
-    if (!navigator.clipboard || typeof window.ClipboardItem === 'undefined') {
-      flashToast('Copy not supported in this browser — use Download');
-      return;
-    }
-    try {
-      const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      canvas.getContext('2d').drawImage(img, 0, 0);
-      const pngBlob = await canvasToBlob(canvas, 'image/png');
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
-      flashToast('Image copied to clipboard');
-    } catch {
-      flashToast('Could not copy image — try Download');
-    }
-  }
-
-  function applyZoom() {
-    const img = root.querySelector('.chat-lb-img');
-    const btn = root.querySelector('[data-lb="zoom"]');
-    img.classList.toggle('is-zoomed', zoomed);
-    root.classList.toggle('is-zoomed', zoomed);
-    btn.innerHTML = icon(zoomed ? 'zoomOut' : 'zoomIn');
-  }
-
-  function toggleZoom(force) {
-    zoomed = typeof force === 'boolean' ? force : !zoomed;
-    applyZoom();
-  }
-
-  function render() {
-    const current = items[index];
-    if (!current) return;
-    zoomed = false;
-    applyZoom();
-
-    const img = root.querySelector('.chat-lb-img');
-    img.src = current.url;
-    img.alt = current.name || 'Image';
-
-    root.querySelector('.chat-lb-sender').textContent = current.sender || 'Image';
-    root.querySelector('.chat-lb-sub').textContent = [current.time, current.name].filter(Boolean).join(' · ');
-
-    const dl = root.querySelector('[data-lb="download"]');
-    const dlUrl = current.url.startsWith('/api/chat/file?') ? `${current.url}&download=1` : current.url;
-    dl.href = dlUrl;
-    dl.setAttribute('download', current.name || 'image.png');
-
-    const many = items.length > 1;
-    root.querySelector('.chat-lb-counter').textContent = many ? `${index + 1} / ${items.length}` : '';
-    root.querySelector('[data-lb="prev"]').classList.toggle('hidden', !many);
-    root.querySelector('[data-lb="next"]').classList.toggle('hidden', !many);
-  }
-
-  function step(delta) {
-    if (items.length < 2) return;
-    index = (index + delta + items.length) % items.length;
-    render();
-  }
-
-  function onKey(e) {
-    if (!root || root.classList.contains('hidden')) return;
-    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
-    else if (e.key === '+' || e.key === '=') { e.preventDefault(); toggleZoom(true); }
-    else if (e.key === '-' || e.key === '0') { e.preventDefault(); toggleZoom(false); }
-  }
-
-  function open(list, startIndex = 0) {
-    if (!list || !list.length) return;
-    ensureDOM();
-    items = list;
-    index = Math.max(0, Math.min(startIndex, list.length - 1));
-    render();
-    root.classList.remove('hidden');
-    window.addEventListener('keydown', onKey, true);
-    root.querySelector('[data-lb="close"]').focus({ preventScroll: true });
-  }
-
-  function close() {
-    if (!root || root.classList.contains('hidden')) return;
-    root.classList.add('hidden');
-    window.removeEventListener('keydown', onKey, true);
-  }
-
-  return { open, close };
-})();
-
-// ----------------------------------------------------------------------------
-// 6. THE CHAT (one instance per place it is shown)
-// ----------------------------------------------------------------------------
-const remembered = new Map();
+// What the chat already knows, kept while the site stays open. A chat that is
+// opened again (the page or the Quick Chat popup) shows this straight away and
+// then quietly refreshes it, instead of starting empty and waiting on the server.
+const remembered = new Map(); // user id -> { threads, friends, incoming, outgoing, loaded, conversations, lastPartner }
 const KEEP_CONVERSATIONS = 20;
 
+// Whether this person had chats / friends / requests the last time we looked,
+// kept in the browser. It is used to double-check a suspiciously empty answer
+// from a slow database before the real empty message is shown.
 const hintKey = (userId) => `cl_chat_has_${userId}`;
 function readHint(userId) {
   try { return JSON.parse(localStorage.getItem(hintKey(userId))) || {}; } catch { return {}; }
 }
 function saveHint(userId, part) {
-  try { localStorage.setItem(hintKey(userId), JSON.stringify({ ...readHint(userId), ...part })); } catch { /* storage blocked */ }
+  try { localStorage.setItem(hintKey(userId), JSON.stringify({ ...readHint(userId), ...part })); } catch { /* storage can be blocked */ }
 }
 
+// The lists (conversations, friends, requests) are also kept for this browser tab,
+// so a page refresh shows them at once and then quietly brings them up to date.
+// They are gone when the tab is closed.
 const listsKey = (userId) => `cl_chat_lists_${userId}`;
 function readLists(userId) {
   try {
@@ -503,9 +205,11 @@ function saveLists(userId, memory) {
     sessionStorage.setItem(listsKey(userId), JSON.stringify({
       threads: memory.threads, friends: memory.friends, incoming: memory.incoming, outgoing: memory.outgoing,
       loaded: memory.loaded, threadsLoaded: memory.threadsLoaded,
+      // Remember which conversation was open, so a page refresh brings it back
+      // instead of showing an empty conversation pane.
       lastPartner: memory.lastPartner,
     }));
-  } catch { /* storage full or blocked */ }
+  } catch { /* storage can be full or blocked */ }
 }
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -524,35 +228,45 @@ function memoryFor(userId) {
 }
 
 export function createChat(root, user, opts = {}) {
-  // ---- 6a. State -----------------------------------------------------------
+  // ---- 5a. State -----------------------------------------------------------
   const memory = memoryFor(user.id);
   const layout = opts.compact ? 'popup' : 'page';
   const chat = {
-    view: 'chats',
+    // lists on the left
+    view: 'chats',                 // which tab: 'chats' | 'friends' | 'requests'
     threads: memory.threads, friends: memory.friends, incoming: memory.incoming, outgoing: memory.outgoing, results: [],
-    loaded: memory.loaded,
-    threadsLoaded: memory.threadsLoaded,
-    had: readHint(user.id),
+    loaded: memory.loaded,         // false until friends and requests have arrived at least once
+    threadsLoaded: memory.threadsLoaded, // false until the conversation list has arrived at least once
+    had: readHint(user.id),        // what this person had last time (used to double-check empty answers)
+    // Every new chat starts by saying "Loading…" until its first answer arrives.
+    // The cached lists below are shown straight away when there are any, so this
+    // only ever replaces a wrong "No conversations yet" with an honest wait.
     loadingThreads: true,
     loadingFriends: true,
     loadingRequests: true,
-    loadingMessages: false,
+    loadingMessages: false,        // true while a conversation's first messages are on their way
+    // the open conversation
     partner: null, messages: [], lastId: 0, seenUpto: 0, seenShown: 0, sig: '',
+    // what you are writing
     record: null, file: null, replyTo: null, drafts: {}, sending: false, pending: [], sendQueue: Promise.resolve(),
-    activeId: null,
-    pickerId: null,
-    headMenu: false,
-    emojiCat: 'Faces', stick: true, unseenWhileScrolled: 0, timer: null,
+    // small UI bits
+    activeId: null,                // message whose toolbar is open (tap on phones)
+    pickerId: null,                // message whose reaction row is open
+    headMenu: false,               // the "..." menu in the conversation header
+    emojiCat: 'Faces', stick: true, timer: null,
   };
 
   const $ = (selector) => root.querySelector(selector);
-  let frame = null;
-  let closed = false;
+  // True only while THIS chat is the one on screen. A chat that was closed (or
+  // replaced by a newer one in the same spot) must never draw again, even when
+  // one of its slow server answers arrives late.
+  let frame = null;   // this chat's own outer element, set at start-up
+  let closed = false; // set by destroy()
   const isMounted = () => !closed && root.isConnected && frame !== null && $('#chat-root') === frame;
   const notify = opts.notify || ((message) => window.alert(message));
   const nameOf = (m) => (m.from_id === user.id ? 'You' : chat.partner.full_name);
   const online = (person) => Number(person.online) === 1;
-  const preview = (m) => (m.deleted ? 'Message removed' : m.body || (m.file ? (m.file.type?.startsWith('image/') ? 'Photo' : m.file.name) : 'Shared a record')).slice(0, 60);
+  const preview = (m) => (m.deleted ? 'Message removed' : m.body || (m.file ? m.file.name : 'Shared a record')).slice(0, 60);
 
   function autoGrow() {
     const box = $('#chat-input');
@@ -567,21 +281,8 @@ export function createChat(root, user, opts = {}) {
     root.querySelectorAll('.chat-tool.on').forEach((button) => button.classList.remove('on'));
   }
 
-  function updateJumpButton() {
-    const btn = $('#chat-jump-bottom');
-    const log = $('#chat-log');
-    if (!btn || !log) return;
-    const distance = log.scrollHeight - log.scrollTop - log.clientHeight;
-    const show = Boolean(chat.partner) && distance > 160;
-    if (!show) chat.unseenWhileScrolled = 0;
-    btn.classList.toggle('hidden', !show);
-    btn.classList.toggle('has-new', chat.unseenWhileScrolled > 0);
-    btn.innerHTML = chat.unseenWhileScrolled > 0
-      ? `${icon('arrowDown')}<span>${chat.unseenWhileScrolled === 1 ? 'New message' : `${chat.unseenWhileScrolled} new messages`}</span>`
-      : icon('arrowDown');
-  }
-
-  // ---- 6b. Rendering -------------------------------------------------------
+  // ---- 5b. Rendering -------------------------------------------------------
+  // The page skeleton. Drawn once; the pieces below fill it in.
   function renderFrame() {
     root.innerHTML = `
       <div id="chat-root" class="chat-shell${opts.compact ? ' is-popup' : ''}">
@@ -606,11 +307,6 @@ export function createChat(root, user, opts = {}) {
         <section class="chat-conversation">
           <header id="chat-head" class="chat-head"></header>
           <div id="chat-log" class="chat-log" role="log" aria-live="polite"></div>
-          <button type="button" id="chat-jump-bottom" class="chat-jump-bottom hidden" aria-label="Jump to latest messages">${icon('arrowDown')}</button>
-
-          <div id="chat-dropzone" class="chat-dropzone hidden" aria-hidden="true">
-            <div class="chat-dropzone-card">${icon('image')}<strong>Drop image or file to attach</strong><small>Images over 1 MB are compressed automatically</small></div>
-          </div>
 
           <div class="chat-composer">
             <div id="chat-emoji" class="chat-popover chat-emoji hidden"></div>
@@ -620,12 +316,12 @@ export function createChat(root, user, opts = {}) {
             <div class="chat-composer-box">
               <div class="chat-tools">
                 <button type="button" id="chat-attach-btn" class="chat-tool" title="Attach a payslip or expense" aria-label="Attach a payslip or expense">${icon('receipt')}</button>
-                <button type="button" id="chat-file-btn" class="chat-tool" title="Attach a file or paste an image (Ctrl+V)" aria-label="Attach a file">${icon('clip')}</button>
+                <button type="button" id="chat-file-btn" class="chat-tool" title="Attach a file (max 1 MB)" aria-label="Attach a file">${icon('clip')}</button>
                 <button type="button" id="chat-emoji-btn" class="chat-tool" title="Emoji" aria-label="Emoji">${icon('smile')}</button>
                 <input type="file" id="chat-file" class="hidden" accept="${Object.keys(FILE_TYPES).map((ext) => '.' + ext).join(',')}" />
               </div>
-              <textarea id="chat-input" class="chat-input" rows="1" maxlength="1000" placeholder="Write a message or paste an image" aria-label="Message"></textarea>
-              <button type="button" id="chat-send" class="chat-send" title="Send (Enter)" aria-label="Send message">${icon('send')}</button>
+              <textarea id="chat-input" class="chat-input" rows="1" maxlength="1000" placeholder="Write a message" aria-label="Message"></textarea>
+              <button type="button" id="chat-send" class="chat-send" title="Send" aria-label="Send message">${icon('send')}</button>
             </div>
           </div>
         </section>
@@ -635,12 +331,14 @@ export function createChat(root, user, opts = {}) {
     renderNavigation(); renderThreads(); renderHead(); renderMessages();
   }
 
+  // --- Left side: tabs ---
   function renderNavigation() {
     if (!isMounted()) return;
     root.querySelectorAll('[data-view]').forEach((button) => button.classList.toggle('on', button.dataset.view === chat.view));
     renderTabBubbles();
   }
 
+  // The small red bubbles on the tabs: unread messages on "Chats", waiting requests on "Requests"
   function renderTabBubbles() {
     if (!isMounted()) return;
     const unread = chat.threads.reduce((sum, thread) => sum + thread.unread, 0);
@@ -648,6 +346,7 @@ export function createChat(root, user, opts = {}) {
     $('#chat-request-count').textContent = chat.incoming.length ? String(chat.incoming.length) : '';
   }
 
+  // --- Left side: the list under the tabs (chooses one of three lists) ---
   function renderThreads() {
     if (!isMounted()) return;
     const box = $('#chat-threads');
@@ -657,11 +356,13 @@ export function createChat(root, user, opts = {}) {
   }
 
   function threadsListHTML() {
+    // Never say "No conversations yet" before the first answer has arrived.
+    // A cached list (if any) is already on screen, so this only shows when the
+    // list really is still empty and we are still waiting on the server.
     if (!chat.threads.length && chat.loadingThreads) return emptyHTML('Loading conversations…', 'Fetching your latest chats.');
     if (!chat.threads.length) return emptyHTML('No conversations yet', 'Add a friend, then say hello.');
     return chat.threads.map((t) => {
-      const isImg = /\.(png|jpe?g|gif|webp)$/i.test(t.file_name || '');
-      const text = t.deleted ? 'Message removed' : t.body || (t.file_name ? (isImg ? 'Sent a photo' : 'Sent a file') : 'Shared a record');
+      const text = t.deleted ? 'Message removed' : t.body || (t.file_name ? 'Sent a file' : 'Shared a record');
       const isActive = chat.partner && chat.partner.id === t.id;
       return `<button type="button" class="chat-thread${isActive ? ' active' : ''}${t.unread ? ' unread' : ''}" data-id="${t.id}">
         ${avatarHTML(t)}
@@ -700,6 +401,7 @@ export function createChat(root, user, opts = {}) {
     return `${received ? `<p class="chat-list-label">Received</p>${received}` : ''}${sent ? `<p class="chat-list-label">Sent</p>${sent}` : ''}`;
   }
 
+  // --- Left side: the dropdown under the search box ---
   function renderSearchResults() {
     if (!isMounted()) return;
     const results = $('#chat-results');
@@ -714,6 +416,7 @@ export function createChat(root, user, opts = {}) {
     results.classList.remove('hidden');
   }
 
+  // --- Right side: conversation header ---
   function renderHead() {
     if (!isMounted()) return;
     const head = $('#chat-head');
@@ -736,6 +439,9 @@ export function createChat(root, user, opts = {}) {
       </div>`;
   }
 
+  // --- Right side: one message ---
+  // Messages from the same person close together form a "group": the first one
+  // gets a full top corner, the last one shows the time.
   function groupFlags(index) {
     const joins = (a, b) => a && b && a.from_id === b.from_id
       && localDay(a.created_at) === localDay(b.created_at)
@@ -756,13 +462,15 @@ export function createChat(root, user, opts = {}) {
         <div class="msg-bubble removed">${icon('trash')}Message removed</div>${meta}</div></div>`;
     }
 
+    // a quoted reply sits at the top of the bubble
     const quoted = m.reply_to ? chat.messages.find((x) => x.id === m.reply_to) : null;
     const quote = m.reply_to
-      ? `<button type="button" class="msg-quote${quoted ? ' jumpable' : ''}" ${quoted ? `data-jump-id="${quoted.id}"` : 'disabled'}><b>${quoted ? escapeHtml(nameOf(quoted)) : 'Earlier message'}</b><span>${quoted ? escapeHtml(preview(quoted)) : ''}</span></button>` : '';
+      ? `<div class="msg-quote"><b>${quoted ? escapeHtml(nameOf(quoted)) : 'Earlier message'}</b><span>${quoted ? escapeHtml(preview(quoted)) : ''}</span></div>` : '';
 
     const record = parseJson(m.attachment);
-    const bare = !m.body && !quote && (record || m.file);
+    const bare = !m.body && !quote && (record || m.file); // cards and images need no bubble around them
 
+    // reactions grouped as "👍 2" chips; the ones you added are highlighted
     const groups = {};
     (m.reactions || []).forEach((r) => { (groups[r.emoji] = groups[r.emoji] || []).push(r.user_id); });
     const chips = Object.entries(groups).map(([emoji, ids]) =>
@@ -771,7 +479,6 @@ export function createChat(root, user, opts = {}) {
     const toolbar = `<div class="msg-tools">
       <button type="button" data-act="react" title="React" aria-label="React">${icon('smile')}</button>
       <button type="button" data-act="reply" title="Reply" aria-label="Reply">${icon('reply')}</button>
-      ${m.body ? `<button type="button" data-act="copy" title="Copy text" aria-label="Copy text">${icon('copy')}</button>` : ''}
       ${mine ? `<button type="button" data-act="unsend" title="Unsend" aria-label="Unsend">${icon('trash')}</button>` : ''}
     </div>`;
 
@@ -782,8 +489,8 @@ export function createChat(root, user, opts = {}) {
       <div class="msg-line">
         <div class="msg-bubble${bare ? ' bare' : ''}">
           ${quote}
-          ${m.body ? `<p class="msg-text">${formatMessageBody(m.body)}</p>` : ''}
-          ${recordCardHTML(record)}${fileHTML(m.file, m.id)}
+          ${m.body ? `<p class="msg-text">${escapeHtml(m.body)}</p>` : ''}
+          ${recordCardHTML(record)}${fileHTML(m.file)}
         </div>
         ${chat.pickerId === m.id ? '' : toolbar}
       </div>
@@ -793,23 +500,17 @@ export function createChat(root, user, opts = {}) {
     </div></div>`;
   }
 
+  // --- Right side: the whole message list ---
   function renderMessages() {
     if (!isMounted()) return;
     const log = $('#chat-log');
-    if (!chat.partner) {
-      log.innerHTML = emptyHTML('Select a conversation', 'Pick someone from the list, or add a friend to start chatting.');
-      updateJumpButton();
-      return;
-    }
+    if (!chat.partner) { log.innerHTML = emptyHTML('Select a conversation', 'Pick someone from the list, or add a friend to start chatting.'); return; }
     const waiting = pendingHere();
     if (!chat.messages.length && !waiting.length && chat.loadingMessages) { log.innerHTML = emptyHTML('Loading messages…'); return; }
-    if (!chat.messages.length && !waiting.length) {
-      log.innerHTML = emptyHTML(`Say hello to ${chat.partner.full_name}`, 'Send a message, paste an image, or share a payslip or expense.');
-      return;
-    }
+    if (!chat.messages.length && !waiting.length) { log.innerHTML = emptyHTML(`Say hello to ${chat.partner.full_name}`, 'Send a message, or share a payslip or expense.'); return; }
 
-    const prevTop = log.scrollTop;
     const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    // "Seen" goes on your latest message that is still visible and was already read
     chat.seenShown = Math.max(0, ...chat.messages.filter((x) => x.from_id === user.id && !x.deleted && x.id <= chat.seenUpto).map((x) => x.id));
 
     let lastDay = '';
@@ -819,15 +520,14 @@ export function createChat(root, user, opts = {}) {
       lastDay = day;
       return divider + messageHTML(m, index);
     }).join('') + waiting.map(pendingHTML).join('');
-
     if (nearBottom) log.scrollTop = log.scrollHeight;
-    else log.scrollTop = prevTop;
-    updateJumpButton();
   }
 
+  // Messages you just sent that the server has not confirmed yet. They show at
+  // once, and step aside as soon as the saved copy arrives.
   function isPendingSaved(p) {
     if (p.id) return chat.messages.some((m) => m.id === p.id);
-    if (!p.body) return false;
+    if (!p.body) return false; // an attachment-only bubble cannot be matched safely
     return chat.messages.some((m) => m.id > p.afterId && m.from_id === user.id && (m.body || '') === p.body);
   }
 
@@ -836,22 +536,21 @@ export function createChat(root, user, opts = {}) {
     return chat.pending.filter((p) => p.to_id === chat.partner.id && !isPendingSaved(p));
   }
 
+  // The bubble shown while a message is on its way: same text, reply, record and
+  // file as the real message, so nothing waits in the "Write a message" box.
   function pendingHTML(p) {
     const quote = p.replyTo
       ? `<div class="msg-quote"><b>${escapeHtml(nameOf(p.replyTo))}</b><span>${escapeHtml(preview(p.replyTo))}</span></div>` : '';
     const record = p.record ? recordCardHTML(p.record) : '';
-    const file = p.file
-      ? (p.file.previewUrl
-        ? `<img class="chat-img" src="${p.file.previewUrl}" alt="${escapeHtml(p.file.name)}" />`
-        : `<div class="chat-file">${fileInnerHTML(p.file)}</div>`)
-      : '';
+    const file = p.file ? `<div class="chat-file">${fileInnerHTML(p.file)}</div>` : '';
     const bare = !p.body && !quote && (p.record || p.file);
     return `<div class="msg mine first last pending"><div class="msg-stack">
-      <div class="msg-line"><div class="msg-bubble${bare ? ' bare' : ''}">${quote}${p.body ? `<p class="msg-text">${formatMessageBody(p.body)}</p>` : ''}${record}${file}</div></div>
+      <div class="msg-line"><div class="msg-bubble${bare ? ' bare' : ''}">${quote}${p.body ? `<p class="msg-text">${escapeHtml(p.body)}</p>` : ''}${record}${file}</div></div>
       <span class="msg-meta">${p.sent ? clock(new Date().toISOString()) : 'Sending…'}</span>
     </div></div>`;
   }
 
+  // --- Right side: "Replying to…" and "pending attachment" bars above the composer ---
   function renderBars() {
     if (!isMounted()) return;
     const reply = $('#chat-reply-bar');
@@ -861,21 +560,13 @@ export function createChat(root, user, opts = {}) {
          <button type="button" id="chat-reply-clear" class="chat-icon-btn" aria-label="Cancel reply">${icon('close')}</button>` : '';
 
     const attach = $('#chat-attach-bar');
-    let pending = '';
-    if (chat.record) {
-      pending = recordCardHTML(chat.record);
-    } else if (chat.file && chat.file.previewUrl) {
-      pending = `<div class="chat-attach-img">
-        <img class="chat-attach-thumb" src="${chat.file.previewUrl}" alt="${escapeHtml(chat.file.name)}" />
-        <span class="chat-context-text"><b>${escapeHtml(chat.file.name)}</b><span>${niceSize(chat.file.size)} · Ready to send</span></span>
-      </div>`;
-    } else if (chat.file) {
-      pending = `<div class="chat-file">${fileInnerHTML(chat.file)}</div>`;
-    }
+    const pending = chat.record ? recordCardHTML(chat.record)
+      : chat.file ? `<div class="chat-file">${fileInnerHTML(chat.file)}</div>` : '';
     attach.classList.toggle('hidden', !pending);
     attach.innerHTML = pending ? `${pending}<button type="button" id="chat-attach-clear" class="chat-icon-btn" aria-label="Remove attachment">${icon('close')}</button>` : '';
   }
 
+  // --- Right side: emoji panel ---
   function renderEmoji() {
     $('#chat-emoji').innerHTML = `
       <input id="chat-emoji-search" type="text" placeholder="Search emoji (money, love, coffee)" autocomplete="off" aria-label="Search emoji" />
@@ -892,7 +583,12 @@ export function createChat(root, user, opts = {}) {
       : '<p class="chat-status">No emoji found.</p>';
   }
 
-  // ---- 6c. Talking to the server -------------------------------------------
+  // ---- 5c. Talking to the server ---------------------------------------------
+  // Someone who had chats and suddenly gets an empty answer is asked about once
+  // more before the list is emptied: a slow or failing database can answer
+  // "nothing" by mistake, and that must not flash "No conversations yet".
+  // Only one list request runs at a time, so the poll, the first load and a
+  // message send cannot pile up on the database together.
   let threadsJob = null;
   function loadThreads() {
     if (!threadsJob) {
@@ -903,6 +599,9 @@ export function createChat(root, user, opts = {}) {
 
   async function doLoadThreads() {
     let data = await apiRequest('/api/chat/threads');
+    // A slow or busy database can answer "nothing" by mistake. When we already
+    // show chats, had chats last time, or are still on the first load, ask a
+    // couple more times before we let an empty answer replace them.
     const expected = chat.threads.length > 0 || chat.loadingThreads || chat.had.threads === true;
     for (let attempt = 0; !data.items.length && expected && attempt < 2; attempt += 1) {
       await wait(500 + attempt * 700);
@@ -932,7 +631,7 @@ export function createChat(root, user, opts = {}) {
     ]);
     const expected = chat.friends.length > 0 || chat.loadingFriends || chat.had.friends === true;
     for (let attempt = 0; !friends.items.length && expected && attempt < 2; attempt += 1) {
-      await wait(500 + attempt * 700);
+      await wait(500 + attempt * 700); // same double-check as the conversation list
       friends = await apiRequest('/api/chat/friends');
     }
     chat.friends = memory.friends = friends.items;
@@ -949,7 +648,7 @@ export function createChat(root, user, opts = {}) {
       const updated = chat.friends.find((person) => person.id === chat.partner.id);
       if (updated) {
         chat.partner = { ...chat.partner, ...updated };
-        memory.lastPartner[layout] = chat.partner;
+        memory.lastPartner[layout] = chat.partner; // keep the remembered copy fresh
       }
     }
     saveLists(user.id, memory);
@@ -980,19 +679,19 @@ export function createChat(root, user, opts = {}) {
     if (!chat.partner) return;
     const partnerId = chat.partner.id;
     const data = await apiRequest(`/api/chat/messages?with=${partnerId}&after=${fromStart ? 0 : chat.lastId}`);
-    if (!isMounted()) return;
-    if (!chat.partner || chat.partner.id !== partnerId) return;
-    if (fromStart) { chat.messages = []; chat.lastId = 0; chat.sig = ''; chat.unseenWhileScrolled = 0; }
+    if (!isMounted()) return; // this chat was closed while the answer was on its way
+    if (!chat.partner || chat.partner.id !== partnerId) return; // switched conversations meanwhile
+    if (fromStart) { chat.messages = []; chat.lastId = 0; chat.sig = ''; }
     chat.loadingMessages = false;
+    // never add the same message twice (a sent bubble may already be on screen)
     const fresh = data.items.filter((m) => m.id > chat.lastId && !chat.messages.some((x) => x.id === m.id));
     if (fresh.length) {
       chat.messages.push(...fresh);
       chat.lastId = fresh[fresh.length - 1].id;
-      if (!fromStart && !chat.stick) {
-        chat.unseenWhileScrolled += fresh.filter((m) => m.from_id !== user.id).length;
-      }
     }
+    // If the server copy of a "Sending…" bubble has arrived, drop the copy.
     chat.pending = chat.pending.filter((p) => !isPendingSaved(p));
+    // fresh reactions / removals for the latest messages
     for (const update of data.updates) {
       const m = chat.messages.find((x) => x.id === update.id);
       if (!m) continue;
@@ -1001,36 +700,37 @@ export function createChat(root, user, opts = {}) {
     }
     chat.seenUpto = data.seen_upto;
     rememberConversation();
+    // only redraw when something actually changed (keeps scrolling smooth)
     const sig = `${chat.lastId}|${chat.seenUpto}|${JSON.stringify(data.updates)}`;
     if (fromStart || sig !== chat.sig) { chat.sig = sig; renderMessages(); }
-    if (fromStart) { $('#chat-log').scrollTop = $('#chat-log').scrollHeight; updateJumpButton(); }
+    if (fromStart) $('#chat-log').scrollTop = $('#chat-log').scrollHeight;
   }
 
+  // Keep the open conversation so it can be shown instantly next time
   function rememberConversation() {
     if (!chat.partner) return;
-    memory.conversations.delete(chat.partner.id);
+    memory.conversations.delete(chat.partner.id); // re-adding moves it to the "most recent" end
     memory.conversations.set(chat.partner.id, { messages: chat.messages, lastId: chat.lastId, seenUpto: chat.seenUpto });
     while (memory.conversations.size > KEEP_CONVERSATIONS) memory.conversations.delete(memory.conversations.keys().next().value);
   }
 
+  // Show what we already have for this person (or "Loading…"), before the server answers
   function showRemembered(person) {
     const saved = memory.conversations.get(person.id);
-    chat.messages = saved ? saved.messages.slice() : [];
+    chat.messages = saved ? saved.messages.slice() : []; // a copy, so the page and the popup never share one list
     chat.lastId = saved ? saved.lastId : 0;
     chat.seenUpto = saved ? saved.seenUpto : 0;
     chat.sig = '';
-    chat.unseenWhileScrolled = 0;
     chat.loadingMessages = !saved;
     renderMessages();
     $('#chat-log').scrollTop = $('#chat-log').scrollHeight;
-    updateJumpButton();
   }
 
-  // ---- 6d. Actions ---------------------------------------------------------
+  // ---- 5d. Actions -------------------------------------------------------------
   async function openConversation(person) {
     if (!person) return;
-    if (chat.partner) chat.drafts[chat.partner.id] = $('#chat-input').value;
-    Object.assign(chat, { partner: person, record: null, file: null, replyTo: null, activeId: null, pickerId: null, headMenu: false, unseenWhileScrolled: 0 });
+    if (chat.partner) chat.drafts[chat.partner.id] = $('#chat-input').value; // keep what you were typing for them
+    Object.assign(chat, { partner: person, record: null, file: null, replyTo: null, activeId: null, pickerId: null, headMenu: false });
     $('#chat-results').classList.add('hidden');
     $('#chat-search').value = '';
     closePanels();
@@ -1043,34 +743,16 @@ export function createChat(root, user, opts = {}) {
     showRemembered(person);
     try {
       await loadMessages(true);
-    } catch { /* next poll retries */ }
+    } catch {
+      // The list stays on "Loading messages…" and the next poll tries again.
+      // Never replace a real conversation with "Say hello" because the server
+      // was slow to answer.
+    }
     loadThreads().catch(() => {});
   }
 
-  function openLightboxForMessage(messageId) {
-    const gallery = chat.messages
-      .filter((m) => !m.deleted && m.file && m.file.type && m.file.type.startsWith('image/'))
-      .map((m) => ({
-        id: m.id,
-        url: m.file.url,
-        name: m.file.name,
-        sender: nameOf(m),
-        time: `${dayLabel(localDay(m.created_at))} at ${clock(m.created_at)}`,
-      }));
-    const idx = gallery.findIndex((item) => item.id === messageId);
-    if (idx !== -1) lightbox.open(gallery, idx);
-  }
-
-  function jumpToMessage(messageId) {
-    const target = root.querySelector(`.msg[data-id="${messageId}"]`);
-    if (!target) return;
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    target.classList.remove('msg-flash');
-    void target.offsetWidth;
-    target.classList.add('msg-flash');
-    setTimeout(() => target.classList.remove('msg-flash'), 1400);
-  }
-
+  // Put a conversation (back) on top of the list the moment a message is sent,
+  // so a brand-new chat appears without waiting for the next server round-trip.
   function rememberSentThread(partner, body, file) {
     const existing = chat.threads.find((t) => t.id === partner.id);
     const entry = {
@@ -1092,6 +774,8 @@ export function createChat(root, user, opts = {}) {
     if (isMounted()) { renderThreads(); renderTabBubbles(); }
   }
 
+  // Turn the pending bubble into the real message as soon as the server hands
+  // back its id. The next refresh quietly fills in the exact saved copy.
   function confirmPending(pending, id) {
     if (!id || chat.messages.some((m) => m.id === id)) return;
     chat.messages.push({
@@ -1118,13 +802,11 @@ export function createChat(root, user, opts = {}) {
     const partner = chat.partner;
     const partnerId = partner.id;
     const kept = { record: chat.record, file: chat.file, replyTo: chat.replyTo };
-    // Strip client-only previewUrl before posting so we never double the JSON payload size
-    const uploadFile = kept.file
-      ? { name: kept.file.name, type: kept.file.type, size: kept.file.size, data: kept.file.data }
-      : null;
-    const payload = { to: partnerId, body, attachment: kept.record, file: uploadFile, reply_to: kept.replyTo ? kept.replyTo.id : null };
+    const payload = { to: partnerId, body, attachment: kept.record, file: kept.file, reply_to: kept.replyTo ? kept.replyTo.id : null };
     const sameChat = () => Boolean(chat.partner) && chat.partner.id === partnerId;
 
+    // Empty the composer and show the message in the conversation at once. The
+    // "Write a message" box never waits for the server; the bubble says Sending…
     const pending = {
       to_id: partnerId, body, afterId: chat.lastId, id: null,
       record: kept.record, file: kept.file, replyTo: kept.replyTo,
@@ -1138,12 +820,14 @@ export function createChat(root, user, opts = {}) {
     $('#chat-log').scrollTop = $('#chat-log').scrollHeight;
     const dropPending = () => { chat.pending = chat.pending.filter((p) => p !== pending); };
 
+    // one at a time, so messages arrive in the order you sent them
     const turn = chat.sendQueue.catch(() => {}).then(() => apiRequest('/api/chat/messages', { method: 'POST', body: payload }));
     chat.sendQueue = turn;
     let saved;
     try {
       saved = await turn;
     } catch (err) {
+      // not sent: take the bubble away and give the text and attachment back
       dropPending();
       if (!isMounted()) throw err;
       if (sameChat()) {
@@ -1157,6 +841,8 @@ export function createChat(root, user, opts = {}) {
       throw err;
     }
 
+    // The server saved it: swap "Sending…" for the real bubble now, then let the
+    // normal refresh catch up with anything the other side sent meanwhile.
     pending.id = Number(saved && saved.id) || null;
     if (pending.id) {
       if (sameChat() && isMounted()) {
@@ -1167,6 +853,7 @@ export function createChat(root, user, opts = {}) {
       }
       dropPending();
     } else {
+      // No id in the answer: keep the bubble until a refresh finds the saved copy.
       pending.sent = true;
       if (sameChat() && isMounted()) renderMessages();
     }
@@ -1202,6 +889,7 @@ export function createChat(root, user, opts = {}) {
     await Promise.all([loadFriendsAndRequests(), loadThreads()]);
   }
 
+  // Open the list of recent payslips / expenses to attach to the next message
   async function togglePayslipPicker() {
     const picker = $('#chat-picker');
     const wasOpen = !picker.classList.contains('hidden');
@@ -1228,118 +916,99 @@ export function createChat(root, user, opts = {}) {
     if (wasOpen) return;
     renderEmoji();
     panel.classList.remove('hidden');
+    // The emoji button keeps its original look while the panel is open
   }
 
   async function chooseFile(file) {
-    if (!file || !chat.partner) return;
-    chat.file = await prepareFileForUpload(file);
+    if (!file) return;
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (!FILE_TYPES[ext]) throw new Error('That file type is not allowed. Use an image, PDF, TXT, DOCX or XLSX.');
+    if (file.size > FILE_MAX) throw new Error('That file is too big. The limit is 1 MB.');
+    chat.file = { name: file.name, type: FILE_TYPES[ext], size: file.size, data: await readFileAsBase64(file) };
     chat.record = null;
-    closePanels();
     renderBars();
-    const input = $('#chat-input');
-    if (input) input.focus({ preventScroll: true });
   }
 
-  // ---- 6e. Events ----------------------------------------------------------
+  // A screenshot pasted into the message box becomes the pending file, exactly as if
+  // it had been picked with the paperclip. Returns false when the clipboard holds no
+  // image (or holds text too), so ordinary pasting is left alone.
+  function pastedImage(e) {
+    const clip = e.clipboardData;
+    if (!clip || !clip.items) return null;
+    if (Array.from(clip.types || []).includes('text/plain')) return null; // text wins (Excel, Word…)
+    const item = Array.from(clip.items).find((x) => x.kind === 'file' && x.type.startsWith('image/'));
+    const blob = item && item.getAsFile();
+    if (!blob) return null;
+    const sub = blob.type.split('/')[1] || 'png';
+    const ext = sub === 'jpeg' ? 'jpg' : sub.replace(/[^a-z0-9]/gi, '').toLowerCase();
+    const d = new Date();
+    const two = (n) => String(n).padStart(2, '0');
+    const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`;
+    return new File([blob], `screenshot-${stamp}.${ext}`, { type: blob.type });
+  }
+
+  // ---- Image preview layer: opens over the current page instead of a new tab -------
+  let viewer = null;        // the layer while it is open
+  let viewerOpener = null;  // what to give the keyboard focus back to
+  const onViewerKey = (e) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation(); // Escape closes the preview only, not what is behind it
+    closeImageViewer();
+  };
+  function closeImageViewer() {
+    if (!viewer) return;
+    document.removeEventListener('keydown', onViewerKey, true);
+    viewer.remove();
+    viewer = null;
+    if (viewerOpener && viewerOpener.isConnected) viewerOpener.focus({ preventScroll: true });
+    viewerOpener = null;
+  }
+  function openImageViewer(url, name, opener) {
+    closeImageViewer();
+    viewerOpener = opener || null;
+    viewer = document.createElement('div');
+    viewer.className = 'chat-viewer';
+    viewer.setAttribute('role', 'dialog');
+    viewer.setAttribute('aria-modal', 'true');
+    viewer.setAttribute('aria-label', 'Image preview');
+    viewer.innerHTML = `<button type="button" class="chat-viewer-close" aria-label="Close preview">${icon('close')}</button>
+      <img class="chat-viewer-img" src="${escapeHtml(url)}" alt="${escapeHtml(name || 'Image')}" />`;
+    // the close button, or anywhere that is not the picture itself, closes it
+    viewer.addEventListener('click', (e) => {
+      if (e.target.closest('.chat-viewer-close') || !e.target.closest('.chat-viewer-img')) closeImageViewer();
+    });
+    document.addEventListener('keydown', onViewerKey, true);
+    document.body.appendChild(viewer);
+    viewer.querySelector('.chat-viewer-close').focus({ preventScroll: true });
+  }
+
+  // ---- 5e. Events (all listeners are attached once, on the chat itself) ----------
   function bindEvents() {
     const box = $('#chat-root');
     const log = $('#chat-log');
-    const conv = $('.chat-conversation');
-    const dropzone = $('#chat-dropzone');
     const fail = (err) => notify(err.message || 'Something went wrong.');
     let searchTimer = null;
-    let dragDepth = 0;
 
-    log.addEventListener('scroll', () => {
-      chat.stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
-      updateJumpButton();
-    });
-    log.addEventListener('load', () => { if (chat.stick) log.scrollTop = log.scrollHeight; }, true);
-
-    // Paste image or file directly from clipboard (Ctrl+V / Cmd+V)
-    box.addEventListener('paste', (e) => {
-      if (!chat.partner) return;
-      if (e.target && (e.target.id === 'chat-search' || e.target.id === 'chat-emoji-search')) return;
-      const dt = e.clipboardData;
-      if (!dt) return;
-
-      // Read File synchronously inside the paste event before any await
-      let pastedFile = null;
-      if (dt.items && dt.items.length) {
-        for (const item of dt.items) {
-          if (item.kind === 'file') {
-            const f = item.getAsFile();
-            if (f) { pastedFile = f; break; }
-          }
-        }
-      }
-      if (!pastedFile && dt.files && dt.files.length) {
-        pastedFile = dt.files[0];
-      }
-      if (!pastedFile) return; // normal text paste continues untouched
-
-      e.preventDefault();
-      chooseFile(pastedFile).catch(fail);
-    });
-
-    // Drag & drop images or files anywhere onto the conversation pane
-    const hasFiles = (e) => Boolean(chat.partner && e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files'));
-    conv.addEventListener('dragenter', (e) => {
-      if (!hasFiles(e)) return;
-      e.preventDefault();
-      dragDepth += 1;
-      dropzone.classList.remove('hidden');
-    });
-    conv.addEventListener('dragover', (e) => {
-      if (!hasFiles(e)) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'copy';
-    });
-    conv.addEventListener('dragleave', (e) => {
-      if (!hasFiles(e)) return;
-      dragDepth = Math.max(0, dragDepth - 1);
-      if (dragDepth === 0) dropzone.classList.add('hidden');
-    });
-    conv.addEventListener('drop', (e) => {
-      if (!hasFiles(e)) return;
-      e.preventDefault();
-      dragDepth = 0;
-      dropzone.classList.add('hidden');
-      const file = e.dataTransfer.files && e.dataTransfer.files[0];
-      if (file) chooseFile(file).catch(fail);
-    });
-
-    // Double-click any message bubble to quick-react ❤️ (Messenger style)
-    log.addEventListener('dblclick', (e) => {
-      if (e.target.closest('a, button, .msg-quote, .msg-tools, .msg-picker, .msg-chips')) return;
-      const bubble = e.target.closest('.msg-bubble');
-      if (!bubble || bubble.classList.contains('removed')) return;
-      const row = bubble.closest('.msg[data-id]');
-      if (!row) return;
-      react(Number(row.dataset.id), '❤️').catch(fail);
-    });
+    // keep the log pinned to the bottom unless you scrolled up to read
+    log.addEventListener('scroll', () => { chat.stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80; });
+    log.addEventListener('load', () => { if (chat.stick) log.scrollTop = log.scrollHeight; }, true); // images finishing loading
 
     box.addEventListener('click', async (e) => {
       const t = e.target;
       try {
+        // clicking elsewhere closes the search dropdown and the header menu
         if (!t.closest('.chat-search')) $('#chat-results').classList.add('hidden');
         if (chat.headMenu && !t.closest('.chat-head-more')) { chat.headMenu = false; renderHead(); }
 
-        // Floating jump-to-bottom pill
-        if (t.closest('#chat-jump-bottom')) {
-          chat.unseenWhileScrolled = 0;
-          log.scrollTo({ top: log.scrollHeight, behavior: 'smooth' });
-          updateJumpButton();
+        // a picture in a message opens in the preview layer (Ctrl/Cmd/Shift-click still opens a tab)
+        const imageLink = t.closest('.chat-img-link');
+        if (imageLink && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+          e.preventDefault();
+          const img = imageLink.querySelector('img');
+          openImageViewer(imageLink.getAttribute('href'), img ? img.alt : '', imageLink);
           return;
         }
-
-        // In-app lightbox on image click (never opens a new tab)
-        const lbBtn = t.closest('[data-lightbox-id]');
-        if (lbBtn) { openLightboxForMessage(Number(lbBtn.dataset.lightboxId)); return; }
-
-        // Click quoted reply to jump to original message
-        const jumpBtn = t.closest('[data-jump-id]');
-        if (jumpBtn) { jumpToMessage(Number(jumpBtn.dataset.jumpId)); return; }
 
         // -- left side: tabs, lists, search --
         const viewButton = t.closest('[data-view]');
@@ -1362,7 +1031,7 @@ export function createChat(root, user, opts = {}) {
           const person = chat.results.find((x) => x.id === Number(searchAction.dataset.id));
           if (searchAction.dataset.searchAction === 'add') {
             await apiRequest('/api/chat/friend-request', { method: 'POST', body: { to: person.id } });
-          } else {
+          } else { // 'accept': they already asked you
             const request = chat.incoming.find((x) => x.id === person.id);
             if (request) await apiRequest('/api/chat/friend-request/respond', { method: 'POST', body: { request_id: request.request_id, action: 'accept' } });
             else await apiRequest('/api/chat/friend-request', { method: 'POST', body: { to: person.id } });
@@ -1421,13 +1090,13 @@ export function createChat(root, user, opts = {}) {
         }
 
         // -- right side: a message and its toolbar --
-        const row = t.closest('.msg[data-id]');
+        const row = t.closest('.msg');
         if (!row) return;
         const id = Number(row.dataset.id);
         const message = chat.messages.find((x) => x.id === id);
         const action = t.closest('[data-act]');
-        if (!action) {
-          if (t.closest('a')) return;
+        if (!action) { // tapping the message itself shows/hides its toolbar (phones)
+          if (t.closest('a')) return; // let file links open normally
           chat.activeId = chat.activeId === id ? null : id;
           chat.pickerId = null;
           return renderMessages();
@@ -1435,24 +1104,26 @@ export function createChat(root, user, opts = {}) {
         if (action.dataset.act === 'react') { chat.pickerId = chat.pickerId === id ? null : id; return renderMessages(); }
         if (action.dataset.act === 'pick') return await react(id, action.dataset.emoji);
         if (action.dataset.act === 'reply') { chat.replyTo = message; renderBars(); $('#chat-input').focus(); return; }
-        if (action.dataset.act === 'copy' && message && message.body) {
-          await navigator.clipboard.writeText(message.body);
-          action.innerHTML = icon('check');
-          setTimeout(() => { if (action.isConnected) action.innerHTML = icon('copy'); }, 1200);
-          return;
-        }
         if (action.dataset.act === 'unsend') return await unsend(id);
       } catch (err) { fail(err); }
     });
 
     box.addEventListener('keydown', (e) => {
+      // Enter sends, Shift+Enter makes a new line
       if (e.target.id === 'chat-input' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage().catch(fail); }
       if (e.key === 'Escape') {
-        const hadPanel = !$('#chat-emoji').classList.contains('hidden') || !$('#chat-picker').classList.contains('hidden');
-        if (hadPanel) { e.stopPropagation(); closePanels(); return; }
-        if (chat.pickerId || chat.headMenu) { e.stopPropagation(); chat.pickerId = null; chat.headMenu = false; renderMessages(); renderHead(); return; }
-        if (chat.replyTo) { e.stopPropagation(); chat.replyTo = null; renderBars(); }
+        closePanels();
+        if (chat.pickerId || chat.headMenu) { chat.pickerId = null; chat.headMenu = false; renderMessages(); renderHead(); }
       }
+    });
+
+    // pasting a screenshot into the message box attaches it; text pastes as usual
+    box.addEventListener('paste', (e) => {
+      if (e.target.id !== 'chat-input') return;
+      const file = pastedImage(e);
+      if (!file) return;
+      e.preventDefault();
+      chooseFile(file).catch(fail);
     });
 
     box.addEventListener('change', (e) => {
@@ -1473,66 +1144,78 @@ export function createChat(root, user, opts = {}) {
     });
   }
 
-  // ---- 6f. Start-up & live updates -----------------------------------------
+  // ---- 5f. Start-up & live updates ---------------------------------------------------
   renderFrame();
   bindEvents();
 
+  // Pick up the conversation that was open last time (the page and the popup
+  // each remember their own). The remembered messages show at once, with the
+  // header and the message box, and the refresh below brings anything newer.
   const rememberedPartner = memory.lastPartner[layout];
   const lastPartner = rememberedPartner && typeof rememberedPartner === 'object' ? rememberedPartner : null;
   const knownFriend = Boolean(lastPartner) && chat.friends.some((person) => person.id === lastPartner.id);
+  // Bring the conversation back after a refresh. Before the friends list has
+  // arrived we trust the remembered person; once it is loaded we only reopen
+  // people who are still friends.
   if (lastPartner && (knownFriend || !chat.loaded)) {
     chat.partner = lastPartner;
     $('#chat-root').classList.add('chat-open');
     renderThreads(); renderHead(); renderBars();
-    showRemembered(lastPartner);
-    loadMessages(!memory.conversations.has(lastPartner.id)).catch(() => {});
+    showRemembered(lastPartner); // remembered messages, or "Loading messages…" when there are none yet
+    loadMessages(!memory.conversations.has(lastPartner.id)).catch(() => {
+      // Keep "Loading messages…" and let the poll retry instead of showing an
+      // empty conversation that is not really empty.
+    });
   }
-
+  // First load. A slow start is tried again a few times while the list keeps
+  // saying "Loading…"; the error only shows when there is nothing else to show.
   (async function firstLoad() {
     for (let attempt = 1; ; attempt += 1) {
       const results = await Promise.allSettled([loadThreads(), loadFriendsAndRequests()]);
       const failed = results.find((result) => result.status === 'rejected');
       if (!failed || !isMounted()) return;
       const err = failed.reason || {};
-      const refused = err.status >= 400 && err.status < 500;
+      const refused = err.status >= 400 && err.status < 500; // e.g. signed out, or the demo account
       if (refused || attempt >= 3) {
         if (!chat.threads.length && chat.loadingThreads) $('#chat-threads').innerHTML = emptyHTML('Could not load chats', err.message || 'Check your connection, then try again.');
-        return;
+        return; // the regular check below keeps trying in the background
       }
       await wait(1200 * attempt);
       if (!isMounted()) return;
     }
   })();
 
+  // Poll while visible; stop on its own when the chat leaves the page. One
+  // refresh runs at a time, so a slow database never gets overlapping polls.
   let refreshing = null;
   const refreshNow = () => {
     if (document.hidden || (opts.isActive && !opts.isActive())) return Promise.resolve();
     if (!refreshing) {
       refreshing = Promise.all([loadThreads(), loadMessages(false), loadFriendsAndRequests(), refreshPresence()])
-        .catch(() => {})
+        .catch(() => { /* ignore a failed poll */ })
         .finally(() => { refreshing = null; });
     }
     return refreshing;
   };
   const stop = () => { clearInterval(chat.timer); document.removeEventListener('visibilitychange', refreshNow); };
   chat.timer = setInterval(() => { if (!isMounted()) stop(); else refreshNow(); }, POLL_MS);
-  document.addEventListener('visibilitychange', refreshNow);
+  document.addEventListener('visibilitychange', refreshNow); // catch up the moment you come back to the tab
 
   return {
     refresh: refreshNow,
-    destroy() { closed = true; stop(); root.innerHTML = ''; },
+    destroy() { closed = true; stop(); closeImageViewer(); root.innerHTML = ''; },
   };
 }
 
 // ----------------------------------------------------------------------------
-// 7. FULL PAGE ENTRY POINT (called by app.js when the Chat page is shown)
+// 6. FULL PAGE ENTRY POINT (called by app.js when the Chat page is shown)
 // ----------------------------------------------------------------------------
 let pageChat = null;
 export function renderChatView(container, user, notify) {
   if (pageChat) pageChat.destroy();
   pageChat = createChat(container, user, {
     notify,
-    onThreads: showUnreadMessages,
+    onThreads: showUnreadMessages,   // keep the sidebar badge in step with this page
     onRequests: showFriendRequests,
   });
 }
