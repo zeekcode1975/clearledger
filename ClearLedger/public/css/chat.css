@@ -1324,10 +1324,24 @@ body:has(.sidebar.open) .qc.qcx { display: none; }
 
 .chat-gif-wrap {
   position: relative;
-  display: inline-block;
+  display: block;
+  width: fit-content;
+  max-width: min(260px, 100%);
   border-radius: 12px;
   overflow: hidden;
-  max-width: min(260px, 100%);
+  line-height: 0;
+}
+
+.chat-gif-wrap .chat-img {
+  width: auto;
+  max-width: 100%;
+  max-height: 220px;
+  height: auto;
+  display: block;
+}
+
+.msg.mine .msg-bubble.bare {
+  align-items: flex-end;
 }
 
 .chat-gif-badge {
