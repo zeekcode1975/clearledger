@@ -463,6 +463,23 @@ const CHAT_FILE_TYPES = new Set([
 
 function cleanChatAttachment(a) {
   if (!a || typeof a !== 'object') return '';
+  if (a.kind === 'gif') {
+    const rawUrl = String(a.url ?? '').trim();
+    const rawPreview = String(a.preview ?? rawUrl).trim();
+    const safeHttps = (u) => {
+      try {
+        const parsed = new URL(u);
+        return parsed.protocol === 'https:' && parsed.href.length <= 400 ? parsed.href : '';
+      } catch {
+        return '';
+      }
+    };
+    const url = safeHttps(rawUrl);
+    if (!url) return '';
+    const preview = safeHttps(rawPreview) || url;
+    const title = String(a.title ?? 'GIF').slice(0, 80);
+    return JSON.stringify({ kind: 'gif', url, preview, title });
+  }
   const kind = a.kind === 'salary' ? 'salary' : a.kind === 'expense' ? 'expense' : null;
   if (!kind) return '';
   const text = (v) => String(v ?? '').slice(0, 80);
