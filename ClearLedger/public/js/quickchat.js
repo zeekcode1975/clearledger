@@ -8,6 +8,7 @@ import { createChat } from './chat.js';
 import { apiRequest } from './api.js';
 import { showUnreadMessages, showFriendRequests, renderBadge } from './notifications.js';
 import { isEmojiPickerOpen, closeEmojiPicker } from './emoji-picker.js';
+import { isGifPickerOpen, closeGifPicker } from './gif-picker.js';
 
 const CORNER_KEY = 'cl_quickchat_corner';
 const FAB = 54;
@@ -70,8 +71,10 @@ function build() {
 
   el.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !isOpen) return;
-    if (isEmojiPickerOpen()) {
+    if (isEmojiPickerOpen() || isGifPickerOpen()) {
       closeEmojiPicker();
+    closeGifPicker();
+      closeGifPicker();
       e.stopPropagation();
       return;
     }
@@ -128,6 +131,7 @@ function setOpen(open) {
     el.querySelector('.qcx-close').focus({ preventScroll: true });
   } else {
     closeEmojiPicker();
+    closeGifPicker();
     if (chat) chat.pause?.();
   }
 }
@@ -227,6 +231,7 @@ export function syncQuickChat(user, view, toast, opts = {}) {
 
   if (!show) {
     closeEmojiPicker();
+    closeGifPicker();
     if (snapTimer) {
       clearTimeout(snapTimer);
       snapTimer = null;

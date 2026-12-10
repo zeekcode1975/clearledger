@@ -890,6 +890,34 @@ async function handleApi(req, urlObj, db, env) {
     const THREAD = '((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?))';
 
     // Friends, friend requests, and online presence.
+
+    if (pathname === '/api/chat/gifs' && method === 'GET') {
+      const apiKey = env.GIPHY_API_KEY || '';
+      if (!apiKey) {
+        return sendJson(200, { items: [], live: false });
+      }
+      const q = String(url.searchParams.get('q') || '').trim().slice(0, 80);
+      const limit = Math.min(36, Math.max(1, Number(url.searchParams.get('limit')) || 24));
+      const endpoint = q
+        ? `https://api.giphy.com/v1/gifs/search?api_key=${encodeURIComponent(apiKey)}&q=${encodeURIComponent(q)}&limit=${limit}&rating=pg-13&lang=en`
+        : `https://api.giphy.com/v1/gifs/trending?api_key=${encodeURIComponent(apiKey)}&limit=${limit}&rating=pg-13`;
+
+      try {
+        const gRes = await fetch(endpoint);
+        if (!gRes.ok) return sendJson(200, { items: [], live: false });
+        const payload = await gRes.json();
+        const items = (payload.data || []).map((g) => ({
+          id: g.id,
+          title: g.title || 'GIF',
+          preview: g.images?.fixed_width_small?.url || g.images?.fixed_width?.url || g.images?.original?.url,
+          url: g.images?.fixed_width?.url || g.images?.downsized_medium?.url || g.images?.original?.url,
+        })).filter((g) => g.url && g.preview);
+        return sendJson(200, { items, live: true });
+      } catch {
+        return sendJson(200, { items: [], live: false });
+      }
+    }
+
     if (pathname === '/api/chat/friends' && method === 'GET') {
       const items = await db.prepare(`SELECT u.id, u.full_name, u.avatar,
         CASE WHEN p.last_seen >= datetime('now', '-75 seconds') THEN 1 ELSE 0 END AS online, p.last_seen

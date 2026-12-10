@@ -12,14 +12,13 @@ import { apiRequest, escapeHtml, formatMoney, formatDate, todayStr } from './api
 import { showUnreadMessages, showFriendRequests } from './notifications.js';
 import { avatarSVG } from './avatars.js';
 import { openEmojiPicker, closeEmojiPicker, isEmojiPickerOpen, insertAtCursor } from './emoji-picker.js';
+import { openGifPicker, closeGifPicker, isGifPickerOpen } from './gif-picker.js';
 
 // ----------------------------------------------------------------------------
 // 1. SETTINGS & DATA
 // ----------------------------------------------------------------------------
-const CHAT_VERSION = 'Chat version 10';
-const ACTIVE_POLL_MS = 1200; // Fast sync when a conversation is open & visible
-const IDLE_POLL_MS = 3000;   // Inbox sync when no thread is open
-const META_POLL_MS = 15000;  // Friends & presence refresh cadence
+const CHAT_VERSION = 'Chat version 9';
+const POLL_MS = 4000;
 const FILE_MAX = 1000000;
 const MAX_MESSAGE_CHARS = 1000;
 const GROUP_GAP_MS = 5 * 60 * 1000;
@@ -219,6 +218,16 @@ function avatarHTML(person) {
 
 function recordCardHTML(record) {
   if (!record) return '';
+  if (record.kind === 'gif' && record.url) {
+    const safeUrl = escapeHtml(record.url);
+    const title = escapeHtml(record.title || 'GIF');
+    return `<div class="chat-gif-wrap">
+      <a class="chat-img-link" href="${safeUrl}" target="_blank" rel="noopener">
+        <img class="chat-img" src="${safeUrl}" alt="${title}" loading="lazy" />
+      </a>
+      <span class="chat-gif-badge">GIF</span>
+    </div>`;
+  }
   const isSalary = record.kind === 'salary';
   return `<div class="chat-record ${isSalary ? 'salary' : 'expense'}">
     <span class="chat-record-icon">${icon(isSalary ? 'wallet' : 'receipt')}</span>
@@ -460,7 +469,13 @@ export function createChat(root, user, opts = {}) {
   const notify = opts.notify || ((message) => console.error(message));
   const nameOf = (m) => (m.from_id === user.id ? 'You' : (chat.partner ? chat.partner.full_name : 'Friend'));
   const online = (person) => Number(person.online) === 1;
-  const preview = (m) => (m.deleted ? 'Message removed' : m.body || (m.file ? m.file.name : 'Shared a record')).slice(0, 60);
+  const preview = (m) => {
+    if (m.deleted) return 'Message removed';
+    if (m.body) return m.body.slice(0, 60);
+    if (m.file) return m.file.name.slice(0, 60);
+    const rec = parseJson(m.attachment);
+    return (rec?.kind === 'gif' ? 'Sent a GIF' : 'Shared a record').slice(0, 60);
+  };
 
   function revokePendingPreview(fileObj) {
     if (fileObj && fileObj.previewUrl && fileObj.previewUrl.startsWith('blob:')) {
@@ -498,6 +513,7 @@ export function createChat(root, user, opts = {}) {
   function closePanels() {
     if (!isMounted()) return;
     closeEmojiPicker();
+    closeGifPicker();
     $('#chat-picker')?.classList.add('hidden');
     root.querySelectorAll('.chat-tool.on').forEach((button) => button.classList.remove('on'));
   }
@@ -625,6 +641,7 @@ export function createChat(root, user, opts = {}) {
                 <button type="button" id="chat-attach-btn" class="chat-tool" title="Attach a payslip or expense" aria-label="Attach a payslip or expense">${icon('receipt')}</button>
                 <button type="button" id="chat-file-btn" class="chat-tool" title="Attach a file or image" aria-label="Attach a file">${icon('clip')}</button>
                 <button type="button" id="chat-emoji-btn" class="chat-tool" title="Emoji" aria-label="Emoji">${icon('smile')}</button>
+                <button type="button" id="chat-gif-btn" class="chat-tool chat-tool-gif" title="Send a GIF" aria-label="Send a GIF">GIF</button>
                 <input type="file" id="chat-file" class="hidden" accept="${Object.keys(FILE_TYPES).map((ext) => `.${ext}`).join(',')}" />
               </div>
               <textarea id="chat-input" class="chat-input" rows="1" maxlength="${MAX_MESSAGE_CHARS}" placeholder="Write a message" aria-label="Message"></textarea>
@@ -784,30 +801,6 @@ export function createChat(root, user, opts = {}) {
     updateComposerState();
   }
 
-  function updateHeadPresence() {
-    if (!isMounted() || !chat.partner) return;
-    const head = $('#chat-head');
-    if (!head || !head.firstElementChild) {
-      renderHead();
-      return;
-    }
-    const isOnline = online(chat.partner);
-    const nameEl = head.querySelector('.chat-head-text strong');
-    if (nameEl && nameEl.textContent !== String(chat.partner.full_name || '')) {
-      nameEl.textContent = chat.partner.full_name || '';
-    }
-    const presenceEl = head.querySelector('.chat-presence');
-    if (presenceEl) {
-      presenceEl.classList.toggle('online', isOnline);
-      presenceEl.classList.toggle('offline', !isOnline);
-      presenceEl.title = isOnline ? 'Online' : 'Offline';
-    }
-    const statusEl = head.querySelector('.chat-head-text small');
-    if (statusEl) {
-      statusEl.innerHTML = `<span class="chat-dot ${isOnline ? 'online' : 'offline'}"></span>${isOnline ? 'Online' : 'Offline'}`;
-    }
-  }
-
   function groupFlags(index) {
     const joins = (a, b) => a && b && a.from_id === b.from_id
       && localDay(a.created_at) === localDay(b.created_at)
@@ -898,13 +891,8 @@ export function createChat(root, user, opts = {}) {
       if ((m.body || '') !== (p.body || '')) return false;
       if (p.file) return Boolean(m.file && m.file.name === p.file.name);
       if (p.record) {
-        const rec = parseJson(m.attachment);
-        return Boolean(
-          rec
-          && rec.kind === p.record.kind
-          && rec.title === p.record.title
-          && String(rec.amount) === String(p.record.amount)
-        );
+        const rec = parseRecord(m.attachment);
+        return Boolean(rec && rec.kind === p.record.kind && rec.title === p.record.title && Number(rec.amount) === Number(p.record.amount));
       }
       return Boolean(p.body);
     });
@@ -1170,14 +1158,6 @@ export function createChat(root, user, opts = {}) {
       data = await apiRequest('/api/chat/threads');
     }
     const items = Array.isArray(data?.items) ? data.items : [];
-    let activeThreadHasNew = false;
-    if (chat.partner) {
-      const activeThread = items.find((t) => t.id === chat.partner.id);
-      if (activeThread && Number(activeThread.unread) > 0) {
-        activeThreadHasNew = true;
-        activeThread.unread = 0;
-      }
-    }
     chat.threads = memory.threads = items;
     chat.threadsLoaded = memory.threadsLoaded = true;
     chat.loadingThreads = false;
@@ -1186,9 +1166,6 @@ export function createChat(root, user, opts = {}) {
     saveHint(user.id, { threads: chat.had.threads });
     if (isMounted()) { renderThreads(); renderTabBubbles(); }
     if (opts.onThreads) opts.onThreads(items);
-    if (activeThreadHasNew && isActiveNow()) {
-      loadMessages(false).catch(() => {});
-    }
   }
 
   let friendsJob = null;
@@ -1234,7 +1211,7 @@ export function createChat(root, user, opts = {}) {
         saveLastPartners(user.id, memory.lastPartner);
       }
     }
-    if (isMounted()) { renderThreads(); renderNavigation(); updateHeadPresence(); }
+    if (isMounted()) { renderThreads(); renderNavigation(); renderHead(); }
   }
 
   async function refreshPresence() {
@@ -1246,7 +1223,7 @@ export function createChat(root, user, opts = {}) {
     const statuses = new Map((data.items || []).map((person) => [person.id, person]));
     for (const person of [...chat.friends, ...chat.threads]) Object.assign(person, statuses.get(person.id) || {});
     if (chat.partner) Object.assign(chat.partner, statuses.get(chat.partner.id) || {});
-    if (isMounted()) { renderThreads(); updateHeadPresence(); }
+    if (isMounted()) { renderThreads(); renderHead(); }
   }
 
   async function loadSearchAgain() {
@@ -1265,9 +1242,9 @@ export function createChat(root, user, opts = {}) {
     if (!chat.partner) return;
     const partnerId = chat.partner.id;
     const seq = ++msgSeq;
-    if (msgAbort) msgAbort.abort();
+    if (fromStart && msgAbort) msgAbort.abort();
     const controller = new AbortController();
-    msgAbort = controller;
+    if (fromStart) msgAbort = controller;
 
     let data;
     try {
@@ -1404,8 +1381,10 @@ export function createChat(root, user, opts = {}) {
     memory.lastPartner[layout] = person;
     saveLastPartners(user.id, memory.lastPartner);
     showRemembered(person);
-    schedulePoll();
-    await Promise.allSettled([loadMessages(true), loadThreads()]);
+    try {
+      await loadMessages(true);
+    } catch { /* error retry card rendered by loadMessages */ }
+    loadThreads().catch(() => {});
   }
 
   function rememberSentThread(partner, body, file) {
@@ -1647,6 +1626,8 @@ export function createChat(root, user, opts = {}) {
   function toggleEmojiPanel() {
     const btn = $('#chat-emoji-btn');
     if (!btn) return;
+    closeGifPicker();
+    $('#chat-gif-btn')?.classList.remove('on');
     $('#chat-picker')?.classList.add('hidden');
     $('#chat-attach-btn')?.classList.remove('on');
     const opened = openEmojiPicker({
@@ -1659,6 +1640,58 @@ export function createChat(root, user, opts = {}) {
       },
       onClose: () => {
         $('#chat-emoji-btn')?.classList.remove('on');
+      },
+    });
+    btn.classList.toggle('on', Boolean(opened));
+  }
+
+  async function sendGif(gif) {
+    if (!chat.partner || !gif?.url) return;
+    const partner = chat.partner;
+    const keptReply = chat.replyTo;
+    const pending = {
+      key: `p_${++pendingSeq}`,
+      to_id: partner.id,
+      partner,
+      body: '',
+      afterId: chat.lastId,
+      id: null,
+      failed: false,
+      error: '',
+      record: {
+        kind: 'gif',
+        url: gif.url,
+        preview: gif.preview || gif.url,
+        title: gif.title || 'GIF',
+      },
+      file: null,
+      replyTo: keptReply,
+    };
+    chat.pending.push(pending);
+    chat.replyTo = null;
+    renderBars();
+    closePanels();
+    chat.stick = true;
+    renderMessages();
+    $('#chat-log').scrollTop = $('#chat-log').scrollHeight;
+    await dispatchPending(pending, partner);
+  }
+
+  function toggleGifPanel() {
+    const btn = $('#chat-gif-btn');
+    if (!btn) return;
+    closeEmojiPicker();
+    $('#chat-emoji-btn')?.classList.remove('on');
+    $('#chat-picker')?.classList.add('hidden');
+    $('#chat-attach-btn')?.classList.remove('on');
+    const opened = openGifPicker({
+      anchor: btn,
+      onSelect: (gif) => {
+        $('#chat-gif-btn')?.classList.remove('on');
+        sendGif(gif).catch(fail);
+      },
+      onClose: () => {
+        $('#chat-gif-btn')?.classList.remove('on');
       },
     });
     btn.classList.toggle('on', Boolean(opened));
@@ -1841,7 +1874,7 @@ export function createChat(root, user, opts = {}) {
       try {
         if (!t.closest('.chat-search')) $('#chat-results').classList.add('hidden');
         if (chat.headMenu && !t.closest('.chat-head-more')) setHeadMenuOpen(false);
-        if (!t.closest('.cl-emoji-popover') && !t.closest('#chat-emoji-btn') && !t.closest('#chat-picker') && !t.closest('#chat-attach-btn')) {
+        if (!t.closest('.cl-emoji-popover') && !t.closest('#chat-emoji-btn') && !t.closest('.cl-gif-popover') && !t.closest('#chat-gif-btn') && !t.closest('#chat-picker') && !t.closest('#chat-attach-btn')) {
           closePanels();
         }
         if (chat.pickerId != null && !t.closest('.msg-picker') && !t.closest('[data-act="react"]')) {
@@ -1858,19 +1891,9 @@ export function createChat(root, user, opts = {}) {
 
         if (t.closest('[data-retry-threads]')) {
           chat.loadingThreads = true;
-          chat.loadingFriends = true;
-          chat.loadingRequests = true;
           chat.threadsError = '';
           renderThreads();
-          try {
-            await Promise.all([loadThreads(), loadFriendsAndRequests()]);
-          } catch (retryErr) {
-            chat.loadingThreads = false;
-            chat.loadingFriends = false;
-            chat.loadingRequests = false;
-            chat.threadsError = retryErr?.message || 'Check your connection and try again.';
-            if (isMounted()) renderThreads();
-          }
+          await Promise.all([loadThreads(), loadFriendsAndRequests()]);
           return;
         }
         if (t.closest('[data-retry-messages]')) {
@@ -1963,7 +1986,6 @@ export function createChat(root, user, opts = {}) {
           box.classList.remove('chat-open');
           memory.lastPartner[layout] = null;
           saveLastPartners(user.id, memory.lastPartner);
-          schedulePoll();
           return;
         }
         if (t.closest('#chat-more')) { setHeadMenuOpen(!chat.headMenu); return; }
@@ -1976,6 +1998,7 @@ export function createChat(root, user, opts = {}) {
         if (t.closest('#chat-attach-btn')) return await togglePayslipPicker();
         if (t.closest('#chat-file-btn')) { $('#chat-file').click(); return; }
         if (t.closest('#chat-emoji-btn')) return toggleEmojiPanel();
+        if (t.closest('#chat-gif-btn')) return toggleGifPanel();
         if (t.closest('#chat-attach-clear')) {
           revokePendingPreview(chat.file);
           chat.record = null;
@@ -2106,9 +2129,10 @@ export function createChat(root, user, opts = {}) {
           return;
         }
         const emojiOpen = isEmojiPickerOpen();
+        const gifOpen = isGifPickerOpen();
         const pickerOpen = !$('#chat-picker')?.classList.contains('hidden');
         const resultsOpen = !$('#chat-results')?.classList.contains('hidden');
-        const hadOpenOverlay = emojiOpen || pickerOpen || resultsOpen || chat.pickerId != null || chat.headMenu || chat.convoSearchOpen;
+        const hadOpenOverlay = emojiOpen || gifOpen || pickerOpen || resultsOpen || chat.pickerId != null || chat.headMenu || chat.convoSearchOpen;
         if (hadOpenOverlay) {
           e.stopPropagation();
           closePanels();
@@ -2194,79 +2218,46 @@ export function createChat(root, user, opts = {}) {
   })();
 
   let refreshing = null;
-  let lastMetaAt = Date.now();
-
-  const pollDelay = () => (chat.partner ? ACTIVE_POLL_MS : IDLE_POLL_MS);
-
-  const schedulePoll = () => {
-    clearTimeout(chat.timer);
-    chat.timer = null;
-    if (closed || paused) return;
-    chat.timer = setTimeout(async () => {
-      chat.timer = null;
-      if (closed) {
-        stop();
-        return;
-      }
-      if (isActiveNow()) await refreshNow();
-      schedulePoll();
-    }, pollDelay());
-  };
-
-  const refreshNow = ({ forceMeta = false } = {}) => {
+  const refreshNow = () => {
     if (document.hidden || !isActiveNow()) return Promise.resolve();
     if (!refreshing) {
-      const now = Date.now();
-      const runMeta = forceMeta || (now - lastMetaAt >= META_POLL_MS);
-      if (runMeta) lastMetaAt = now;
-
-      const jobs = [loadThreads()];
-      if (chat.partner) jobs.push(loadMessages(false));
-      if (runMeta) {
-        jobs.push(loadFriendsAndRequests(), refreshPresence());
-      }
-
-      refreshing = Promise.allSettled(jobs).finally(() => {
-        refreshing = null;
-      });
+      refreshing = Promise.all([
+        loadThreads(),
+        loadMessages(false),
+        loadFriendsAndRequests(),
+        refreshPresence(),
+      ])
+        .catch(() => {})
+        .finally(() => { refreshing = null; });
     }
     return refreshing;
   };
 
   const onVisibility = () => {
-    if (!document.hidden && isActiveNow()) {
-      refreshNow({ forceMeta: true });
-      schedulePoll();
-    }
-  };
-
-  const onFocus = () => {
-    if (!document.hidden && isActiveNow()) {
-      refreshNow();
-      schedulePoll();
-    }
+    if (!document.hidden && isActiveNow()) refreshNow();
   };
 
   const stop = () => {
-    clearTimeout(chat.timer);
+    clearInterval(chat.timer);
     chat.timer = null;
     clearTimeout(searchTimer);
     searchTimer = null;
     document.removeEventListener('visibilitychange', onVisibility);
-    window.removeEventListener('focus', onFocus);
   };
 
   const startPolling = () => {
-    if (closed) return;
+    if (chat.timer || closed) return;
+    chat.timer = setInterval(() => {
+      if (closed) stop();
+      else if (isActiveNow()) refreshNow();
+    }, POLL_MS);
     document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('focus', onFocus);
-    schedulePoll();
   };
 
   startPolling();
 
   return {
-    refresh: () => refreshNow({ forceMeta: true }),
+    refresh: refreshNow,
     getPartnerId: () => (chat.partner ? chat.partner.id : null),
     async openPartner(partnerId) {
       const id = Number(partnerId);
@@ -2282,16 +2273,14 @@ export function createChat(root, user, opts = {}) {
     },
     pause() {
       paused = true;
-      clearTimeout(chat.timer);
-      chat.timer = null;
       closePanels();
       setHeadMenuOpen(false);
     },
     resume() {
       if (closed) return;
       paused = false;
-      refreshNow({ forceMeta: true });
-      schedulePoll();
+      if (!chat.timer) startPolling();
+      refreshNow();
     },
     destroy() {
       closed = true;
@@ -2301,6 +2290,7 @@ export function createChat(root, user, opts = {}) {
       revokePendingPreview(chat.file);
       chat.pending.forEach((p) => revokePendingPreview(p.file));
       closeEmojiPicker();
+      closeGifPicker();
       closeImageViewer();
       root.innerHTML = '';
     },
