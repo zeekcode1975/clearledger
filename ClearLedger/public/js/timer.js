@@ -4,6 +4,7 @@
 // Elapsed time comes from timestamps (not tick counts), so background tabs never drift.
 // ============================================================================
 import { apiRequest, escapeHtml } from './api.js';
+import { AppLoader } from './loader.js';
 
 const PRESETS = [5, 15, 25, 45, 60];
 const RING_R = 108;
@@ -78,9 +79,26 @@ export function renderTimerView(container, notify = () => {}) {
 
 async function load(append = false) {
   const me = ui;
+  if (!me) return;
+  const initialLoad = !append && !me.loaded;
+  const startedAt = Date.now();
+  let timeoutId = null;
   try {
     const offset = append ? me.items.length : 0;
-    const data = await apiRequest(`/api/timer/sessions?limit=20&offset=${offset}&tzOffset=${new Date().getTimezoneOffset()}`);
+    const req = apiRequest(`/api/timer/sessions?limit=20&offset=${offset}&tzOffset=${new Date().getTimezoneOffset()}`);
+    const data = initialLoad
+      ? await Promise.race([
+          req,
+          new Promise((_, reject) => {
+            timeoutId = setTimeout(() => reject(new Error('Loading Focus Timer timed out. Please try again.')), 15000);
+          }),
+        ])
+      : await req;
+    clearTimeout(timeoutId);
+    if (initialLoad) {
+      const remaining = 220 - (Date.now() - startedAt);
+      if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
+    }
     if (ui !== me) return;
     noteSkew(data.serverNow);
     me.items = append ? [...me.items, ...data.items] : data.items;
@@ -95,7 +113,21 @@ async function load(append = false) {
     me.loaded = true;
     renderAll();
   } catch (err) {
-    if (ui === me) { me.loaded = true; renderAll(); me.notify(err.message || 'Could not load timer sessions.'); }
+    clearTimeout(timeoutId);
+    if (ui !== me) return;
+    if (initialLoad) {
+      destroyTimerView();
+      AppLoader.renderError(me.container, {
+        title: 'Unable to load Focus Timer',
+        message: err?.message || 'Could not load timer sessions.',
+        onRetry: () => renderTimerView(me.container, me.notify),
+      });
+      me.notify(err?.message || 'Could not load timer sessions.');
+      return;
+    }
+    me.loaded = true;
+    renderAll();
+    me.notify(err?.message || 'Could not load timer sessions.');
   }
 }
 

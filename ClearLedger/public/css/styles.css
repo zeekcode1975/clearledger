@@ -2858,10 +2858,12 @@ td.col-date { white-space: nowrap; color: var(--text-secondary); }
 
 /* ==========================================================================
    15. WORKSPACE LOADING SKELETONS, REFRESH STATE & ERROR RECOVERY
+   Matches Focus Timer (.timer-skel) and Dashboard shimmer tokens exactly.
    ========================================================================== */
-.main-content.is-refreshing {
+.main-content.is-refreshing,
+.is-refreshing {
   opacity: 0.72;
-  transition: opacity 0.14s ease;
+  transition: opacity 0.16s ease;
   pointer-events: none;
 }
 
@@ -2870,55 +2872,154 @@ td.col-date { white-space: nowrap; color: var(--text-secondary); }
   flex-direction: column;
   gap: 18px;
 }
+
 .cl-skel-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
+
 .cl-skel {
-  display: block;
+  display: inline-block;
   border-radius: var(--radius-sm);
   background: linear-gradient(
     90deg,
     var(--well-bg) 25%,
-    var(--hover-bg) 50%,
+    var(--hover-bg-strong) 50%,
     var(--well-bg) 75%
   );
-  background-size: 220% 100%;
-  animation: clSkelShimmer 1.35s ease-in-out infinite;
+  background-size: 200% 100%;
+  animation: clSkelShimmer 1.4s ease-in-out infinite;
 }
-.cl-skel-pill { width: 210px; height: 38px; border-radius: 999px; }
-.cl-skel-btn { width: 132px; height: 36px; border-radius: var(--radius-md); }
+
+.cl-skel-pill { display: block; width: 210px; height: 38px; border-radius: 999px; }
+.cl-skel-btn { display: block; width: 132px; height: 36px; border-radius: var(--radius-md); }
 .cl-skel-hero {
   display: flex;
   flex-direction: column;
   gap: 14px;
   padding: 22px;
 }
+
+.cl-skel-line { height: 12px; vertical-align: middle; }
+.cl-skel-line.xs { width: 88px; height: 11px; }
 .cl-skel-line.sm { width: 140px; height: 14px; }
 .cl-skel-line.md { width: 180px; height: 18px; }
 .cl-skel-line.lg { width: 240px; height: 32px; }
-.cl-skel-track { width: 100%; height: 12px; border-radius: 999px; }
+.cl-skel-stat { width: 64%; height: 1.52rem; }
+.cl-skel-track { display: block; width: 100%; height: 12px; border-radius: 999px; }
+.cl-skel-date { width: 96px; }
+.cl-skel-mode { width: 72px; }
+.cl-skel-dur { width: 58px; }
+.cl-skel-act { width: 48px; }
+.cl-skel-badge { width: 70px; height: 20px; border-radius: 999px; vertical-align: middle; }
+.cl-skel-field { display: block; width: 100%; height: 40px; border-radius: var(--radius-md); }
+.cl-skel-avatar { display: block; width: 64px; height: 64px; border-radius: 50%; flex-shrink: 0; }
+.cl-skel-avatar-sm { display: block; width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0; }
+
 .cl-skel-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin-top: 4px;
 }
-.cl-skel-box { height: 58px; border-radius: var(--radius-md); }
+.cl-skel-box { display: block; height: 58px; border-radius: var(--radius-md); }
+
 .cl-skel-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
 }
+
+.cl-skel-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cl-skel-stat-card {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .cl-skel-card {
   display: flex;
   flex-direction: column;
   gap: 14px;
   padding: 20px;
 }
-.cl-skel-chart { height: 190px; border-radius: var(--radius-md); }
+.cl-skel-chart { display: block; width: 100%; height: 190px; border-radius: var(--radius-md); }
+
+.cl-skel-table tbody tr:hover { background: transparent; }
+
+.cl-skel-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.cl-skel-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cl-skel-profile-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 22px;
+  flex-wrap: wrap;
+}
+
+.cl-skel-profile-main {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.cl-skel-profile-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cl-skel-chat {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  min-height: 460px;
+  padding: 0;
+  overflow: hidden;
+}
+.cl-skel-chat-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-right: 1px solid var(--border);
+}
+.cl-skel-chat-row { display: flex; align-items: center; gap: 12px; }
+.cl-skel-chat-lines { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.cl-skel-chat-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 14px;
+  padding: 22px;
+}
+.cl-skel-bubble { display: block; height: 42px; width: 58%; border-radius: 16px; }
+.cl-skel-bubble.short { width: 34%; }
+.cl-skel-bubble.right { align-self: flex-end; width: 46%; }
+
+.cl-fade-in {
+  animation: clFadeIn 0.2s ease both;
+}
 
 .cl-load-error {
   max-width: 460px;
@@ -2942,19 +3043,35 @@ td.col-date { white-space: nowrap; color: var(--text-secondary); }
 }
 
 @keyframes clSkelShimmer {
-  0% { background-position: 100% 0; }
-  100% { background-position: -100% 0; }
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes clFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 900px) {
+  .cl-skel-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 760px) {
   .cl-skel-metrics,
-  .cl-skel-grid {
+  .cl-skel-grid,
+  .cl-skel-form-grid,
+  .cl-skel-chat {
     grid-template-columns: 1fr;
+  }
+  .cl-skel-chat-rail {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cl-skel { animation: none; }
-  .main-content.is-refreshing { transition: none; }
+  .cl-skel { animation: none; background: var(--bg-muted); }
+  .cl-fade-in { animation: none; }
+  .main-content.is-refreshing,
+  .is-refreshing { transition: none; }
 }
-

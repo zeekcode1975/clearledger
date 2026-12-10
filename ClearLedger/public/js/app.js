@@ -18,6 +18,7 @@ import { renderTimerView, destroyTimerView } from './timer.js';
 import { syncQuickChat } from './quickchat.js';
 import { syncNotifications } from './notifications.js';
 import { initCustomPickers, enhancePickers, closeActivePicker } from './pickers.js';
+import { AppLoader } from './loader.js';
 
 // ============================================================================
 // 1. CONFIGURATION & CONSTANTS
@@ -468,46 +469,16 @@ function mountOrResumeChatView(partnerId = null) {
 
 let refreshSeq = 0;
 
-function renderAppLoadingSkeleton() {
-  els.mainContent.innerHTML = `
-    <div class="cl-load-shell" role="status" aria-label="Loading workspace">
-      <div class="cl-skel-bar">
-        <span class="cl-skel cl-skel-pill"></span>
-        <span class="cl-skel cl-skel-btn"></span>
-      </div>
-      <div class="card cl-skel-hero">
-        <span class="cl-skel cl-skel-line sm"></span>
-        <span class="cl-skel cl-skel-line lg"></span>
-        <span class="cl-skel cl-skel-track"></span>
-        <div class="cl-skel-metrics">
-          <span class="cl-skel cl-skel-box"></span>
-          <span class="cl-skel cl-skel-box"></span>
-          <span class="cl-skel cl-skel-box"></span>
-        </div>
-      </div>
-      <div class="cl-skel-grid">
-        <div class="card cl-skel-card">
-          <span class="cl-skel cl-skel-line md"></span>
-          <span class="cl-skel cl-skel-chart"></span>
-        </div>
-        <div class="card cl-skel-card">
-          <span class="cl-skel cl-skel-line md"></span>
-          <span class="cl-skel cl-skel-chart"></span>
-        </div>
-      </div>
-    </div>
-  `;
+function renderAppLoadingSkeleton(preset = state.activeView || 'dashboard') {
+  return AppLoader.show(els.mainContent, { preset, mode: 'skeleton' });
 }
 
 function renderAppLoadError(message, onRetry) {
-  els.mainContent.innerHTML = `
-    <div class="card cl-load-error" role="alert">
-      <strong>Unable to load your workspace</strong>
-      <p>${escapeHtml(message || 'Please check your connection and try again.')}</p>
-      <button type="button" class="btn btn-primary" id="cl-retry-load-btn">Retry</button>
-    </div>
-  `;
-  document.getElementById('cl-retry-load-btn')?.addEventListener('click', onRetry);
+  AppLoader.renderError(els.mainContent, {
+    title: 'Unable to load your workspace',
+    message,
+    onRetry,
+  });
 }
 
 function showAuth() {
@@ -535,17 +506,28 @@ async function enterApp(user) {
   updateUserUI();
   els.authScreen.classList.add('hidden');
   els.appShell.classList.remove('hidden');
-  renderAppLoadingSkeleton();
 
   const loadWorkspace = async () => {
-    renderAppLoadingSkeleton();
-    try {
-      await refreshAllData();
-      setView(state.activeView);
-    } catch (err) {
-      if (!state.user) return;
-      renderAppLoadError(err?.message, loadWorkspace);
-      toast(err?.message || 'Could not load workspace data.', 'error');
+    const preset = state.activeView || 'dashboard';
+    const res = await AppLoader.wrap(
+      els.mainContent,
+      async () => {
+        await refreshAllData();
+      },
+      {
+        preset,
+        mode: 'skeleton',
+        minMs: 220,
+        errorTitle: 'Unable to load your workspace',
+        onRetry: loadWorkspace,
+        onError: (err) => {
+          if (state.user) toast(err?.message || 'Could not load workspace data.', 'error');
+        },
+        reveal: true,
+      },
+    );
+    if (res.ok && res.applied && state.user) {
+      setView(state.activeView, { skipLoader: true });
     }
   };
   await loadWorkspace();
@@ -566,9 +548,13 @@ async function refreshAllData() {
   return true;
 }
 
-function setView(view, { partnerId = null } = {}) {
+let viewSwitchSeq = 0;
+
+function setView(view, { partnerId = null, skipLoader = false } = {}) {
   if (!VIEW_META[view]) view = 'dashboard';
+  const prevView = state.activeView;
   state.activeView = view;
+  const seq = ++viewSwitchSeq;
 
   if (state.bulkDelete.activeTab !== view) {
     state.bulkDelete.activeTab = null;
@@ -591,15 +577,54 @@ function setView(view, { partnerId = null } = {}) {
   els.pageSubtitle.textContent = subtitle;
   document.title = `${title} — ClearLedger`;
   closeSidebarMobile();
-  renderCurrentView({ partnerId });
-  // Animate only on tab switches, not on every data re-render.
-  els.mainContent.classList.remove('view-enter');
-  void els.mainContent.offsetWidth;
-  els.mainContent.classList.add('view-enter');
+
   syncQuickChat(state.user, view, toast, {
     onExpand: (id) => setView('chat', { partnerId: id }),
   }); // Keep Quick Chat available outside the full Ledger Chat page.
   syncNotifications(state.user, view, toast); // Sidebar badge + "new message / friend request" toasts.
+
+  const selfManagedLoader = view === 'timer' || view === 'chat';
+  const sameView = prevView === view && Boolean(state.dashboard) && !els.mainContent.classList.contains('is-loading');
+  if (skipLoader || selfManagedLoader || sameView) {
+    renderCurrentView({ partnerId });
+    if (!sameView) {
+      els.mainContent.classList.remove('view-enter', 'cl-fade-in');
+      void els.mainContent.offsetWidth;
+      els.mainContent.classList.add('cl-fade-in');
+    }
+    return;
+  }
+
+  // Unified AppLoader transition across Dashboard, Salary, Expenses, Profile & Settings
+  if (view !== 'timer') destroyTimerView();
+  if (view !== 'chat') detachChatHost();
+  const needsData = !state.dashboard;
+  if (needsData) {
+    AppLoader.wrap(
+      els.mainContent,
+      async () => { await refreshAllData(); },
+      {
+        preset: view,
+        mode: 'skeleton',
+        minMs: 220,
+        errorTitle: `Unable to load ${title}`,
+        onRetry: () => setView(view, { partnerId }),
+        onError: (err) => toast(err?.message || `Could not load ${title}.`, 'error'),
+        reveal: true,
+      },
+    ).then((res) => {
+      if (res.ok && res.applied && seq === viewSwitchSeq && state.activeView === view) {
+        renderCurrentView({ partnerId });
+      }
+    });
+    return;
+  }
+
+  const token = AppLoader.show(els.mainContent, { preset: view, mode: 'skeleton', minMs: 220 });
+  AppLoader.hide(els.mainContent, token, { reveal: true }).then((applied) => {
+    if (!applied || seq !== viewSwitchSeq || state.activeView !== view) return;
+    renderCurrentView({ partnerId });
+  });
 }
 
 function closeSidebarMobile() {
@@ -837,15 +862,23 @@ function renderDashboardView() {
     if (!nextMonth || nextMonth === state.selectedMonth) return;
     const prevMonth = state.selectedMonth;
     state.selectedMonth = nextMonth;
-    els.mainContent.classList.add('is-refreshing');
-    try {
-      const applied = await refreshAllData();
-      if (applied && state.activeView === 'dashboard') renderDashboardView();
-    } catch (err) {
-      if (state.selectedMonth === nextMonth) state.selectedMonth = prevMonth;
-      toast(err.message, 'error');
-    } finally {
-      els.mainContent.classList.remove('is-refreshing');
+    const res = await AppLoader.wrap(
+      els.mainContent,
+      () => refreshAllData(),
+      {
+        preset: 'dashboard',
+        mode: 'refresh',
+        minMs: 180,
+        renderError: false,
+        reveal: false,
+        onError: (err) => {
+          if (state.selectedMonth === nextMonth) state.selectedMonth = prevMonth;
+          toast(err?.message || 'Could not switch month.', 'error');
+        },
+      },
+    );
+    if (res.ok && res.value && state.activeView === 'dashboard') {
+      renderDashboardView();
     }
   }
 
@@ -1747,18 +1780,26 @@ function renderExpensesView() {
     if (!nextMonth || nextMonth === state.selectedMonth) return;
     const prevMonth = state.selectedMonth;
     state.selectedMonth = nextMonth;
-    els.mainContent.classList.add('is-refreshing');
-    try {
-      const applied = await refreshAllData();
-      if (applied && state.activeView === 'expenses') renderExpensesView();
-    } catch (err) {
-      if (state.selectedMonth === nextMonth) {
-        state.selectedMonth = prevMonth;
-        e.target.value = prevMonth;
-      }
-      toast(err.message, 'error');
-    } finally {
-      els.mainContent.classList.remove('is-refreshing');
+    const res = await AppLoader.wrap(
+      els.mainContent,
+      () => refreshAllData(),
+      {
+        preset: 'expenses',
+        mode: 'refresh',
+        minMs: 180,
+        renderError: false,
+        reveal: false,
+        onError: (err) => {
+          if (state.selectedMonth === nextMonth) {
+            state.selectedMonth = prevMonth;
+            e.target.value = prevMonth;
+          }
+          toast(err?.message || 'Could not switch month.', 'error');
+        },
+      },
+    );
+    if (res.ok && res.value && state.activeView === 'expenses') {
+      renderExpensesView();
     }
   });
 
