@@ -73,24 +73,36 @@ export function escapeHtml(str) {
 }
 
 export async function apiRequest(url, options = {}) {
+  const method = String(options.method || 'GET').toUpperCase();
   const opts = {
     credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
     ...options,
+    method,
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
   };
-  if (opts.body && typeof opts.body !== 'string') {
+
+  if ((method === 'GET' || method === 'HEAD') && opts.cache === undefined) {
+    opts.cache = 'no-store';
+  }
+
+  if (opts.body !== undefined && opts.body !== null && typeof opts.body !== 'string') {
     opts.body = JSON.stringify(opts.body);
   }
 
   const res = await fetch(url, opts);
   const contentType = res.headers.get('content-type') || '';
-  const data = contentType.includes('application/json') ? await res.json() : await res.text();
+  let data = null;
+  if (res.status !== 204) {
+    data = contentType.includes('application/json')
+      ? await res.json().catch(() => null)
+      : await res.text();
+  }
 
   if (!res.ok) {
     if (res.status === 401 && !url.startsWith('/api/auth/') && typeof unauthorizedHandler === 'function') {
       unauthorizedHandler();
     }
-    const msg = (data && data.error) || `Request failed (${res.status})`;
+    const msg = (data && typeof data === 'object' && data.error) || `Request failed (${res.status})`;
     const err = new Error(msg);
     err.status = res.status;
     throw err;
