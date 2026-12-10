@@ -1,10 +1,10 @@
 // ============================================================================
 // ClearLedger — Quick Chat
-// Floating corner-snapping launcher that morphs into a compact chat card.
-// All styles live in /css/chat.css. Unread badge updates come from
-// notifications.js (no duplicate background polling).
+// Floating corner-snapping launcher that morphs into a compact chat panel.
+// Styles live in /css/chat.css (Section 8) so z-index, themes, and [data-glass]
+// settings stay unified with the rest of ClearLedger.
 // ============================================================================
-import { createChat, setNextChatPartner } from './chat.js';
+import { createChat } from './chat.js';
 import { apiRequest } from './api.js';
 import { showUnreadMessages, showFriendRequests, renderBadge } from './notifications.js';
 
@@ -15,8 +15,8 @@ const DRAG_THRESHOLD = 6;
 
 const ICON_ATTRS = 'class="chat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
 const CHAT_ICON = `<svg ${ICON_ATTRS}><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9h8M8 12h5" /></svg>`;
-const CLOSE_ICON = `<svg ${ICON_ATTRS}><path d="M6 6l12 12M18 6L6 18" /></svg>`;
 const EXPAND_ICON = `<svg ${ICON_ATTRS}><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" /></svg>`;
+const CLOSE_ICON = `<svg ${ICON_ATTRS}><path d="M6 6l12 12M18 6L6 18" /></svg>`;
 
 let el = null;
 let launch = null;
@@ -24,41 +24,37 @@ let panel = null;
 let chat = null;
 let me = null;
 let notify = null;
-let onExpandCb = null;
+let onExpandHandler = null;
 let isOpen = false;
 let shouldShow = false;
-let chatAllowed = null; // null = unknown, true/false = verified for current user
-let checkSeq = 0;
+let accessCheckedUserId = null;
+let accessAllowed = true;
 let snapTimer = null;
 
 function build() {
-  // Remove legacy injected style block if an older script left one behind
-  document.getElementById('qcx-styles')?.remove();
-
   el = document.createElement('div');
   el.className = 'qc qcx hidden';
   el.innerHTML = `
     <div class="qcx-card">
-      <button type="button" class="qcx-launch" aria-label="Open messages" aria-expanded="false" aria-controls="qcx-panel">${CHAT_ICON}</button>
+      <button type="button" class="qcx-launch" title="Messages (drag to move corner)" aria-label="Open messages" aria-expanded="false" aria-controls="qcx-panel">${CHAT_ICON}</button>
       <section id="qcx-panel" class="qcx-panel" role="dialog" aria-label="Messages" inert>
         <header class="qcx-bar">
           <strong>Messages</strong>
           <div class="qcx-bar-actions">
             <button type="button" class="chat-icon-btn qcx-expand" title="Open full Ledger Chat" aria-label="Open full Ledger Chat">${EXPAND_ICON}</button>
-            <button type="button" class="chat-icon-btn qcx-close" title="Close messages" aria-label="Close messages">${CLOSE_ICON}</button>
+            <button type="button" class="chat-icon-btn qcx-close" title="Close" aria-label="Close messages">${CLOSE_ICON}</button>
           </div>
         </header>
         <div class="qcx-content"></div>
       </section>
     </div>
-    <b class="qc-badge hidden"></b>`;
+    <b class="qc-badge hidden" aria-hidden="true"></b>`;
   document.body.appendChild(el);
 
   launch = el.querySelector('.qcx-launch');
   panel = el.querySelector('.qcx-panel');
-  setCorner(readCorner());
+  setCorner(localStorage.getItem(CORNER_KEY) === 'left' ? 'left' : 'right');
   applyOpenState();
-  renderBadge();
 
   el.querySelector('.qcx-close').addEventListener('click', () => {
     setOpen(false);
@@ -66,42 +62,26 @@ function build() {
   });
 
   el.querySelector('.qcx-expand').addEventListener('click', () => {
-    const activePartner = chat?.getActivePartner?.() || null;
-    if (activePartner) setNextChatPartner(activePartner);
+    const partnerId = chat?.getPartnerId?.() ?? null;
     setOpen(false);
-    if (typeof onExpandCb === 'function') {
-      onExpandCb(activePartner?.id ?? null);
-    } else {
-      document.querySelector('.nav-item[data-view="chat"]')?.click();
-    }
+    if (typeof onExpandHandler === 'function') onExpandHandler(partnerId);
   });
 
   el.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && isOpen) {
-      if (document.querySelector('.chat-viewer') || document.querySelector('.chat-confirm-overlay')) return;
-      e.stopPropagation();
-      setOpen(false);
-      launch.focus();
-    }
+    if (e.key !== 'Escape' || !isOpen) return;
+    if (document.querySelector('.chat-viewer, .chat-confirm-overlay')) return;
+    e.stopPropagation();
+    setOpen(false);
+    launch.focus();
   });
 
   enableDragging(launch);
 }
 
-function readCorner() {
-  try {
-    return localStorage.getItem(CORNER_KEY) === 'left' ? 'left' : 'right';
-  } catch {
-    return 'right';
-  }
-}
-
 function setCorner(corner) {
   el.classList.toggle('left', corner === 'left');
   el.classList.toggle('right', corner !== 'left');
-  try {
-    localStorage.setItem(CORNER_KEY, corner);
-  } catch { /* storage can be blocked */ }
+  try { localStorage.setItem(CORNER_KEY, corner); } catch { /* storage blocked */ }
 }
 
 function askNotificationPermission() {
@@ -135,9 +115,12 @@ function setOpen(open) {
         onRequests: showFriendRequests,
       });
     } else {
+      chat.resume?.();
       chat.refresh().catch(() => {});
     }
     el.querySelector('.qcx-close').focus({ preventScroll: true });
+  } else if (chat) {
+    chat.pause?.();
   }
 }
 
@@ -208,52 +191,62 @@ function enableDragging(fab) {
   });
 }
 
-async function verifyChatAccess(user) {
-  const token = ++checkSeq;
+async function verifyAccessOnce(user) {
+  if (!user || accessCheckedUserId === user.id) return;
+  accessCheckedUserId = user.id;
   try {
     const data = await apiRequest('/api/chat/threads');
-    if (token !== checkSeq || me?.id !== user.id) return;
-    chatAllowed = true;
-    showUnreadMessages(data?.items || []);
-    if (shouldShow && el) el.classList.remove('hidden');
+    if (!shouldShow || me !== user) return;
+    accessAllowed = true;
+    showUnreadMessages(data.items);
+    el.classList.remove('hidden');
   } catch (err) {
-    if (token !== checkSeq || me?.id !== user.id) return;
+    if (me !== user) return;
     if (err?.status === 403) {
-      chatAllowed = false;
-      if (el) el.classList.add('hidden');
+      accessAllowed = false;
+      el.classList.add('hidden');
+      if (isOpen) setOpen(false);
     }
   }
 }
 
-export function syncQuickChat(user, view, toast, options = {}) {
-  notify = toast ? (msg) => toast(msg, 'error') : null;
-  onExpandCb = typeof options.onExpand === 'function' ? options.onExpand : null;
+export function syncQuickChat(user, view, toast, opts = {}) {
+  notify = toast ? (msg, type = 'error') => toast(msg, type) : null;
+  onExpandHandler = typeof opts.onExpand === 'function' ? opts.onExpand : null;
 
   const show = Boolean(user) && view !== 'chat';
   shouldShow = show;
 
   if (!show) {
+    if (snapTimer) {
+      clearTimeout(snapTimer);
+      snapTimer = null;
+    }
     if (chat) {
       chat.destroy();
       chat = null;
     }
     isOpen = false;
     if (el) {
+      el.classList.remove('snapping', 'dragging');
+      el.removeAttribute('style');
       el.classList.add('hidden');
       applyOpenState();
     }
     if (!user) {
       me = null;
-      chatAllowed = null;
-      checkSeq += 1;
+      accessCheckedUserId = null;
+      accessAllowed = true;
     }
     return;
   }
 
   if (!el) build();
 
-  const switchedUser = !me || me.id !== user.id;
-  if (switchedUser) {
+  const expandBtn = el.querySelector('.qcx-expand');
+  if (expandBtn) expandBtn.classList.toggle('hidden', !onExpandHandler);
+
+  if (me && me.id !== user.id) {
     if (chat) {
       chat.destroy();
       chat = null;
@@ -262,25 +255,20 @@ export function syncQuickChat(user, view, toast, options = {}) {
       isOpen = false;
       applyOpenState();
     }
-    me = user;
-    chatAllowed = null;
+    accessCheckedUserId = null;
+    accessAllowed = true;
   }
 
-  if (chatAllowed === false) {
-    el.classList.add('hidden');
-    return;
-  }
-
-  if (chatAllowed === true) {
-    el.classList.remove('hidden');
-    renderBadge();
-    return;
-  }
-
-  // First check for this user: optimistically show unless server returns 403
-  if (user.email !== 'demo@clearledger.app') {
+  me = user;
+  if (accessAllowed) {
     el.classList.remove('hidden');
     renderBadge();
   }
-  verifyChatAccess(user);
+  if (!document.hidden) verifyAccessOnce(user);
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && shouldShow && me && accessCheckedUserId !== me.id) {
+    verifyAccessOnce(me);
+  }
+});

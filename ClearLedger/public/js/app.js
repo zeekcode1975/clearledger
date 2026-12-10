@@ -13,7 +13,7 @@ import { initTheme, toggleTheme, appearanceCardHTML, bindAppearanceControls } fr
 import { renderCashFlowChart, renderExpenseDonut } from './charts.js';
 import { initTableSorting, createBulkController } from './table.js';
 import { DEFAULT_AVATARS, resolveAvatar, avatarSVG, pickOtherRandomAvatar } from './avatars.js';
-import { renderChatView } from './chat.js';
+import * as chatView from './chat.js';
 import { renderTimerView, destroyTimerView } from './timer.js';
 import { syncQuickChat } from './quickchat.js';
 import { syncNotifications } from './notifications.js';
@@ -179,9 +179,11 @@ function getInitials(name) {
     .toUpperCase() || 'CL';
 }
 
-function toast(msg, type = 'success') {
+function toast(msg, type = 'success', label = '') {
   const isError = type === 'error';
-  const duration = isError ? 4200 : 3000;
+  const isInfo = type === 'info';
+  const tone = isError ? 'error' : isInfo ? 'info' : 'success';
+  const duration = isError ? 4200 : 3200;
 
   // Keep notification stack clean (max 3 visible at once)
   const existing = els.toastContainer.querySelectorAll('.toast:not(.is-leaving)');
@@ -190,17 +192,20 @@ function toast(msg, type = 'success') {
   }
 
   const el = document.createElement('div');
-  el.className = `toast ${isError ? 'error' : 'success'}`;
+  el.className = `toast ${tone}`;
   el.style.setProperty('--toast-ms', `${duration}ms`);
   el.setAttribute('role', isError ? 'alert' : 'status');
 
   const iconSvg = isError
     ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
-    : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>';
+    : isInfo
+      ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
+      : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>';
 
+  const prefix = label ? `<strong>${escapeHtml(label)}:</strong> ` : '';
   el.innerHTML = `
     <span class="toast-icon" aria-hidden="true">${iconSvg}</span>
-    <span class="toast-msg">${escapeHtml(msg)}</span>
+    <span class="toast-msg">${prefix}${escapeHtml(msg)}</span>
     <button type="button" class="toast-close" aria-label="Dismiss notification">&times;</button>
     <span class="toast-progress" aria-hidden="true"></span>
   `;
@@ -242,12 +247,16 @@ async function withBusyButton(btn, busyText, task) {
 }
 
 let modalCloseTimer = null;
+let modalReturnFocusEl = null;
 
 function openModal(title, html, { wide = false } = {}) {
   closeActivePicker();
   // Cancel a close that is still animating so a follow-up modal opens cleanly.
   clearTimeout(modalCloseTimer);
   const wasOpen = !els.modalOverlay.classList.contains('hidden') && !els.modalOverlay.classList.contains('is-closing');
+  if (!wasOpen && document.activeElement instanceof HTMLElement) {
+    modalReturnFocusEl = document.activeElement;
+  }
   els.modalOverlay.classList.remove('is-closing');
   els.modalTitle.textContent = title;
   els.modalBody.innerHTML = html;
@@ -261,18 +270,25 @@ function openModal(title, html, { wide = false } = {}) {
     els.modalBody.classList.add('is-swapping');
   }
   document.body.classList.add('modal-open');
+  const firstFocusable = els.modalBody.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])');
+  (firstFocusable || document.getElementById('modal-close-btn'))?.focus({ preventScroll: true });
 }
 
 function closeModal() {
   closeActivePicker();
   if (els.modalOverlay.classList.contains('hidden') || els.modalOverlay.classList.contains('is-closing')) return;
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const returnTo = modalReturnFocusEl;
+  modalReturnFocusEl = null;
   els.modalOverlay.classList.add('is-closing');
   document.body.classList.remove('modal-open');
   modalCloseTimer = setTimeout(() => {
     els.modalOverlay.classList.add('hidden');
     els.modalOverlay.classList.remove('is-closing');
     els.modalBody.innerHTML = '';
+    if (returnTo && returnTo.isConnected && !returnTo.disabled) {
+      returnTo.focus({ preventScroll: true });
+    }
   }, reduce ? 0 : 180);
 }
 
@@ -403,6 +419,7 @@ function updateUserUI() {
 
 function closeTopbarMenus() {
   els.quickAddMenu.classList.add('hidden');
+  els.quickAddBtn.setAttribute('aria-expanded', 'false');
   els.profileMenu.classList.add('hidden');
   els.profileMenuBtn.setAttribute('aria-expanded', 'false');
   const mp = document.getElementById('dash-month-popover');
@@ -411,8 +428,99 @@ function closeTopbarMenus() {
   if (mt) mt.setAttribute('aria-expanded', 'false');
 }
 
+let chatHostEl = null;
+let chatMountedUserId = null;
+
+function detachChatHost() {
+  if (chatHostEl && chatHostEl.parentNode === els.mainContent) {
+    els.mainContent.removeChild(chatHostEl);
+  }
+  chatView.pauseChatView?.();
+}
+
+function resetChatHost() {
+  detachChatHost();
+  chatView.destroyChatView?.();
+  chatHostEl = null;
+  chatMountedUserId = null;
+}
+
+function mountOrResumeChatView(partnerId = null) {
+  if (!state.user) return;
+  const needsFreshMount = !chatHostEl || chatMountedUserId !== state.user.id;
+  if (needsFreshMount) {
+    resetChatHost();
+    chatHostEl = document.createElement('div');
+    chatHostEl.className = 'chat-view-host';
+    chatMountedUserId = state.user.id;
+    els.mainContent.replaceChildren(chatHostEl);
+    chatView.renderChatView(chatHostEl, state.user, (msg) => toast(msg, 'error'));
+  } else {
+    if (chatHostEl.parentNode !== els.mainContent) {
+      els.mainContent.replaceChildren(chatHostEl);
+    }
+    chatView.resumeChatView?.();
+  }
+  if (partnerId != null) {
+    chatView.openChatPartner?.(partnerId);
+  }
+}
+
+let refreshSeq = 0;
+
+function renderAppLoadingSkeleton() {
+  els.mainContent.innerHTML = `
+    <div class="cl-load-shell" role="status" aria-label="Loading workspace">
+      <div class="cl-skel-bar">
+        <span class="cl-skel cl-skel-pill"></span>
+        <span class="cl-skel cl-skel-btn"></span>
+      </div>
+      <div class="card cl-skel-hero">
+        <span class="cl-skel cl-skel-line sm"></span>
+        <span class="cl-skel cl-skel-line lg"></span>
+        <span class="cl-skel cl-skel-track"></span>
+        <div class="cl-skel-metrics">
+          <span class="cl-skel cl-skel-box"></span>
+          <span class="cl-skel cl-skel-box"></span>
+          <span class="cl-skel cl-skel-box"></span>
+        </div>
+      </div>
+      <div class="cl-skel-grid">
+        <div class="card cl-skel-card">
+          <span class="cl-skel cl-skel-line md"></span>
+          <span class="cl-skel cl-skel-chart"></span>
+        </div>
+        <div class="card cl-skel-card">
+          <span class="cl-skel cl-skel-line md"></span>
+          <span class="cl-skel cl-skel-chart"></span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderAppLoadError(message, onRetry) {
+  els.mainContent.innerHTML = `
+    <div class="card cl-load-error" role="alert">
+      <strong>Unable to load your workspace</strong>
+      <p>${escapeHtml(message || 'Please check your connection and try again.')}</p>
+      <button type="button" class="btn btn-primary" id="cl-retry-load-btn">Retry</button>
+    </div>
+  `;
+  document.getElementById('cl-retry-load-btn')?.addEventListener('click', onRetry);
+}
+
 function showAuth() {
   closeModal();
+  resetChatHost();
+  refreshSeq += 1;
+  state.dashboard = null;
+  state.salaries = [];
+  state.expenses = [];
+  state.bulkDelete.activeTab = null;
+  state.bulkDelete.selectedIds.clear();
+  state.bulkCopy.activeTab = null;
+  state.bulkCopy.selectedIds.clear();
   els.appShell.classList.add('hidden');
   els.authScreen.classList.remove('hidden');
   syncQuickChat(null, '');
@@ -427,23 +535,38 @@ async function enterApp(user) {
   updateUserUI();
   els.authScreen.classList.add('hidden');
   els.appShell.classList.remove('hidden');
-  await refreshAllData();
-  setView(state.activeView);
+  renderAppLoadingSkeleton();
+
+  const loadWorkspace = async () => {
+    renderAppLoadingSkeleton();
+    try {
+      await refreshAllData();
+      setView(state.activeView);
+    } catch (err) {
+      if (!state.user) return;
+      renderAppLoadError(err?.message, loadWorkspace);
+      toast(err?.message || 'Could not load workspace data.', 'error');
+    }
+  };
+  await loadWorkspace();
 }
 
 async function refreshAllData() {
+  const seq = ++refreshSeq;
   const m = state.selectedMonth;
   const [dash, sal, exp] = await Promise.all([
     apiRequest(`/api/dashboard?month=${encodeURIComponent(m)}`),
     apiRequest('/api/salaries'),
     apiRequest('/api/expenses'),
   ]);
+  if (seq !== refreshSeq) return false;
   state.dashboard = dash;
   state.salaries = sal.items || [];
   state.expenses = exp.items || [];
+  return true;
 }
 
-function setView(view) {
+function setView(view, { partnerId = null } = {}) {
   if (!VIEW_META[view]) view = 'dashboard';
   state.activeView = view;
 
@@ -457,7 +580,10 @@ function setView(view) {
   }
 
   document.querySelectorAll('.nav-item').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.view === view);
+    const isActive = btn.dataset.view === view;
+    btn.classList.toggle('active', isActive);
+    if (isActive) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
   });
 
   const [title, subtitle] = VIEW_META[view];
@@ -465,12 +591,14 @@ function setView(view) {
   els.pageSubtitle.textContent = subtitle;
   document.title = `${title} — ClearLedger`;
   closeSidebarMobile();
-  renderCurrentView();
+  renderCurrentView({ partnerId });
   // Animate only on tab switches, not on every data re-render.
   els.mainContent.classList.remove('view-enter');
   void els.mainContent.offsetWidth;
   els.mainContent.classList.add('view-enter');
-  syncQuickChat(state.user, view, toast); // Keep Quick Chat available outside the full Ledger Chat page.
+  syncQuickChat(state.user, view, toast, {
+    onExpand: (id) => setView('chat', { partnerId: id }),
+  }); // Keep Quick Chat available outside the full Ledger Chat page.
   syncNotifications(state.user, view, toast); // Sidebar badge + "new message / friend request" toasts.
 }
 
@@ -511,13 +639,14 @@ function toggleSidebarCollapse() {
   applySidebarCollapsed(!els.appShell.classList.contains('sidebar-collapsed'));
 }
 
-function renderCurrentView() {
+function renderCurrentView({ partnerId = null } = {}) {
   if (state.activeView !== 'timer') destroyTimerView(); // stop the timer view's clock when it is hidden
+  if (state.activeView !== 'chat') detachChatHost();
   switch (state.activeView) {
     case 'dashboard': renderDashboardView(); break;
     case 'salary': renderSalaryView(); break;
     case 'expenses': renderExpensesView(); break;
-    case 'chat': renderChatView(els.mainContent, state.user, (msg) => toast(msg, 'error')); break;
+    case 'chat': mountOrResumeChatView(partnerId); break;
     case 'timer': renderTimerView(els.mainContent, (msg) => toast(msg, 'error')); break;
     case 'profile': renderProfileView(); break;
     case 'settings': renderSettingsView(); break;
@@ -706,12 +835,17 @@ function renderDashboardView() {
 
   async function selectDashboardMonth(nextMonth) {
     if (!nextMonth || nextMonth === state.selectedMonth) return;
+    const prevMonth = state.selectedMonth;
     state.selectedMonth = nextMonth;
+    els.mainContent.classList.add('is-refreshing');
     try {
-      await refreshAllData();
-      renderDashboardView();
+      const applied = await refreshAllData();
+      if (applied && state.activeView === 'dashboard') renderDashboardView();
     } catch (err) {
+      if (state.selectedMonth === nextMonth) state.selectedMonth = prevMonth;
       toast(err.message, 'error');
+    } finally {
+      els.mainContent.classList.remove('is-refreshing');
     }
   }
 
@@ -1609,13 +1743,22 @@ function renderExpensesView() {
   renderExpenseLedgerSection();
 
   document.getElementById('exp-deduction-month').addEventListener('change', async (e) => {
-    if (!e.target.value) return;
-    state.selectedMonth = e.target.value;
+    const nextMonth = e.target.value;
+    if (!nextMonth || nextMonth === state.selectedMonth) return;
+    const prevMonth = state.selectedMonth;
+    state.selectedMonth = nextMonth;
+    els.mainContent.classList.add('is-refreshing');
     try {
-      await refreshAllData();
-      renderExpensesView();
+      const applied = await refreshAllData();
+      if (applied && state.activeView === 'expenses') renderExpensesView();
     } catch (err) {
+      if (state.selectedMonth === nextMonth) {
+        state.selectedMonth = prevMonth;
+        e.target.value = prevMonth;
+      }
       toast(err.message, 'error');
+    } finally {
+      els.mainContent.classList.remove('is-refreshing');
     }
   });
 
@@ -2542,7 +2685,10 @@ function bindEvents() {
     e.stopPropagation();
     const isOpening = els.quickAddMenu.classList.contains('hidden');
     closeTopbarMenus();
-    if (isOpening) els.quickAddMenu.classList.remove('hidden');
+    if (isOpening) {
+      els.quickAddMenu.classList.remove('hidden');
+      els.quickAddBtn.setAttribute('aria-expanded', 'true');
+    }
   });
   document.addEventListener('click', closeTopbarMenus);
   els.quickAddMenu.querySelectorAll('[data-quick]').forEach((btn) => {
@@ -2562,6 +2708,7 @@ function bindEvents() {
   // Keyboard shortcuts
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (document.querySelector('.chat-viewer, .chat-confirm-overlay')) return;
       if (document.querySelector('.cl-popover')) {
         closeActivePicker();
         return;
@@ -2580,13 +2727,15 @@ function bindEvents() {
       return;
     }
 
-    // Quick view switching (1: Dashboard, 2: Salary, 3: Expenses) when idle
+    // Quick view switching (1: Dashboard, 2: Salary, 3: Expenses, 4: Focus Timer, 5: Ledger Chat) when idle
     if (state.user && !e.ctrlKey && !e.metaKey && !e.altKey && !document.body.classList.contains('modal-open')) {
       const tag = (document.activeElement?.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || document.activeElement?.isContentEditable) return;
       if (e.key === '1') setView('dashboard');
       else if (e.key === '2') setView('salary');
       else if (e.key === '3') setView('expenses');
+      else if (e.key === '4') setView('timer');
+      else if (e.key === '5') setView('chat');
     }
   });
 }

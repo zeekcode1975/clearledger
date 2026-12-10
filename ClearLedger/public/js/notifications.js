@@ -62,14 +62,18 @@ function canShowDesktopNotification() {
 function announce(text, label) {
   if (toast) toast(text, 'info', label);
   if (document.hidden && canShowDesktopNotification()) {
-    const n = new Notification(label ? `ClearLedger — ${label}` : 'ClearLedger', {
-      body: text,
-      icon: '/favicon.svg',
-    });
-    n.onclick = () => {
-      window.focus();
-      n.close();
-    };
+    try {
+      const n = new Notification(label ? `ClearLedger — ${label}` : 'ClearLedger', {
+        body: text,
+        icon: '/favicon.svg',
+      });
+      n.onclick = () => {
+        window.focus();
+        n.close();
+      };
+    } catch {
+      // Some mobile browsers expose window.Notification without allowing direct construction
+    }
   }
 }
 
@@ -102,14 +106,16 @@ async function checkForNews({ force = false } = {}) {
   const user = me;
   if (!user || inFlight) return;
   if (!force && document.hidden && !canShowDesktopNotification()) return;
+  // Full Ledger Chat already polls threads & friend requests while active in a visible tab.
+  if (!force && !document.hidden && currentView === 'chat') return;
 
   const token = ++activeCheckToken;
   inFlight = true;
   try {
     const [threads, friends, requests] = await Promise.all([
-      apiRequest('/api/chat/threads'),
-      apiRequest('/api/chat/friends'),
-      apiRequest('/api/chat/friend-requests'),
+      apiRequest('/api/chat/threads', { timeoutMs: 10000 }),
+      apiRequest('/api/chat/friends', { timeoutMs: 10000 }),
+      apiRequest('/api/chat/friend-requests', { timeoutMs: 10000 }),
     ]);
     if (me !== user || token !== activeCheckToken) return;
 

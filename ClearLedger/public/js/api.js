@@ -72,34 +72,79 @@ export function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+const DEFAULT_TIMEOUT_MS = 15000;
+
 export async function apiRequest(url, options = {}) {
-  const method = String(options.method || 'GET').toUpperCase();
+  const { timeoutMs = DEFAULT_TIMEOUT_MS, signal: userSignal, ...rest } = options;
+  const method = String(rest.method || 'GET').toUpperCase();
+  const headers = { 'Content-Type': 'application/json', ...(rest.headers || {}) };
   const opts = {
     credentials: 'same-origin',
-    ...options,
-    method,
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    ...(method === 'GET' && rest.cache === undefined ? { cache: 'no-store' } : {}),
+    ...rest,
+    headers,
   };
-
-  if ((method === 'GET' || method === 'HEAD') && opts.cache === undefined) {
-    opts.cache = 'no-store';
-  }
-
-  if (opts.body !== undefined && opts.body !== null && typeof opts.body !== 'string') {
+  if (opts.body && typeof opts.body !== 'string') {
     opts.body = JSON.stringify(opts.body);
   }
 
-  const res = await fetch(url, opts);
+  const controller = new AbortController();
+  let timedOut = false;
+  let timer = null;
+  const onUserAbort = () => controller.abort(userSignal.reason);
+
+  if (userSignal) {
+    if (userSignal.aborted) {
+      controller.abort(userSignal.reason);
+    } else {
+      userSignal.addEventListener('abort', onUserAbort, { once: true });
+    }
+  }
+  if (timeoutMs > 0) {
+    timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+  }
+  opts.signal = controller.signal;
+
+  let res;
+  try {
+    res = await fetch(url, opts);
+  } catch (err) {
+    if (timedOut) {
+      const timeoutErr = new Error('Request timed out. Please check your connection and try again.');
+      timeoutErr.code = 'TIMEOUT';
+      throw timeoutErr;
+    }
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+    if (userSignal) userSignal.removeEventListener('abort', onUserAbort);
+  }
+
   const contentType = res.headers.get('content-type') || '';
   let data = null;
   if (res.status !== 204) {
-    data = contentType.includes('application/json')
-      ? await res.json().catch(() => null)
-      : await res.text();
+    const raw = await res.text();
+    if (contentType.includes('application/json')) {
+      try {
+        data = raw ? JSON.parse(raw) : null;
+      } catch {
+        data = raw;
+      }
+    } else {
+      data = raw;
+    }
   }
 
   if (!res.ok) {
-    if (res.status === 401 && !url.startsWith('/api/auth/') && typeof unauthorizedHandler === 'function') {
+    if (
+      res.status === 401
+      && !url.startsWith('/api/auth/')
+      && !controller.signal.aborted
+      && typeof unauthorizedHandler === 'function'
+    ) {
       unauthorizedHandler();
     }
     const msg = (data && typeof data === 'object' && data.error) || `Request failed (${res.status})`;
