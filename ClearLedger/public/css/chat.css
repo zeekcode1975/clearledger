@@ -550,3 +550,50 @@ body:has(.sidebar.open) .qc { display: none; } /* on phones, get out of the way 
   .qc.snapping { transition: none; }
   .msg-tools { transition: none; }
 }
+
+/* ---- Image preview layer (add to the end of public/css/chat.css) ---- */
+.chat-img { cursor: zoom-in; }
+
+.chat-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000; /* above the quick chat popup and the app's modal */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(10, 12, 16, 0.86);
+  cursor: zoom-out;
+  animation: chat-viewer-in 0.14s ease-out;
+}
+
+.chat-viewer-img {
+  max-width: min(92vw, 1600px);
+  max-height: 88vh;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  cursor: default;
+}
+
+.chat-viewer-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  cursor: pointer;
+}
+.chat-viewer-close:hover { background: rgba(255, 255, 255, 0.26); }
+.chat-viewer-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.chat-viewer-close svg { width: 20px; height: 20px; }
+
+@keyframes chat-viewer-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .chat-viewer { animation: none; } }
