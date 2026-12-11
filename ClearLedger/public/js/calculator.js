@@ -1,6 +1,11 @@
-document.addEventListener('DOMContentLoaded', () => {
-    // Prevent duplicate rendering if already loaded
+(function initCalculator() {
     if (document.getElementById('calc-fab')) return;
+
+    // Wait for body to exist if script runs in head
+    if (!document.body) {
+        setTimeout(initCalculator, 50);
+        return;
+    }
 
     // 1. Create Floating Button
     const fab = document.createElement('button');
@@ -61,14 +66,11 @@ document.addEventListener('DOMContentLoaded', () => {
             display.textContent = currentString || '0';
         } else if (val === '=') {
             try {
-                // Safely evaluate math expression
                 if (!/^[0-9+\-*/().\s%]+$/.test(currentString)) throw new Error('Invalid');
-                // Replace % with /100 for evaluation
                 let evalString = currentString.replace(/%/g, '/100');
                 let result = new Function('return ' + evalString)();
                 if (!isFinite(result)) throw new Error('Math Error');
-                
-                currentString = String(Math.round(result * 100000000) / 100000000); // fix floating point issues
+                currentString = String(Math.round(result * 100000000) / 100000000);
                 display.textContent = currentString;
             } catch (err) {
                 display.textContent = 'Error';
@@ -80,8 +82,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Close on Escape key
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') popup.classList.add('hidden');
     });
-});
+})();
