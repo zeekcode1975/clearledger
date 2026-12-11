@@ -39,7 +39,11 @@
 /* Quick Chat is open in this corner and covers the stacked button. */
 .calc-fab.is-covered { opacity: 0; pointer-events: none; transform: scale(0.7); }
 
-/* Same visibility rules as Quick Chat. */
+/* Same visibility rules as Quick Chat. The calculator stays hidden until the
+   workspace is ready (quickchat.js sets data-workspace="ready"), so both
+   floating buttons appear together instead of the calculator showing early. */
+html:not([data-workspace="ready"]) .calc-fab,
+html:not([data-workspace="ready"]) .calc-popup,
 body:has(.sidebar.open) .calc-fab,
 body:has(.sidebar.open) .calc-popup,
 body:has(#app-shell.hidden) .calc-fab,
