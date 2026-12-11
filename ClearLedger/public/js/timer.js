@@ -66,6 +66,7 @@ export function renderTimerView(container, notify = () => {}) {
     mode: 'timer', plannedSeconds: 25 * 60, label: '',
     running: null, items: [], stats: null, hasMore: false,
     busy: false, loaded: false, skew: 0, interval: 0,
+    queue: Promise.resolve(), pending: 0,
     onVisible: () => tick(), onKey: handleKey,
   };
   container.innerHTML = shellHTML();
@@ -77,7 +78,7 @@ export function renderTimerView(container, notify = () => {}) {
   load();
 }
 
-async function load(append = false) {
+async function load(append = false, fromQueue = false) {
   const me = ui;
   if (!me) return;
   const initialLoad = !append && !me.loaded;
@@ -100,6 +101,8 @@ async function load(append = false) {
       if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
     }
     if (ui !== me) return;
+    // Newer clicks are still being saved: this answer is already out of date, so ignore it.
+    if (!append && me.pending - (fromQueue ? 1 : 0) > 0) return;
     noteSkew(data.serverNow);
     me.items = append ? [...me.items, ...data.items] : data.items;
     me.hasMore = data.items.length === 20;
@@ -131,41 +134,137 @@ async function load(append = false) {
   }
 }
 
-async function act(fn) {
-  if (!ui || ui.busy) return;
-  const me = ui;
-  me.busy = true;
-  renderControls();
-  try { await fn(me); }
-  catch (err) { if (ui === me) me.notify(err.message || 'Something went wrong. Please try again.'); }
-  finally { if (ui === me) { me.busy = false; renderAll(); } }
+// ----------------------------------------------------------------------------
+// Actions
+// Start / pause / resume / stop update the screen INSTANTLY (optimistic UI) and are
+// saved in the background, one after another, so rapid clicks stay in order.
+// If the server rejects one, the view re-syncs with the server and shows the error.
+// ----------------------------------------------------------------------------
+function enqueue(me, job) {
+  me.pending += 1;
+  me.queue = me.queue
+    .then(job)
+    .catch(async (err) => {
+      if (ui !== me) return;
+      me.notify(err?.message || 'Something went wrong. Please try again.');
+      await load(false, true).catch(() => {});
+    })
+    .finally(() => { me.pending -= 1; });
+  return me.queue;
 }
 
-const start = () => act(async (me) => {
-  if (me.running) return;
+const isoNow = () => new Date(serverNow()).toISOString();
+
+/** Seconds to save for a session right now (countdowns never exceed their planned length). */
+function cappedSeconds(session) {
+  const secs = Math.floor(elapsed(session));
+  return session.mode === 'timer' && session.planned_duration_seconds
+    ? Math.min(secs, session.planned_duration_seconds)
+    : secs;
+}
+
+function bumpStats(me, secs) {
+  const s = me.stats || { todaySeconds: 0, weekSeconds: 0, count: 0, longestSeconds: 0 };
+  me.stats = {
+    todaySeconds: s.todaySeconds + secs,
+    weekSeconds: s.weekSeconds + secs,
+    count: s.count + 1,
+    longestSeconds: Math.max(s.longestSeconds, secs),
+  };
+}
+
+function start() {
+  const me = ui;
+  if (!me || !me.loaded || me.running) return;
   const label = me.container.querySelector('#timer-label').value.trim();
   me.label = label;
-  const data = await apiRequest('/api/timer/sessions', {
-    method: 'POST',
-    body: { mode: me.mode, plannedSeconds: me.plannedSeconds, label },
+  const startedAt = isoNow();
+  const session = {
+    id: `local-${Date.now()}`,
+    label: label || 'Focus session',
+    mode: me.mode,
+    planned_duration_seconds: me.mode === 'timer' ? me.plannedSeconds : null,
+    actual_duration_seconds: 0,
+    started_at: startedAt,
+    resumed_at: startedAt,
+    status: 'running',
+  };
+  me.running = session;
+  renderAll();
+  enqueue(me, async () => {
+    const data = await apiRequest('/api/timer/sessions', {
+      method: 'POST',
+      body: { mode: session.mode, plannedSeconds: me.plannedSeconds, label },
+    });
+    if (ui !== me) return;
+    noteSkew(data.serverNow);
+    // Take the real id from the server; keep any pause/resume the user did meanwhile.
+    const untouched = session.resumed_at === startedAt;
+    session.id = data.item.id;
+    session.started_at = data.item.started_at;
+    if (untouched) session.resumed_at = data.item.resumed_at;
   });
-  noteSkew(data.serverNow);
-  me.running = data.item;
-});
+}
 
-const step = (action) => act(async (me) => {
-  if (!me.running) return;
-  const data = await apiRequest(`/api/timer/sessions/${me.running.id}/${action}`, { method: 'POST' });
-  noteSkew(data.serverNow);
-  if (action === 'pause' || action === 'resume') { me.running = data.item; return; }
-  me.running = null;
-  await load();
-});
+function step(action) {
+  const me = ui;
+  if (!me || !me.loaded || !me.running) return;
+  const session = me.running;
 
-const removeSession = (id) => act(async () => {
-  await apiRequest(`/api/timer/sessions/${id}`, { method: 'DELETE' });
-  await load();
-});
+  if (action === 'pause') {
+    if (!session.resumed_at) return;
+    session.actual_duration_seconds = cappedSeconds(session);
+    session.resumed_at = null;
+  } else if (action === 'resume') {
+    if (session.resumed_at) return;
+    session.resumed_at = isoNow();
+  } else {
+    const secs = cappedSeconds(session);
+    const done = {
+      ...session,
+      status: action === 'complete' ? 'completed' : 'cancelled',
+      actual_duration_seconds: secs,
+      resumed_at: null,
+      ended_at: isoNow(),
+    };
+    me.running = null;
+    me.items = [done, ...me.items];
+    if (action === 'complete') bumpStats(me, secs);
+    session.finished = done;
+  }
+  renderAll();
+
+  enqueue(me, async () => {
+    const data = await apiRequest(`/api/timer/sessions/${session.id}/${action}`, { method: 'POST' });
+    if (ui !== me) return;
+    // Pause/resume are already shown; only the finished row takes the server's exact values.
+    if (action === 'complete' || action === 'cancel') {
+      noteSkew(data.serverNow);
+      Object.assign(session.finished, data.item);
+      renderHistory();
+    }
+  });
+}
+
+function removeSession(id) {
+  const me = ui;
+  if (!me || !me.loaded) return;
+  me.items = me.items.filter((s) => String(s.id) !== String(id));
+  renderAll();
+  enqueue(me, async () => {
+    await apiRequest(`/api/timer/sessions/${id}`, { method: 'DELETE' });
+    await load(false, true); // refresh totals quietly
+  });
+}
+
+async function loadMore() {
+  const me = ui;
+  if (!me || me.busy) return;
+  me.busy = true;
+  renderControls();
+  try { await me.queue; await load(true); }
+  finally { if (ui === me) { me.busy = false; renderAll(); } }
+}
 
 function handleKey(e) {
   if (!ui || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -184,7 +283,7 @@ function tick() {
   if (!ui || !ui.loaded) return;
   const r = ui.running;
   // Countdown reached zero: save it as completed (the server caps it at the planned length).
-  if (r && r.resumed_at && r.mode === 'timer' && !ui.busy && elapsed(r) >= r.planned_duration_seconds) {
+  if (r && r.resumed_at && r.mode === 'timer' && elapsed(r) >= r.planned_duration_seconds) {
     step('complete');
   }
   renderRing();
@@ -280,7 +379,7 @@ function bindControls() {
   c.querySelector('#timer-history').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-delete]');
     if (btn && confirm('Delete this session?')) removeSession(btn.dataset.delete);
-    if (e.target.closest('[data-more]')) act(() => load(true));
+    if (e.target.closest('[data-more]')) loadMore();
   });
 }
 
@@ -317,7 +416,7 @@ function renderControls() {
   const c = ui.container;
   const r = ui.running;
   const main = c.querySelector('[data-action="main"]');
-  main.textContent = ui.busy ? 'Saving…' : !r ? 'Start' : r.resumed_at ? 'Pause' : 'Resume';
+  main.textContent = ui.busy ? 'Loading…' : !r ? 'Start' : r.resumed_at ? 'Pause' : 'Resume';
   main.disabled = ui.busy || !ui.loaded;
   c.querySelector('[data-action="complete"]').disabled = ui.busy || !ui.loaded || !r;
   c.querySelector('[data-action="cancel"]').disabled = ui.busy || !ui.loaded || !r;
