@@ -180,57 +180,172 @@ function getInitials(name) {
     .toUpperCase() || 'CL';
 }
 
-function toast(msg, type = 'success', label = '') {
-  const isError = type === 'error';
-  const isInfo = type === 'info';
-  const tone = isError ? 'error' : isInfo ? 'info' : 'success';
-  const duration = isError ? 4200 : 3200;
+// ---------------------------------------------------------------------------
+// Toasts ("Pulse" notifications, bottom-left). Styles: styles.css, section 12.
+// toast(message, 'success' | 'error' | 'info', optionalTitle)
+// ---------------------------------------------------------------------------
+const TOAST_LIMIT = 3;
+const TOAST_TITLES = { success: 'Success', error: 'Something went wrong', info: 'Notification' };
+const TOAST_SVG = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
+const TOAST_ICONS = {
+  success: `<svg ${TOAST_SVG}><path class="toast-draw" pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
+  error: `<svg ${TOAST_SVG}><path d="M12 7v6.5"/><path d="M12 17.2h.01"/></svg>`,
+  info: `<svg ${TOAST_SVG}><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>`,
+};
+const TOAST_CLOSE_ICON = `<svg ${TOAST_SVG}><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 
-  // Keep notification stack clean (max 3 visible at once)
-  const existing = els.toastContainer.querySelectorAll('.toast:not(.is-leaving)');
-  if (existing.length >= 3) {
-    existing[0].remove();
+// Smoothly slides the remaining toasts when one is added or removed.
+function toastFlip(container, mutate) {
+  const before = new Map([...container.children].map((n) => [n, n.getBoundingClientRect().top]));
+  mutate();
+  [...container.children].forEach((n) => {
+    if (!before.has(n) || typeof n.animate !== 'function') return;
+    const dy = before.get(n) - n.getBoundingClientRect().top;
+    if (!dy) return;
+    n.animate(
+      [{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }],
+      { duration: 280, easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)' }
+    );
+  });
+}
+
+function toast(msg, type = 'success', label = '') {
+  const container = els.toastContainer;
+  if (!container) return;
+
+  const tone = type === 'error' ? 'error' : type === 'info' ? 'info' : 'success';
+  const duration = tone === 'error' ? 5600 : tone === 'info' ? 5000 : 3600;
+  const title = label || TOAST_TITLES[tone];
+  const text = String(msg ?? '');
+  const key = `${tone}|${title}|${text}`;
+  const live = () => [...container.querySelectorAll('.toast:not(.is-leaving)')];
+
+  // The exact same toast is already showing: bump its counter instead of stacking a copy.
+  const twin = live().find((n) => n.dataset.key === key);
+  if (twin) {
+    twin._bump();
+    return;
   }
+
+  // Keep the stack tidy: the oldest one leaves when a 4th arrives.
+  const showing = live();
+  if (showing.length >= TOAST_LIMIT) showing[0]._dismiss();
 
   const el = document.createElement('div');
   el.className = `toast ${tone}`;
+  el.dataset.key = key;
   el.style.setProperty('--toast-ms', `${duration}ms`);
-  el.setAttribute('role', isError ? 'alert' : 'status');
-
-  const iconSvg = isError
-    ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
-    : isInfo
-      ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
-      : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>';
-
-  const prefix = label ? `<strong>${escapeHtml(label)}:</strong> ` : '';
+  el.setAttribute('role', tone === 'error' ? 'alert' : 'status');
   el.innerHTML = `
-    <span class="toast-icon" aria-hidden="true">${iconSvg}</span>
-    <span class="toast-msg">${prefix}${escapeHtml(msg)}</span>
-    <button type="button" class="toast-close" aria-label="Dismiss notification">&times;</button>
-    <span class="toast-progress" aria-hidden="true"></span>
+    <span class="toast-orb" aria-hidden="true">
+      <svg class="toast-ring" viewBox="0 0 44 44">
+        <circle class="toast-ring-track" cx="22" cy="22" r="19"/>
+        <circle class="toast-ring-bar" cx="22" cy="22" r="19" pathLength="1"/>
+      </svg>
+      <span class="toast-glyph">${TOAST_ICONS[tone]}</span>
+    </span>
+    <span class="toast-body">
+      <span class="toast-title"><span class="toast-title-text">${escapeHtml(title)}</span><span class="toast-count" hidden></span></span>
+      <span class="toast-msg">${escapeHtml(text)}</span>
+    </span>
+    <button type="button" class="toast-close" aria-label="Dismiss notification">${TOAST_CLOSE_ICON}</button>
   `;
 
+  const ring = el.querySelector('.toast-ring-bar');
+  const badge = el.querySelector('.toast-count');
   let timer = null;
-  const dismiss = () => {
+  let remaining = duration;
+  let startedAt = 0;
+  let count = 1;
+
+  const run = () => {
+    clearTimeout(timer);
+    startedAt = Date.now();
+    timer = setTimeout(dismiss, remaining);
+    el.classList.remove('is-paused');
+  };
+  const hold = () => {
+    if (el.classList.contains('is-paused') || el.classList.contains('is-leaving')) return;
+    clearTimeout(timer);
+    remaining -= Date.now() - startedAt;
+    el.classList.add('is-paused');
+  };
+  const release = () => {
+    if (!el.classList.contains('is-paused') || el.classList.contains('is-leaving')) return;
+    remaining = Math.max(remaining, 900);
+    run();
+  };
+  function dismiss() {
     if (el.classList.contains('is-leaving')) return;
-    if (timer) clearTimeout(timer);
+    clearTimeout(timer);
     el.classList.add('is-leaving');
-    setTimeout(() => el.remove(), 180);
+    setTimeout(() => toastFlip(container, () => el.remove()), 220);
+  }
+
+  el._dismiss = dismiss;
+  el._bump = () => {
+    count += 1;
+    badge.hidden = false;
+    badge.textContent = `×${count}`;
+    badge.classList.remove('is-bump');
+    void badge.offsetWidth;
+    badge.classList.add('is-bump');
+    remaining = duration;
+    ring.style.animation = 'none';
+    void ring.offsetWidth;
+    ring.style.animation = '';
+    if (!el.classList.contains('is-paused')) run();
   };
 
   el.querySelector('.toast-close').addEventListener('click', dismiss);
-  el.addEventListener('mouseenter', () => {
-    if (timer) clearTimeout(timer);
-    el.classList.add('is-paused');
-  });
-  el.addEventListener('mouseleave', () => {
-    el.classList.remove('is-paused');
-    timer = setTimeout(dismiss, 1400);
-  });
 
-  els.toastContainer.appendChild(el);
-  timer = setTimeout(dismiss, duration);
+  // Mouse hover or keyboard focus pauses the countdown.
+  el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hold(); });
+  el.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') release(); });
+  el.addEventListener('focusin', hold);
+  el.addEventListener('focusout', release);
+
+  // Swipe left to dismiss (mouse drag or touch).
+  let startX = 0;
+  let dx = 0;
+  let swiping = false;
+  el.addEventListener('pointerdown', (e) => {
+    if ((e.button !== undefined && e.button > 0) || e.target.closest('.toast-close')) return;
+    startX = e.clientX;
+    dx = 0;
+    swiping = true;
+    el.setPointerCapture(e.pointerId);
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!swiping) return;
+    dx = Math.min(0, e.clientX - startX);
+    if (dx < -4) {
+      hold();
+      el.classList.add('is-swiping');
+    }
+    el.style.transform = `translateX(${dx}px)`;
+    el.style.opacity = String(1 - Math.min(1, Math.abs(dx) / 240));
+  });
+  const endSwipe = (e) => {
+    if (!swiping) return;
+    swiping = false;
+    el.classList.remove('is-swiping');
+    if (dx < -80) {
+      el.style.transition = 'transform 0.2s ease, opacity 0.2s ease';
+      el.style.transform = 'translateX(-110%)';
+      el.style.opacity = '0';
+      dismiss();
+      return;
+    }
+    el.style.transform = '';
+    el.style.opacity = '';
+    if (!(e.pointerType === 'mouse' && el.matches(':hover'))) release();
+  };
+  el.addEventListener('pointerup', endSwipe);
+  el.addEventListener('pointercancel', endSwipe);
+
+  toastFlip(container, () => container.appendChild(el));
+  run();
 }
 
 async function withBusyButton(btn, busyText, task) {
