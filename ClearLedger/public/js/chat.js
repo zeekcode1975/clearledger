@@ -1810,6 +1810,57 @@ export function createChat(root, user, opts = {}) {
     renderBars();
   }
 
+  async function sendEditedImage(rawFile) {
+    if (!chat.partner || !rawFile) throw new Error('No active conversation.');
+    const partner = chat.partner;
+    const ext = (rawFile.name.split('.').pop() || '').toLowerCase();
+    const detectedMime = FILE_TYPES[ext] || (rawFile.type && rawFile.type.startsWith('image/') ? rawFile.type : 'image/png');
+
+    let finalFile = rawFile;
+    let finalMime = detectedMime;
+    let compressed = false;
+
+    if (detectedMime.startsWith('image/') && rawFile.size > FILE_MAX) {
+      const res = await compressImageIfNeeded(rawFile, detectedMime);
+      finalFile = res.file;
+      finalMime = res.mimeType;
+      compressed = res.compressed;
+    }
+    if (finalFile.size > FILE_MAX) {
+      throw new Error('That image is too big. The limit is 1 MB.');
+    }
+
+    const base64 = await readFileAsBase64(finalFile);
+    const previewUrl = URL.createObjectURL(finalFile);
+    const pending = {
+      key: `p_${++pendingSeq}`,
+      to_id: partner.id,
+      partner,
+      body: '',
+      afterId: chat.lastId,
+      id: null,
+      failed: false,
+      error: '',
+      record: null,
+      file: {
+        name: finalFile.name,
+        type: finalMime,
+        size: finalFile.size,
+        data: base64,
+        previewUrl,
+        compressed,
+      },
+      replyTo: null,
+    };
+
+    chat.pending.push(pending);
+    chat.stick = true;
+    renderMessages();
+    const log = $('#chat-log');
+    if (log) log.scrollTop = log.scrollHeight;
+    await dispatchPending(pending, partner);
+  }
+
   function pastedImage(e) {
     const clip = e.clipboardData;
     if (!clip || !clip.items) return null;
@@ -1892,7 +1943,9 @@ export function createChat(root, user, opts = {}) {
         if (imageLink && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
           e.preventDefault();
           const img = imageLink.querySelector('img');
-          openImageViewer(imageLink.getAttribute('href'), img ? img.alt : '', imageLink);
+          openImageViewer(imageLink.getAttribute('href'), img ? img.alt : '', imageLink, {
+            onSend: (file) => sendEditedImage(file),
+          });
           return;
         }
 
