@@ -9,7 +9,7 @@
 //   • Undo (Ctrl/Cmd+Z), Revert to original
 //   • Save / download (original, or the edited copy as PNG / JPG / WebP)
 //   • Copy image to clipboard
-//   • Send edited image directly to chat after finishing edits
+//   • Send edited image directly to chat
 // Edits never touch the original message; they only affect what you save/send.
 // Styles live in /css/image-viewer.css.
 // ============================================================================
@@ -152,7 +152,8 @@ export function openImageViewer(url, name, opener, options = {}) {
           <option value="orig">Original format</option><option value="image/png">PNG</option>
           <option value="image/jpeg">JPG</option><option value="image/webp">WebP</option>
         </select>
-        <button type="button" class="iv-pill iv-pill-primary" data-act="edit-done">${svg('check')}<span>Done</span></button>
+        <button type="button" class="iv-pill iv-pill-primary" data-act="send">${svg('send')}<span>Send</span></button>
+        <button type="button" class="iv-pill" data-act="edit-done">Done</button>
       </div>
     </div>
     <div class="iv-send-bar" hidden>
@@ -169,7 +170,6 @@ export function openImageViewer(url, name, opener, options = {}) {
   const cropEl = $('.iv-crop');
   const tools = $('.iv-tools');
   const sendBar = $('.iv-send-bar');
-  const sendBtn = $('.iv-send-btn');
   const zoomLabel = $('.iv-zoom-label');
   const undoBtn = $('[data-act="undo"]');
   const revertBtn = $('[data-act="revert"]');
@@ -320,9 +320,9 @@ export function openImageViewer(url, name, opener, options = {}) {
 
   // -------------------------------------------------------------- History
   function syncSendUi() {
-    const show = edited && tools.hidden;
-    sendBar.hidden = !show;
-    root.classList.toggle('has-send', show);
+    const showFloating = edited && tools.hidden;
+    sendBar.hidden = !showFloating;
+    root.classList.toggle('has-send', showFloating);
   }
 
   function syncHistoryUi() {
@@ -787,9 +787,14 @@ export function openImageViewer(url, name, opener, options = {}) {
     const pick = $('[data-format]')?.value || 'orig';
     let type = pick === 'orig' ? mime : pick;
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(type)) type = 'image/png';
+    if (!usingCanvas && blob) {
+      const filename = /\.[a-z0-9]{2,5}$/i.test(title) ? title : `${baseName}.${extFor(mime)}`;
+      const file = new File([blob], filename, { type: blob.type || type, lastModified: Date.now() });
+      return { blob, file, filename, mime: blob.type || type };
+    }
     const out = await canvasBlob(type, 0.92);
     if (!out) return null;
-    const filename = `${baseName}-edited.${extFor(type)}`;
+    const filename = `${baseName}${edited ? '-edited' : ''}.${extFor(type)}`;
     const file = new File([out], filename, { type, lastModified: Date.now() });
     return { blob: out, file, filename, mime: type };
   }
@@ -826,12 +831,15 @@ export function openImageViewer(url, name, opener, options = {}) {
   }
 
   async function sendImage() {
-    if (sending || !usingCanvas) return;
+    if (sending) return;
+    const sendBtns = $$('[data-act="send"]');
     sending = true;
-    sendBtn.disabled = true;
-    sendBtn.setAttribute('aria-busy', 'true');
-    const label = sendBtn.querySelector('span');
-    if (label) label.textContent = 'Sending…';
+    sendBtns.forEach((btn) => {
+      btn.disabled = true;
+      btn.setAttribute('aria-busy', 'true');
+      const label = btn.querySelector('span');
+      if (label) label.textContent = 'Sending…';
+    });
 
     try {
       const result = await exportEditedImage();
@@ -853,14 +861,16 @@ export function openImageViewer(url, name, opener, options = {}) {
       closeImageViewer(true);
       if (openerEl && openerEl.isConnected) openerEl.focus({ preventScroll: true });
     } catch {
-      toast('Could not send the edited image.');
+      toast('Could not send the image.');
     } finally {
       sending = false;
-      if (sendBtn.isConnected) {
-        sendBtn.disabled = false;
-        sendBtn.removeAttribute('aria-busy');
+      sendBtns.forEach((btn) => {
+        if (!btn.isConnected) return;
+        btn.disabled = false;
+        btn.removeAttribute('aria-busy');
+        const label = btn.querySelector('span');
         if (label) label.textContent = 'Send';
-      }
+      });
     }
   }
 
