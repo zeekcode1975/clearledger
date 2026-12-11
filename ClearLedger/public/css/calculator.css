@@ -3,10 +3,16 @@
    Mirrors the Quick Chat launcher (chat.css, section 8): same size, margin,
    colors, icon style, corner snapping, and the same morph animation — the
    round button grows into the panel and shrinks back.
+   The open panel is laid out at one fixed base size (--calcx-bw x --calcx-bh) and
+   scaled as a whole with --calcx-s (set by calculator.js), so resizing never breaks
+   the keys or digits. Max scale 1.2 = 384 px wide, the Windows 11 calculator size.
    ============================================================================ */
 .calc.calcx {
-  --calcx-w: min(320px, calc(100vw - 40px));
-  --calcx-h: 468px;
+  --calcx-bw: min(320px, calc(100vw - 40px));
+  --calcx-bh: 480px;
+  --calcx-s: 1;
+  --calcx-w: calc(var(--calcx-bw) * var(--calcx-s));
+  --calcx-h: calc(var(--calcx-bh) * var(--calcx-s));
   --calcx-ease: cubic-bezier(0.22, 0.9, 0.3, 1);
   position: fixed; top: auto; bottom: var(--calc-bottom, 20px);
   width: 54px; height: 54px;
@@ -59,6 +65,7 @@ body:has(#app-shell.hidden) .calc.calcx { display: none; }
 }
 .calc.calcx.dragging .calcx-card { box-shadow: 0 14px 34px rgba(15, 23, 42, 0.34); cursor: grabbing; }
 /* Dragging the open panel: follow the pointer exactly, then ease into the corner. */
+.calc.calcx.panel-resizing .calcx-card,
 .calc.calcx.panel-dragging .calcx-card { transition: none; box-shadow: 0 24px 56px rgba(15, 23, 42, 0.4), var(--glass-edge); }
 
 .calcx .calcx-launch {
@@ -76,14 +83,13 @@ body:has(#app-shell.hidden) .calc.calcx { display: none; }
 .calc.calcx.is-open .calcx-launch { opacity: 0; transform: scale(0.7); pointer-events: none; }
 
 .calcx .calcx-panel {
-  position: absolute; bottom: 0;
-  width: var(--calcx-w); height: var(--calcx-h);
+  position: absolute; top: 0; left: 0;
+  width: var(--calcx-bw); height: var(--calcx-bh);
+  transform: scale(var(--calcx-s)); transform-origin: 0 0;
   display: flex; flex-direction: column;
   opacity: 0; visibility: hidden;
   transition: opacity 0.1s ease, visibility 0s linear 0.32s;
 }
-.calc.calcx.right .calcx-panel { right: 0; }
-.calc.calcx.left .calcx-panel { left: 0; }
 .calc.calcx.is-open .calcx-panel {
   opacity: 1; visibility: visible;
   transition: opacity 0.2s ease 0.12s, visibility 0s;
@@ -126,9 +132,14 @@ body:has(#app-shell.hidden) .calc.calcx { display: none; }
 .calc-display::-webkit-scrollbar { display: none; }
 .calc-display.is-error { color: var(--crimson, #be123c); font-size: 26px; }
 
-.calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 14px; }
+.calc-screen { flex: none; }
+.calc-grid {
+  flex: 1 1 auto; min-height: 0;
+  display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(5, minmax(0, 1fr));
+  gap: 8px; padding: 14px;
+}
 .calc-btn {
-  height: 52px; padding: 0; border: 0; border-radius: 12px;
+  min-height: 0; padding: 0; border: 0; border-radius: 12px;
   display: grid; place-items: center;
   background: var(--bg-subtle, rgba(127, 127, 127, 0.1)); color: var(--text-primary);
   font: 500 18px/1 var(--font-sans, inherit); cursor: pointer;
@@ -145,6 +156,49 @@ body:has(#app-shell.hidden) .calc.calcx { display: none; }
 .calc-btn.equal:hover { background: var(--accent-hover, var(--accent)); }
 .calc-btn.wide { grid-column: span 2; }
 .calc-btn .calc-icon { width: 20px; height: 20px; pointer-events: none; }
+
+/* ---------- History (Windows 11 style) ---------- */
+.calcx .calcx-bar-actions { gap: 0; }
+.calc-history { display: none; flex: 1 1 auto; min-height: 0; flex-direction: column; }
+.calc.calcx.is-history .calc-grid { display: none; }
+.calc.calcx.is-history .calc-history { display: flex; }
+.calc-history-head {
+  flex: none; display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 10px 4px 18px; color: var(--text-muted); font-size: 13px;
+}
+.calc-history-head strong { font-weight: 700; color: var(--text-primary); }
+.calc-history-list {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 2px; padding: 0 10px 12px;
+}
+.calc-history-item {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
+  width: 100%; margin: 0; padding: 8px 10px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--text-primary); text-align: right; cursor: pointer;
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+.calc-history-item:hover { background: var(--hover-bg); }
+.calc-history-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.calc-history-expr { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--text-muted, #6b7280); }
+.calc-history-result { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 22px; font-weight: 500; letter-spacing: -0.5px; }
+.calc-history-empty { margin: 18px 10px; text-align: left; color: var(--text-muted); font-size: 14px; }
+.calcx .calcx-icon-btn:disabled { opacity: 0.4; cursor: default; pointer-events: none; }
+.calcx .calcx-history-btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+
+/* ---------- Resize grip (bottom-right corner of the open calculator) ---------- */
+.calcx .calcx-resize {
+  position: absolute; right: 2px; bottom: 2px; z-index: 2;
+  width: 22px; height: 22px; padding: 0; margin: 0;
+  display: grid; place-items: center;
+  border: 0; border-radius: 8px; background: transparent; color: var(--text-muted);
+  cursor: nwse-resize; touch-action: none; user-select: none; -webkit-user-select: none;
+  opacity: 0; pointer-events: none; transition: opacity 0.2s ease, background-color 0.15s ease;
+}
+.calcx .calcx-resize .calc-icon { width: 14px; height: 14px; pointer-events: none; }
+.calc.calcx.is-open .calcx-resize { opacity: 0.6; pointer-events: auto; transition: opacity 0.2s ease 0.15s, background-color 0.15s ease; }
+.calc.calcx.is-open .calcx-resize:hover,
+.calc.calcx.panel-resizing .calcx-resize { opacity: 1; background: var(--hover-bg); }
+.calcx .calcx-resize:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; opacity: 1; }
 
 @media (prefers-reduced-motion: reduce) {
   .calc.calcx, .calcx .calcx-card, .calcx .calcx-launch, .calcx .calcx-panel { transition: none; }
