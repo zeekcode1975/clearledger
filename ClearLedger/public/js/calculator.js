@@ -4,6 +4,9 @@
 // icon, pointer-event dragging, corner snapping, and the same morph animation
 // (the round button grows into the panel and shrinks back). If Quick Chat sits
 // in the same corner, the calculator stacks directly above it.
+// The open calculator can be dragged anywhere (top bar), resized with the corner grip
+// (everything scales together, up to the Windows 11 calculator size) and keeps a
+// history of calculations like the Windows 11 calculator.
 // Styles live in /css/calculator.css.
 // ============================================================================
 (function initCalculator() {
@@ -18,11 +21,19 @@
   const EDGE = 16;
   const DRAG_THRESHOLD = 6;
   const SNAP_MS = 260;
+  const SCALE_KEY = 'cl_calc_scale';
+  const HISTORY_KEY = 'cl_calc_history';
+  const MIN_SCALE = 0.75;
+  const MAX_SCALE = 1.2;     // 1.2 x 320 px = 384 px wide: the size of the Windows 11 calculator
+  const HISTORY_MAX = 100;
 
   // Same icon attributes as Quick Chat (white line icon, currentColor).
   const ICON_ATTRS = 'class="calc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
   const CALC_ICON = `<svg ${ICON_ATTRS}><rect x="5" y="3" width="14" height="18" rx="2.5" /><path d="M8.5 7.5h7" /><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01M8.5 18h.01M12 18h.01M15.5 18h.01" /></svg>`;
   const CLOSE_ICON = `<svg ${ICON_ATTRS}><path d="M6 6l12 12M18 6L6 18" /></svg>`;
+  const HISTORY_ICON = `<svg ${ICON_ATTRS}><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 7.5V12l3 2" /></svg>`;
+  const TRASH_ICON = `<svg ${ICON_ATTRS}><path d="M4 7h16" /><path d="M10 11v6M14 11v6" /><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" /><path d="M9 7V4h6v3" /></svg>`;
+  const GRIP_ICON = `<svg ${ICON_ATTRS}><path d="M19 9l-10 10M19 15l-4 4" /></svg>`;
   const DEL_ICON = `<svg ${ICON_ATTRS}><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z" /><path d="M16 9.5l-5 5M11 9.5l5 5" /></svg>`;
 
   // ---------------------------------------------------------------- DOM
@@ -35,6 +46,7 @@
         <header class="calcx-bar" title="Drag to move">
           <strong>Calculator</strong>
           <div class="calcx-bar-actions">
+            <button type="button" class="calcx-icon-btn calcx-history-btn" title="History" aria-label="History" aria-pressed="false">${HISTORY_ICON}</button>
             <button type="button" class="calcx-icon-btn calcx-close" title="Close" aria-label="Close calculator">${CLOSE_ICON}</button>
           </div>
         </header>
@@ -64,8 +76,16 @@
             <button type="button" class="calc-btn" data-key="." aria-label="Decimal point">.</button>
             <button type="button" class="calc-btn equal" data-key="=" aria-label="Equals">=</button>
           </div>
+          <div class="calc-history" hidden>
+            <div class="calc-history-head">
+              <strong>History</strong>
+              <button type="button" class="calcx-icon-btn calc-history-clear" title="Clear history" aria-label="Clear history">${TRASH_ICON}</button>
+            </div>
+            <div class="calc-history-list"></div>
+          </div>
         </div>
       </section>
+      <button type="button" class="calcx-resize" title="Drag to resize (double-click to reset)" aria-label="Resize calculator" inert>${GRIP_ICON}</button>
     </div>`;
   document.body.appendChild(el);
 
@@ -74,13 +94,24 @@
   const popup = panel;
   const exprEl = el.querySelector('#calc-expr');
   const displayEl = el.querySelector('#calc-display');
+  const historyBtn = el.querySelector('.calcx-history-btn');
+  const historyPane = el.querySelector('.calc-history');
+  const historyList = el.querySelector('.calc-history-list');
+  const historyClear = el.querySelector('.calc-history-clear');
+  const grip = el.querySelector('.calcx-resize');
 
   // ------------------------------------------------------- Corner / layout
   let corner = 'right';
   let isOpen = false;
   let snapTimer = null;
   let dragging = false;
+  let userScale = 1;          // the size the person chose (saved)
+  let effScale = 1;           // the size actually shown (never bigger than the screen allows)
 
+  try {
+    const saved = parseFloat(localStorage.getItem(SCALE_KEY));
+    if (Number.isFinite(saved)) userScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, saved));
+  } catch { /* storage blocked */ }
   try { corner = localStorage.getItem(CORNER_KEY) === 'left' ? 'left' : 'right'; } catch { /* storage blocked */ }
 
   function getQuickChat() {
@@ -115,7 +146,7 @@
     el.inert = covered;
     if (covered && isOpen) setOpen(false);
     if (isOpen) {
-      fitPanelHeight();
+      fitPanelScale();
       applyPanelTarget();
       if (overlapsQuickChat(qc)) setOpen(false);
     }
@@ -127,15 +158,14 @@
     layout();
   }
 
-  // The panel is as tall as its content, capped to the space above the button.
-  function fitPanelHeight() {
-    const prev = panel.style.height;
-    panel.style.height = 'auto';
-    const natural = panel.offsetHeight;
-    panel.style.height = prev;
-    const room = el.getBoundingClientRect().bottom - EDGE;
-    const cap = window.innerHeight - MARGIN * 2;
-    el.style.setProperty('--calcx-h', `${Math.max(240, Math.min(natural, room, cap))}px`);
+  // The whole calculator is laid out at one fixed base size and scaled as a unit, so the
+  // keys and digits always keep their proportions. It never grows past the screen.
+  function fitPanelScale() {
+    const bw = panel.offsetWidth || 320;
+    const bh = panel.offsetHeight || 480;
+    const screenMax = Math.min((window.innerWidth - EDGE * 2) / bw, (window.innerHeight - EDGE * 2) / bh);
+    effScale = Math.max(0.3, Math.min(userScale, MAX_SCALE, screenMax));
+    el.style.setProperty('--calcx-s', effScale.toFixed(4));
   }
 
   function applyOpenState() {
@@ -144,6 +174,7 @@
     launch.setAttribute('aria-label', isOpen ? 'Calculator open' : 'Open calculator');
     launch.inert = isOpen;
     panel.inert = !isOpen;
+    grip.inert = !isOpen;
   }
 
   function setOpen(open) {
@@ -154,7 +185,8 @@
     panelDrag = null;
     el.classList.remove('panel-dragging');
     setPanelOffset(0, 0);
-    if (open) fitPanelHeight();
+    if (!open) setHistoryOpen(false);
+    if (open) { fitPanelScale(); applyPanelTarget(); }
     applyOpenState();
     if (open) el.querySelector('.calcx-close').focus({ preventScroll: true });
   }
@@ -181,14 +213,14 @@
   // Where the open card sits before any translate (anchored to the button's corner).
   function panelBase() {
     const c = el.getBoundingClientRect();
-    const w = panel.offsetWidth;
-    const h = panel.offsetHeight;
+    const w = panel.offsetWidth * effScale;
+    const h = panel.offsetHeight * effScale;
     return { left: corner === 'left' ? c.left : c.right - w, top: c.bottom - h, w, h };
   }
 
   // Keeps the dragged panel fully on screen (used after a drop, on resize and on layout changes).
   function applyPanelTarget() {
-    if (!isOpen || !panelPos) return;
+    if (!isOpen) return;
     const b = panelBase();
     const left = Math.min(Math.max(b.left + panelOff.x, 0), Math.max(0, window.innerWidth - b.w));
     const top = Math.min(Math.max(b.top + panelOff.y, 0), Math.max(0, window.innerHeight - b.h));
@@ -246,6 +278,70 @@
 
   bar.addEventListener('pointerup', finishPanelDrag);
   bar.addEventListener('pointercancel', finishPanelDrag);
+
+  // ------------------------------------------------------------ Resizing (open state)
+  // Drag the corner grip to scale the whole calculator. The top-left corner stays put.
+  let resize = null;
+
+  function setScale(next, anchor) {
+    userScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, next));
+    fitPanelScale();
+    if (anchor) {
+      const nb = panelBase();
+      setPanelOffset(anchor.left - nb.left, anchor.top - nb.top);
+    }
+    applyPanelTarget();
+  }
+
+  function saveScale() {
+    try { localStorage.setItem(SCALE_KEY, String(Number(userScale.toFixed(3)))); } catch { /* storage blocked */ }
+  }
+
+  grip.addEventListener('pointerdown', (e) => {
+    if (!isOpen) return;
+    if (e.button !== undefined && e.button > 0) return;
+    e.preventDefault();
+    const b = panelBase();
+    resize = { x: e.clientX, y: e.clientY, scale: effScale, left: b.left + panelOff.x, top: b.top + panelOff.y };
+    el.classList.add('panel-resizing');
+    grip.setPointerCapture(e.pointerId);
+  });
+
+  grip.addEventListener('pointermove', (e) => {
+    if (!resize) return;
+    const bw = panel.offsetWidth || 320;
+    const bh = panel.offsetHeight || 480;
+    const diagonal = ((e.clientX - resize.x) / bw + (e.clientY - resize.y) / bh) / 2;
+    setScale(resize.scale + diagonal, resize);
+  });
+
+  function finishResize() {
+    if (!resize) return;
+    resize = null;
+    el.classList.remove('panel-resizing');
+    panelPos = true;
+    saveScale();
+  }
+
+  grip.addEventListener('pointerup', finishResize);
+  grip.addEventListener('pointercancel', finishResize);
+
+  grip.addEventListener('dblclick', () => {
+    const b = panelBase();
+    setScale(1, { left: b.left + panelOff.x, top: b.top + panelOff.y });
+    saveScale();
+  });
+
+  // Keyboard: arrow keys resize while the grip is focused.
+  grip.addEventListener('keydown', (e) => {
+    const grow = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 0.05 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -0.05 : 0;
+    if (!grow) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const b = panelBase();
+    setScale(userScale + grow, { left: b.left + panelOff.x, top: b.top + panelOff.y });
+    saveScale();
+  });
 
   // ---------------------------------------------------------------- Dragging
   let start = null;
@@ -353,7 +449,7 @@
     watchQuickChat();
     if (!dragging && !snapTimer) layout();
   });
-  window.addEventListener('resize', () => { if (isOpen) { fitPanelHeight(); applyPanelTarget(); } });
+  window.addEventListener('resize', () => { if (isOpen) { fitPanelScale(); applyPanelTarget(); } });
   watchQuickChat();
   layout();
 
@@ -417,6 +513,94 @@
 
   const PRETTY = { '*': '×', '/': '÷', '-': '−' };
   const prettify = (s) => s.replace(/[*/-]/g, (c) => PRETTY[c]);
+  // "17×2" -> "17 × 2" for the line above the result and for the history.
+  const spaced = (s) => s.replace(/([0-9%])([×÷−+])/g, '$1 $2 ');
+
+  // ------------------------------------------------------------------ History
+  // Every "=" is saved (newest first) so continued calculations stay in the list, like the
+  // Windows 11 calculator. The trash button clears it. Saved in this browser.
+  let history = [];
+  let historyOpen = false;
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(HISTORY_KEY));
+    if (Array.isArray(saved)) {
+      history = saved
+        .filter((h) => h && typeof h.e === 'string' && typeof h.r === 'string')
+        .slice(0, HISTORY_MAX);
+    }
+  } catch { /* storage blocked or corrupted: start empty */ }
+
+  function saveHistory() {
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch { /* storage blocked */ }
+  }
+
+  function renderHistory() {
+    historyList.textContent = '';
+    historyClear.disabled = history.length === 0;
+    if (!history.length) {
+      const empty = document.createElement('p');
+      empty.className = 'calc-history-empty';
+      empty.textContent = 'There\u2019s no history yet';
+      historyList.appendChild(empty);
+      return;
+    }
+    history.forEach((item, index) => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'calc-history-item';
+      row.dataset.index = String(index);
+      row.title = 'Use this result';
+      const exprLine = document.createElement('span');
+      exprLine.className = 'calc-history-expr';
+      exprLine.textContent = `${item.e} =`;
+      const resultLine = document.createElement('span');
+      resultLine.className = 'calc-history-result';
+      resultLine.textContent = item.r;
+      row.append(exprLine, resultLine);
+      historyList.appendChild(row);
+    });
+  }
+
+  function setHistoryOpen(open) {
+    historyOpen = open;
+    el.classList.toggle('is-history', open);
+    historyPane.hidden = !open;
+    historyBtn.setAttribute('aria-pressed', String(open));
+    historyBtn.title = open ? 'Back to calculator' : 'History';
+    if (open) {
+      renderHistory();
+      historyList.scrollTop = 0;
+    }
+  }
+
+  function addHistory(expression, result) {
+    history.unshift({ e: expression, r: result });
+    if (history.length > HISTORY_MAX) history.length = HISTORY_MAX;
+    saveHistory();
+    if (historyOpen) renderHistory();
+  }
+
+  historyBtn.addEventListener('click', () => setHistoryOpen(!historyOpen));
+
+  historyClear.addEventListener('click', () => {
+    history = [];
+    saveHistory();
+    renderHistory();
+  });
+
+  historyList.addEventListener('click', (e) => {
+    const row = e.target.closest('.calc-history-item');
+    const item = row ? history[Number(row.dataset.index)] : null;
+    if (!item) return;
+    // Load the saved result so the person can keep calculating from it.
+    expr = item.r;
+    errored = false;
+    justEvaluated = true;
+    exprEl.textContent = `${item.e} =`;
+    setHistoryOpen(false);
+    render();
+  });
 
   // ------------------------------------------------------------- Calculator UI
   let expr = '';
@@ -457,9 +641,11 @@
       if (!toEval) return render();
       try {
         const result = formatResult(evaluate(toEval));
-        exprEl.textContent = `${prettify(toEval)} =`;
+        const shown = spaced(prettify(toEval));
+        exprEl.textContent = `${shown} =`;
         expr = result;
         justEvaluated = true;
+        addHistory(shown, result);
       } catch {
         errored = true;
         expr = '';
@@ -514,14 +700,16 @@
     const typing = t instanceof Element && (t.closest('input, textarea, select, [contenteditable="true"]'));
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     // A focused calculator button handles Enter/Space itself via click.
-    if (t instanceof Element && t.closest('.calc-btn, .calcx-launch, .calcx-icon-btn') && (e.key === 'Enter' || e.key === ' ')) return;
+    if (t instanceof Element && t.closest('.calc-btn, .calcx-launch, .calcx-icon-btn, .calc-history-item, .calcx-resize') && (e.key === 'Enter' || e.key === ' ')) return;
 
     const key = KEY_MAP[e.key] ?? e.key;
     if (/^[0-9.%+\-*/]$/.test(key) || key === '=' || key === 'DEL' || key === 'AC') {
       e.preventDefault();
+      if (historyOpen) setHistoryOpen(false);
       press(key);
     }
   });
 
   render();
+  renderHistory();
 })();
