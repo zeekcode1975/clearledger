@@ -426,6 +426,8 @@ export function createChat(root, user, opts = {}) {
     loadingFriends: !memory.loaded,
     loadingRequests: !memory.loaded,
     loadingMessages: false,
+    // Full page on desktop: while the chat list loads, the conversation pane shows the loading skeleton.
+    startingUp: layout === 'page' && window.innerWidth > 820 && !memory.threads.length,
     threadsError: '',
     messagesError: '',
     partner: null,
@@ -464,6 +466,7 @@ export function createChat(root, user, opts = {}) {
   let searchTimer = null;
   let pendingSeq = 0;
   let dragDepth = 0;
+  let autoOpenedId = null; // set while the open conversation was chosen automatically (the latest one)
 
   const isMounted = () => !closed && root.isConnected && frame !== null && $('#chat-root') === frame;
   const isActiveNow = () => !closed && !paused && root.isConnected && (!opts.isActive || opts.isActive());
@@ -932,7 +935,9 @@ export function createChat(root, user, opts = {}) {
     if (!isMounted()) return;
     const log = $('#chat-log');
     if (!chat.partner) {
-      log.innerHTML = emptyHTML('Select a conversation', 'Pick someone from the list, or add a friend to start chatting.');
+      log.innerHTML = chat.startingUp
+        ? messagesSkeletonHTML()
+        : emptyHTML('Select a conversation', 'Pick someone from the list, or add a friend to start chatting.');
       updateJumpPill();
       return;
     }
@@ -1352,8 +1357,9 @@ export function createChat(root, user, opts = {}) {
   }
 
   // ---- Actions -------------------------------------------------------------
-  async function openConversation(person) {
+  async function openConversation(person, auto = false) {
     if (!person) return;
+    autoOpenedId = auto ? person.id : null;
     if (chat.partner) chat.drafts[chat.partner.id] = $('#chat-input').value;
     revokePendingPreview(chat.file);
     Object.assign(chat, {
@@ -2201,11 +2207,24 @@ export function createChat(root, user, opts = {}) {
   }
 
   // Threads arrive newest-first, so the first one holds the latest message.
-  // Skipped on phones (the list is the home screen there) and whenever a conversation is already open.
+  // Phones keep the list as the home screen. A conversation the person picked themselves is
+  // never replaced; one opened automatically from older (cached) data is swapped for the real latest.
   function openLatestConversation() {
-    if (layout !== 'page' || chat.partner || !isMounted()) return;
-    if (window.innerWidth <= 820 || !chat.threads.length) return;
-    openConversation(chat.threads[0]).catch(() => {});
+    chat.startingUp = false;
+    if (layout !== 'page' || !isMounted()) return;
+    const latest = chat.threads[0];
+    if (window.innerWidth <= 820 || !latest) {
+      if (!chat.partner) renderMessages();
+      return;
+    }
+    if (chat.partner && chat.partner.id !== autoOpenedId) return;
+    if (chat.partner && chat.partner.id === latest.id) return;
+    openConversation(latest, true).catch(() => {});
+  }
+
+  // Chats already loaded earlier this visit: open the newest one instantly (refreshed below).
+  if (layout === 'page' && window.innerWidth > 820 && !chat.partner && chat.threads.length) {
+    openConversation(chat.threads[0], true).catch(() => {});
   }
 
   (async function firstLoad() {
@@ -2221,7 +2240,8 @@ export function createChat(root, user, opts = {}) {
         chat.loadingFriends = false;
         chat.loadingRequests = false;
         chat.threadsError = err.message || 'Check your connection and try again.';
-        if (isMounted()) renderThreads();
+        chat.startingUp = false;
+        if (isMounted()) { renderThreads(); if (!chat.partner) renderMessages(); }
         return;
       }
       await wait(1000 * attempt);
