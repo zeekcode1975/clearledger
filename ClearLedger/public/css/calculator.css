@@ -1,0 +1,51 @@
+/* Floating Calculator Widget - Quick Chat Style */
+.calc-fab {
+    position: fixed; bottom: 40px; right: 24px;
+    width: 56px; height: 56px; border-radius: 50%;
+    background: var(--accent, #d97706); color: white;
+    border: 1px solid rgba(255,255,255,0.1);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.2);
+    cursor: grab; z-index: 9999; display: flex;
+    align-items: center; justify-content: center;
+    font-size: 24px; transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), left 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), right 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+    user-select: none; touch-action: none;
+}
+.calc-fab:active { cursor: grabbing; transform: scale(0.95); }
+.calc-fab.dragging { transition: none; }
+
+.calc-popup {
+    position: fixed; width: 320px;
+    background: var(--bg-surface, rgba(30, 30, 30, 0.85));
+    backdrop-filter: blur(16px) saturate(1.5); -webkit-backdrop-filter: blur(16px) saturate(1.5);
+    border: 1px solid var(--border, rgba(255,255,255,0.08));
+    border-radius: 20px; box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+    z-index: 9998; overflow: hidden; display: flex; flex-direction: column;
+    transition: opacity 0.2s, transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transform-origin: bottom right; opacity: 1; transform: scale(1);
+}
+.calc-popup.hidden { opacity: 0; transform: scale(0.95); pointer-events: none; }
+
+.calc-display {
+    padding: 24px 20px 16px; text-align: right; font-size: 36px;
+    color: var(--text-primary, #fff); border-bottom: 1px solid var(--border, rgba(255,255,255,0.05));
+    font-family: var(--font-mono, monospace); font-weight: 500;
+    overflow-x: auto; min-height: 80px; display: flex; align-items: flex-end; justify-content: flex-end;
+    letter-spacing: -1px;
+}
+
+.calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 16px; }
+.calc-btn {
+    padding: 16px; font-size: 18px; font-weight: 500;
+    background: rgba(255,255,255,0.03); color: var(--text-primary, #fff);
+    border: none; border-radius: 12px; cursor: pointer;
+    font-family: inherit; transition: background 0.15s, transform 0.1s;
+}
+.calc-btn:hover { background: rgba(255,255,255,0.08); }
+.calc-btn:active { transform: scale(0.96); }
+.calc-btn.op { color: var(--accent, #d97706); font-weight: 600; background: transparent; }
+.calc-btn.op:hover { background: var(--accent-soft, rgba(217, 119, 6, 0.1)); }
+.calc-btn.equal { 
+    background: var(--accent, #d97706); color: white; 
+    box-shadow: 0 4px 12px rgba(217, 119, 6, 0.3); 
+}
+.calc-btn.equal:hover { background: var(--accent-hover, #b45309); }
