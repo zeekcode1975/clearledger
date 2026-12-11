@@ -892,7 +892,7 @@ export function createChat(root, user, opts = {}) {
       if ((m.body || '') !== (p.body || '')) return false;
       if (p.file) return Boolean(m.file && m.file.name === p.file.name);
       if (p.record) {
-        const rec = parseRecord(m.attachment);
+        const rec = parseJson(m.attachment);
         return Boolean(rec && rec.kind === p.record.kind && rec.title === p.record.title && Number(rec.amount) === Number(p.record.amount));
       }
       return Boolean(p.body);
@@ -1689,7 +1689,7 @@ export function createChat(root, user, opts = {}) {
       anchor: btn,
       onSelect: (gif) => {
         $('#chat-gif-btn')?.classList.remove('on');
-        sendGif(gif).catch(fail);
+        sendGif(gif).catch((err) => notify(err?.message || 'Failed to send GIF.'));
       },
       onClose: () => {
         $('#chat-gif-btn')?.classList.remove('on');

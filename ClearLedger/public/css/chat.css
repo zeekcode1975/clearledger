@@ -1375,3 +1375,34 @@ body:has(.sidebar.open) .qc.qcx { display: none; }
   min-width: 200px;
   min-height: 100px;
 }
+
+/* =========================================
+   FIX FOR THE GIANT WEIRD SPACE
+   ========================================= */
+.chat-gif-wrap {
+    display: inline-block !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    border-radius: 12px;
+}
+
+.chat-img-link {
+    display: block !important;
+    max-width: 100% !important;
+}
+
+.chat-img {
+    display: block !important;
+    max-width: 260px !important;
+    max-height: 260px !important;
+    width: auto !important;
+    height: auto !important;
+    object-fit: contain !important;
+    border-radius: 12px;
+}
+
+/* Prevent the message bubble from stretching */
+.msg-bubble {
+    max-width: 100% !important;
+    overflow: hidden !important;
+}
