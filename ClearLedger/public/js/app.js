@@ -2861,7 +2861,7 @@ function bindEvents() {
     if (e.target === els.modalOverlay) closeModal();
   });
 
-  // Keyboard shortcuts
+  // Keyboard shortcuts (Esc closes menus, Ctrl+V pastes in bulk mode). Number keys no longer switch pages.
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       if (document.querySelector('.chat-viewer, .chat-confirm-overlay')) return;
@@ -2881,17 +2881,6 @@ function bindEvents() {
         bulk.pasteToTab(state.activeView);
       }
       return;
-    }
-
-    // Quick view switching (1: Dashboard, 2: Salary, 3: Expenses, 4: Focus Timer, 5: Ledger Chat) when idle
-    if (state.user && !e.ctrlKey && !e.metaKey && !e.altKey && !document.body.classList.contains('modal-open')) {
-      const tag = (document.activeElement?.tagName || '').toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select' || document.activeElement?.isContentEditable) return;
-      if (e.key === '1') setView('dashboard');
-      else if (e.key === '2') setView('salary');
-      else if (e.key === '3') setView('expenses');
-      else if (e.key === '4') setView('timer');
-      else if (e.key === '5') setView('chat');
     }
   });
 }
