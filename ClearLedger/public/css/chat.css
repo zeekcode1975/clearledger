@@ -1357,3 +1357,21 @@ body:has(.sidebar.open) .qc.qcx { display: none; }
   letter-spacing: 0.05em;
   pointer-events: none;
 }
+
+
+/* Fallback for broken media */
+.chat-media-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg-muted);
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+  min-width: 200px;
+  min-height: 100px;
+}

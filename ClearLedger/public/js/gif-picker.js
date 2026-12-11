@@ -192,7 +192,7 @@ export function openGifPicker({ anchor, onSelect, onClose } = {}) {
         <div class="cl-gp-grid">
           ${items.map((g) => `
             <button type="button" class="cl-gp-item" data-url="${escapeHtml(g.url)}" data-preview="${escapeHtml(g.preview)}" data-title="${escapeHtml(g.title || 'GIF')}" title="${escapeHtml(g.title || 'Send GIF')}">
-              <img src="${escapeHtml(g.preview)}" alt="${escapeHtml(g.title || 'GIF')}" loading="lazy" decoding="async" />
+              <img src="${escapeHtml(g.preview)}" alt="${escapeHtml(g.title || 'GIF')}" loading="lazy" decoding="async" onerror="this.style.opacity='0.2'; this.style.objectFit='contain';" />
             </button>
           `).join('')}
         </div>

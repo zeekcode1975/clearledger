@@ -223,7 +223,7 @@ function recordCardHTML(record) {
     const title = escapeHtml(record.title || 'GIF');
     return `<div class="chat-gif-wrap">
       <a class="chat-img-link" href="${safeUrl}" target="_blank" rel="noopener">
-        <img class="chat-img" src="${safeUrl}" alt="${title}" loading="lazy" />
+        <img class="chat-img" src="${safeUrl}" alt="${title}" loading="lazy" onerror="this.style.display='none'; this.parentElement.innerHTML='<div class=\'chat-media-fallback\'>GIF unavailable</div>';" />
       </a>
       <span class="chat-gif-badge">GIF</span>
     </div>`;
@@ -252,7 +252,7 @@ function fileHTML(file) {
   if (!file) return '';
   const url = escapeHtml(file.url);
   if (file.type && file.type.startsWith('image/')) {
-    return `<a class="chat-img-link" href="${url}" target="_blank" rel="noopener"><img class="chat-img" src="${url}" alt="${escapeHtml(file.name)}" loading="lazy" /></a>`;
+    return `<a class="chat-img-link" href="${url}" target="_blank" rel="noopener"><img class="chat-img" src="${url}" alt="${escapeHtml(file.name)}" loading="lazy" onerror="this.style.display='none'; this.parentElement.innerHTML='<div class=\'chat-media-fallback\'>Image unavailable</div>';" /></a>`;
   }
   return `<a class="chat-file" href="${url}" target="_blank" rel="noopener" download="${escapeHtml(file.name)}">${fileInnerHTML(file, 'Download')}</a>`;
 }
