@@ -1,3 +1,5 @@
+/* Hallmark · v2.0.0 · redesign: restyle+tokens · theme: ledger-paper (by hand) · genre: modern-minimal · scope: app · copy: verbatim */
+/* critique: the old sheet was blur, a 3D slab and a stock emerald; this one is paper, ink and one green signal */
 /* ==========================================================================
    ClearLedger — Mercury / Linear Crisp Design System
    Color Theory: 60-30-10 Monochromatic Slate + Deep Charcoal + Crisp Emerald
@@ -2289,7 +2291,7 @@ table.ledger-table tbody tr:focus-within .row-actions {
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
-  width: min(372px, calc(100vw - 40px));
+  width: min(372px, 100%);
   pointer-events: none;
   transition: bottom 0.26s cubic-bezier(0.22, 0.9, 0.3, 1);
 }
@@ -2477,7 +2479,7 @@ html[data-workspace="ready"] body:has(.calc.calcx.left):has(.qc.qcx.left:not(.hi
 }
 
 @media (max-width: 680px) {
-  .toast-container { left: 12px; bottom: 14px; width: calc(100vw - 24px); }
+  .toast-container { left: 12px; bottom: 14px; width: 100%; }
   html[data-workspace="ready"] body:has(.calc.calcx.left) .toast-container,
   html[data-workspace="ready"] body:has(.qc.qcx.left:not(.hidden)) .toast-container { bottom: 80px; }
   html[data-workspace="ready"] body:has(.calc.calcx.left):has(.qc.qcx.left:not(.hidden)) .toast-container { bottom: 146px; }

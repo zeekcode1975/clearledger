@@ -3,31 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="ClearLedger — Personal salary, payslip, and monthly expense ledger." />
-  <meta id="app-theme-color" name="theme-color" content="#0d0f12" />
+  <meta name="description" content="ClearLedger: personal salary, payslip and monthly expense ledger." />
+  <meta id="app-theme-color" name="theme-color" content="#161512" />
   <link id="app-favicon" rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <title>ClearLedger — Personal Finance</title>
+  <title>ClearLedger: personal finance</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Figtree:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/styles.css" />
   <link rel="stylesheet" href="/css/chat.css" />
   <link rel="stylesheet" href="/css/image-viewer.css" />
   <link rel="stylesheet" href="/css/timer.css" />
     <link rel="stylesheet" href="/css/calculator.css">
+  <link rel="stylesheet" href="/css/redesign.css" />
 </head>
 <body>
   <!-- ==================== 1. AUTH SCREEN ==================== -->
   <section id="auth-screen" class="auth-screen hidden">
     <button type="button" id="auth-theme-toggle-btn" class="icon-btn auth-theme-btn" title="Toggle Light / Dark Theme" aria-label="Toggle theme">
-      <svg data-theme-sun width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="hidden"><circle cx="12" cy="12" r="5" /><line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" /><line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" /><line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" /><line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" /></svg>
-      <svg data-theme-moon width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg>
+      <svg aria-hidden="true" data-theme-sun width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="hidden"><circle cx="12" cy="12" r="5" /><line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" /><line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" /><line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" /><line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" /></svg>
+      <svg aria-hidden="true" data-theme-moon width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg>
     </button>
 
     <div class="auth-hero">
       <!-- Adaptive 3D ClearLedger Icon Sculpture Backdrop (Matches Light/Dark & Active Color Theme) -->
       <div class="auth-hero-art" aria-hidden="true">
-        <svg viewBox="0 0 900 900" preserveAspectRatio="xMidYMid slice" fill="none">
+        <svg aria-hidden="true" viewBox="0 0 900 900" preserveAspectRatio="xMidYMid slice" fill="none">
           <defs>
             <radialGradient id="cl3dAura" cx="62%" cy="56%" r="48%">
               <stop offset="0%" style="stop-color:var(--accent);stop-opacity:var(--hero-aura-opacity)" />
@@ -35,8 +36,8 @@
               <stop offset="100%" style="stop-color:var(--accent);stop-opacity:0" />
             </radialGradient>
             <radialGradient id="cl3dShadow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" style="stop-color:#000000;stop-opacity:var(--hero-shadow-opacity)" />
-              <stop offset="100%" style="stop-color:#000000;stop-opacity:0" />
+              <stop offset="0%" style="stop-color:var(--shade);stop-opacity:var(--hero-shadow-opacity)" />
+              <stop offset="100%" style="stop-color:var(--shade);stop-opacity:0" />
             </radialGradient>
             <linearGradient id="cl3dSlabTop" x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" style="stop-color:var(--hero-slab-top)" />
@@ -163,7 +164,7 @@
       <div class="auth-hero-inner">
         <div class="brand-lockup">
           <div class="brand-icon" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none">
+            <svg aria-hidden="true" viewBox="0 0 32 32" fill="none">
               <rect width="32" height="32" rx="8" fill="var(--brand-bg)" />
               <path d="M10 22V15M16 22V10M22 22V13" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" />
             </svg>
@@ -222,15 +223,15 @@
 
         <ul class="auth-checklist">
           <li>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg>
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg>
             <span>Daily-rate payslips with attendance calendar &amp; deductions</span>
           </li>
           <li>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg>
-            <span>Cutoff-matched expense tracking (1st–15th &amp; 16th–End)</span>
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg>
+            <span>Cutoff-matched expense tracking (1st to 15th &amp; 16th to End)</span>
           </li>
           <li>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg>
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg>
             <span>One-click Excel (.xlsx) export &amp; isolated user accounts</span>
           </li>
         </ul>
@@ -241,7 +242,7 @@
       <div class="auth-mobile-brand">
         <div class="brand-lockup">
           <div class="brand-icon" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none">
+            <svg aria-hidden="true" viewBox="0 0 32 32" fill="none">
               <rect width="32" height="32" rx="8" fill="var(--brand-bg)" />
               <path d="M10 22V15M16 22V10M22 22V13" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" />
             </svg>
@@ -284,7 +285,7 @@
           <div class="form-group">
             <label for="login-email">Email Address</label>
             <div class="input-icon-wrap">
-              <svg class="input-leading-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-10 6L2 7" /></svg>
+              <svg aria-hidden="true" class="input-leading-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-10 6L2 7" /></svg>
               <input type="email" id="login-email" required autocomplete="email" placeholder="you@example.com" />
             </div>
           </div>
@@ -292,11 +293,11 @@
           <div class="form-group">
             <label for="login-password">Password</label>
             <div class="input-icon-wrap has-toggle">
-              <svg class="input-leading-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+              <svg aria-hidden="true" class="input-leading-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
               <input type="password" id="login-password" required autocomplete="current-password" placeholder="Enter your password" />
               <button type="button" class="password-toggle" data-toggle-password="login-password" aria-label="Show password" title="Show password">
-                <svg class="eye-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
-                <svg class="eye-closed hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+                <svg aria-hidden="true" class="eye-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
+                <svg aria-hidden="true" class="eye-closed hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
               </button>
             </div>
           </div>
@@ -327,7 +328,7 @@
           <div class="form-group">
             <label for="reg-name">Full Name</label>
             <div class="input-icon-wrap">
-              <svg class="input-leading-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+              <svg aria-hidden="true" class="input-leading-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
               <input type="text" id="reg-name" required minlength="2" autocomplete="name" placeholder="Juan Dela Cruz" />
             </div>
           </div>
@@ -335,7 +336,7 @@
           <div class="form-group">
             <label for="reg-email">Email Address</label>
             <div class="input-icon-wrap">
-              <svg class="input-leading-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-10 6L2 7" /></svg>
+              <svg aria-hidden="true" class="input-leading-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m22 7-10 6L2 7" /></svg>
               <input type="email" id="reg-email" required autocomplete="email" placeholder="you@example.com" />
             </div>
           </div>
@@ -357,11 +358,11 @@
           <div class="form-group">
             <label for="reg-password">Password</label>
             <div class="input-icon-wrap has-toggle">
-              <svg class="input-leading-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+              <svg aria-hidden="true" class="input-leading-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
               <input type="password" id="reg-password" required minlength="6" autocomplete="new-password" placeholder="At least 6 characters" />
               <button type="button" class="password-toggle" data-toggle-password="reg-password" aria-label="Show password" title="Show password">
-                <svg class="eye-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
-                <svg class="eye-closed hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+                <svg aria-hidden="true" class="eye-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
+                <svg aria-hidden="true" class="eye-closed hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
               </button>
             </div>
             <div id="reg-pw-strength" class="pw-strength hidden">
@@ -375,11 +376,11 @@
           <div class="form-group">
             <label for="reg-password-confirm">Confirm Password</label>
             <div class="input-icon-wrap has-toggle">
-              <svg class="input-leading-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
+              <svg aria-hidden="true" class="input-leading-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
               <input type="password" id="reg-password-confirm" required minlength="6" autocomplete="new-password" placeholder="Re-enter your password" />
               <button type="button" class="password-toggle" data-toggle-password="reg-password-confirm" aria-label="Show password" title="Show password">
-                <svg class="eye-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
-                <svg class="eye-closed hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+                <svg aria-hidden="true" class="eye-open" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
+                <svg aria-hidden="true" class="eye-closed hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
               </button>
             </div>
             <div id="reg-pw-match" class="pw-match-hint hidden"></div>
@@ -408,7 +409,7 @@
   <div id="app-shell" class="app-shell hidden">
     <!-- Architectural Workspace Backdrop (visible through frosted sidebar & workspace canvas) -->
     <div id="app-bg-art" class="app-bg-art" aria-hidden="true">
-      <svg class="app-bg-svg" viewBox="0 0 1600 1000" fill="none" preserveAspectRatio="xMidYMid slice">
+      <svg aria-hidden="true" class="app-bg-svg" viewBox="0 0 1600 1000" fill="none" preserveAspectRatio="xMidYMid slice">
         <defs>
           <!-- Subtle drafting grid -->
           <pattern id="appBgGrid" width="56" height="56" patternUnits="userSpaceOnUse">
@@ -527,7 +528,7 @@
       <div class="sidebar-header">
         <button type="button" id="sidebar-brand-btn" class="brand-lockup compact brand-home-btn" title="Go to Dashboard" aria-label="ClearLedger — Go to Dashboard">
           <div class="brand-icon" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none">
+            <svg aria-hidden="true" viewBox="0 0 32 32" fill="none">
               <rect width="32" height="32" rx="8" fill="var(--brand-bg)" />
               <path d="M10 22V15M16 22V10M22 22V13" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" />
             </svg>
@@ -538,39 +539,39 @@
           </div>
         </button>
         <button type="button" id="sidebar-collapse-btn" class="icon-btn sidebar-collapse-btn desktop-only" title="Collapse sidebar" aria-label="Collapse sidebar" aria-expanded="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>
         </button>
         <button type="button" id="close-sidebar-btn" class="icon-btn sidebar-close" aria-label="Close navigation">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>
         </button>
       </div>
 
       <nav class="sidebar-nav" aria-label="Main navigation">
         <div class="nav-section-label">Overview</div>
         <button type="button" class="nav-item active" data-view="dashboard" data-tooltip="Dashboard" aria-label="Dashboard" aria-current="page">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg>
           <span>Dashboard</span>
         </button>
 
         <div class="nav-section-label">Cash Flow</div>
         <button type="button" class="nav-item" data-view="salary" data-tooltip="Salary & Basic Pay" aria-label="Salary & Basic Pay">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6 12h.01M18 12h.01" /></svg>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6 12h.01M18 12h.01" /></svg>
           <span>Salary &amp; Basic Pay</span>
         </button>
         <button type="button" class="nav-item" data-view="expenses" data-tooltip="Monthly Expenses" aria-label="Monthly Expenses">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><line x1="3" y1="6" x2="21" y2="6" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><line x1="3" y1="6" x2="21" y2="6" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>
           <span>Monthly Expenses</span>
         </button>
 
         <div class="nav-section-label">Focus</div>
         <button type="button" class="nav-item" data-view="timer" data-tooltip="Focus Timer" aria-label="Focus Timer">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="10" y1="2" x2="14" y2="2" /><line x1="12" y1="14" x2="15" y2="11" /><circle cx="12" cy="14" r="8" /></svg>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="10" y1="2" x2="14" y2="2" /><line x1="12" y1="14" x2="15" y2="11" /><circle cx="12" cy="14" r="8" /></svg>
           <span>Focus Timer</span>
         </button>
 
         <div class="nav-section-label">Connect</div>
         <button type="button" class="nav-item" data-view="chat" data-tooltip="Ledger Chat" aria-label="Ledger Chat">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9h8M8 12h5" /></svg>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9h8M8 12h5" /></svg>
           <span>Ledger Chat</span>
           <b id="nav-chat-badge" class="nav-badge hidden" aria-hidden="true"></b>
         </button>
@@ -582,7 +583,7 @@
       <header class="topbar">
         <div class="topbar-left">
           <button type="button" id="menu-toggle-btn" class="icon-btn mobile-only" aria-label="Open navigation">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>
           </button>
           <div>
             <h2 id="page-title" class="page-title">Dashboard</h2>
@@ -592,8 +593,8 @@
 
         <div class="topbar-actions">
           <button type="button" id="theme-toggle-btn" class="icon-btn" title="Toggle Light / Dark Theme" aria-label="Toggle theme">
-            <svg id="theme-icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="hidden"><circle cx="12" cy="12" r="5" /><line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" /><line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" /><line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" /><line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" /></svg>
-            <svg id="theme-icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg>
+            <svg aria-hidden="true" id="theme-icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="hidden"><circle cx="12" cy="12" r="5" /><line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" /><line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" /><line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" /><line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" /></svg>
+            <svg aria-hidden="true" id="theme-icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg>
           </button>
 
           <div class="quick-add-wrap">
@@ -616,17 +617,17 @@
               </div>
               <div class="profile-dropdown-group">
                 <button type="button" class="profile-dropdown-item" data-profile-nav="profile" role="menuitem">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
                   <span>My Profile</span>
                 </button>
                 <button type="button" class="profile-dropdown-item" data-profile-nav="settings" role="menuitem">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
                   <span>Settings</span>
                 </button>
               </div>
               <div class="profile-dropdown-group profile-dropdown-footer">
                 <button type="button" id="logout-btn" class="profile-dropdown-item danger" role="menuitem">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
                   <span>Sign Out</span>
                 </button>
               </div>

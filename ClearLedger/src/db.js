@@ -8,12 +8,11 @@ let supabaseClient = null;
 export function getSupabase() {
   if (supabaseClient) return supabaseClient;
 
-  // Hardcoded to guarantee it works
-  const url = "https://lnrzkahoexsfkizjiwyb.supabase.co";
-  const key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxucnprYWhvZXhzZmtpemppd3liIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5NjM5MjE2OCwiZXhwIjoyMTExOTY4MTY4fQ.WhxO0AtzM6Qxs_GxmkNBd7f64bV0_GqwOw6iLlnkauE";
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!url || !key) {
-    throw new Error('Missing URL or KEY.');
+    throw new Error('Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in the environment.');
   }
 
   supabaseClient = createClient(url, key, {
