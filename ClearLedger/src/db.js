@@ -19,8 +19,8 @@ let supabaseClient = null;
 export function getSupabase() {
   if (supabaseClient) return supabaseClient;
 
-  const url = String(process.env.SUPABASE_URL || '').trim();
-  const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const url = "https://lnrzkahoexsfkizjiwyb.supabase.co";
+  const key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxucnprYWhvZXhzZmtpemppd3liIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5NjM5MjE2OCwiZXhwIjoyMTExOTY4MTY4fQ.WhxO0AtzM6Qxs_GxmkNBd7f64bV0_GqwOw6iLlnkauE";
 
   if (!url || !key) {
     throw new Error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY. Copy .env.example to .env and fill it in.');
