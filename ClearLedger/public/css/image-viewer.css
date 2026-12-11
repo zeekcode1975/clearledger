@@ -1,0 +1,184 @@
+/* ============================================================================
+   ClearLedger — Chat Image Viewer (zoom, pan, rotate, crop, draw, adjust, save)
+   Works with /js/image-viewer.js
+   ============================================================================ */
+.chat-viewer.iv {
+  position: fixed; inset: 0; z-index: 150;
+  display: flex; flex-direction: column;
+  background: rgba(9, 13, 24, 0.94);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #fff;
+  animation: chat-fade-in .15s ease;
+}
+@keyframes chat-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- Top bar ---------- */
+.iv .iv-bar {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 14px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, .6), rgba(0, 0, 0, 0));
+  position: relative; z-index: 3;
+}
+.iv .chat-viewer-title {
+  min-width: 0; flex: 1 1 120px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 13.5px; font-weight: 600; color: rgba(255, 255, 255, .92);
+}
+.iv .iv-actions { display: flex; align-items: center; gap: 10px; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; }
+.iv .iv-group {
+  display: flex; align-items: center; gap: 2px; padding: 2px;
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px;
+  background: rgba(15, 23, 42, .7);
+}
+.iv .chat-viewer-btn {
+  display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0;
+  border: 0; border-radius: 50%;
+  background: transparent; color: #fff; text-decoration: none; cursor: pointer;
+}
+.iv .chat-viewer-btn:hover:not(:disabled) { background: rgba(255, 255, 255, .18); }
+.iv .chat-viewer-btn:disabled { opacity: .35; cursor: default; }
+.iv .chat-viewer-btn[aria-pressed="true"] { background: var(--accent, #4f46e5); }
+.iv .chat-viewer-btn.is-dirty::after {
+  content: ""; position: absolute; width: 8px; height: 8px; margin: -16px -16px 0 0; border-radius: 50%;
+  background: #f59e0b; box-shadow: 0 0 0 2px rgba(15, 23, 42, .9);
+}
+.iv .iv-edit-btn { position: relative; }
+.iv .chat-viewer-close { width: 38px; height: 38px; border: 1px solid rgba(255, 255, 255, .18); background: rgba(15, 23, 42, .7); }
+.iv .iv-text-icon { font-size: 11px; font-weight: 700; letter-spacing: -.3px; }
+.iv .iv-zoom-label {
+  min-width: 52px; height: 34px; padding: 0 6px; border: 0; border-radius: 999px;
+  background: transparent; color: #fff; font: 600 12.5px/1 var(--font-mono, ui-monospace, monospace); cursor: pointer;
+}
+.iv .iv-zoom-label:hover { background: rgba(255, 255, 255, .14); }
+
+/* ---------- Stage ---------- */
+.iv .iv-stage {
+  position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+  cursor: grab;
+}
+.iv .iv-stage.is-panning { cursor: grabbing; }
+.iv[data-tool="draw"] .iv-canvas { cursor: crosshair; }
+.iv[data-tool="draw"] .iv-stage.is-panning { cursor: crosshair; }
+.iv .iv-world {
+  position: absolute; left: 50%; top: 50%;
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+.iv .iv-img, .iv .iv-canvas {
+  display: block; width: 100%; height: 100%;
+  border-radius: calc(10px * var(--iv-inv, 1));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+  -webkit-user-drag: none;
+}
+.iv.is-pixelated .iv-img, .iv.is-pixelated .iv-canvas { image-rendering: pixelated; }
+.iv .iv-canvas[hidden], .iv .iv-img[hidden], .iv .iv-crop[hidden] { display: none; }
+
+/* ---------- Crop box ---------- */
+.iv .iv-crop {
+  position: absolute; cursor: move; touch-action: none;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, .58);
+  outline: calc(1.5px * var(--iv-inv, 1)) solid #fff;
+  background:
+    linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,.35)) 33.33% 0 / calc(1px * var(--iv-inv, 1)) 100% no-repeat,
+    linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,.35)) 66.66% 0 / calc(1px * var(--iv-inv, 1)) 100% no-repeat,
+    linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,.35)) 0 33.33% / 100% calc(1px * var(--iv-inv, 1)) no-repeat,
+    linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,.35)) 0 66.66% / 100% calc(1px * var(--iv-inv, 1)) no-repeat;
+}
+.iv .iv-h {
+  position: absolute; display: block; box-sizing: border-box;
+  width: calc(18px * var(--iv-inv, 1)); height: calc(18px * var(--iv-inv, 1));
+  background: #fff; border-radius: 50%;
+  border: calc(2px * var(--iv-inv, 1)) solid var(--accent, #4f46e5);
+  transform: translate(-50%, -50%); touch-action: none;
+}
+.iv .iv-h[data-h="nw"] { left: 0; top: 0; cursor: nwse-resize; }
+.iv .iv-h[data-h="n"] { left: 50%; top: 0; cursor: ns-resize; }
+.iv .iv-h[data-h="ne"] { left: 100%; top: 0; cursor: nesw-resize; }
+.iv .iv-h[data-h="e"] { left: 100%; top: 50%; cursor: ew-resize; }
+.iv .iv-h[data-h="se"] { left: 100%; top: 100%; cursor: nwse-resize; }
+.iv .iv-h[data-h="s"] { left: 50%; top: 100%; cursor: ns-resize; }
+.iv .iv-h[data-h="sw"] { left: 0; top: 100%; cursor: nesw-resize; }
+.iv .iv-h[data-h="w"] { left: 0; top: 50%; cursor: ew-resize; }
+
+/* ---------- Tools bar ---------- */
+.iv .iv-tools {
+  flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: rgba(15, 23, 42, .92); border-top: 1px solid rgba(255, 255, 255, .12);
+  position: relative; z-index: 3;
+}
+.iv .iv-tools[hidden] { display: none; }
+.iv .iv-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(255, 255, 255, .08); }
+.iv .iv-tab {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 0; border-radius: 9px;
+  background: transparent; color: rgba(255, 255, 255, .78); font: 600 13px/1 var(--font-sans, inherit); cursor: pointer;
+}
+.iv .iv-tab .chat-icon { width: 17px; height: 17px; }
+.iv .iv-tab:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+.iv .iv-tab.is-on { background: var(--accent, #4f46e5); color: #fff; }
+.iv .iv-panel { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; flex: 1 1 auto; min-width: 0; }
+.iv .iv-panel[hidden] { display: none; }
+.iv .iv-field { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: rgba(255, 255, 255, .8); }
+.iv .iv-field input[type="range"] { width: 84px; accent-color: var(--accent, #4f46e5); }
+.iv .iv-tools select {
+  height: 32px; padding: 0 8px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 8px;
+  background: rgba(255, 255, 255, .08); color: #fff; font: 500 12.5px var(--font-sans, inherit);
+}
+.iv .iv-tools select option { color: #111827; }
+.iv .iv-pill {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, .2); border-radius: 999px;
+  background: rgba(255, 255, 255, .08); color: #fff; font: 600 12.5px/1 var(--font-sans, inherit); cursor: pointer;
+}
+.iv .iv-pill .chat-icon { width: 16px; height: 16px; }
+.iv .iv-pill:hover:not(:disabled) { background: rgba(255, 255, 255, .18); }
+.iv .iv-pill:disabled { opacity: .4; cursor: default; }
+.iv .iv-pill-primary { background: var(--accent, #4f46e5); border-color: transparent; }
+.iv .iv-pill-primary:hover:not(:disabled) { background: var(--accent-hover, var(--accent, #4338ca)); }
+.iv .iv-tools-end { display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; margin-left: auto; }
+
+.iv .iv-seg { display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: rgba(255, 255, 255, .08); }
+.iv .iv-seg-btn {
+  display: grid; place-items: center; width: 34px; height: 30px; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: rgba(255, 255, 255, .8); cursor: pointer;
+}
+.iv .iv-seg-btn .chat-icon { width: 18px; height: 18px; }
+.iv .iv-seg-btn:hover { background: rgba(255, 255, 255, .12); }
+.iv .iv-seg-btn.is-on { background: var(--accent, #4f46e5); color: #fff; }
+.iv .iv-swatches { display: flex; align-items: center; gap: 6px; }
+.iv .iv-swatch {
+  width: 22px; height: 22px; padding: 0; border-radius: 50%; cursor: pointer;
+  background: var(--sw); border: 2px solid rgba(255, 255, 255, .35);
+}
+.iv .iv-swatch.is-on { border-color: #fff; box-shadow: 0 0 0 2px var(--accent, #4f46e5); }
+.iv .iv-swatches input[type="color"] {
+  width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer;
+}
+
+/* ---------- Toast ---------- */
+.iv .iv-toast {
+  position: absolute; left: 50%; bottom: 84px; transform: translate(-50%, 8px);
+  max-width: calc(100% - 32px); padding: 9px 16px; border-radius: 999px;
+  background: rgba(15, 23, 42, .95); border: 1px solid rgba(255, 255, 255, .18);
+  font-size: 13px; font-weight: 500; opacity: 0; pointer-events: none;
+  transition: opacity .18s ease, transform .18s ease; z-index: 4;
+}
+.iv .iv-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+.iv:not(.has-tools) .iv-toast { bottom: 28px; }
+.iv.has-tools .iv-toast { bottom: 96px; }
+
+@media (max-width: 720px) {
+  .iv .iv-bar { flex-wrap: wrap; padding: 8px 10px; }
+  .iv .chat-viewer-title { flex-basis: 100%; }
+  .iv .iv-actions { width: 100%; justify-content: space-between; gap: 6px; }
+  .iv .iv-group [data-act="zoom-actual"] { display: none; }
+  .iv .iv-tools-end { margin-left: 0; width: 100%; flex-wrap: wrap; }
+  .iv.has-tools .iv-toast { bottom: 150px; }
+  .iv .iv-field input[type="range"] { width: 90px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-viewer.iv, .iv .iv-toast { animation: none; transition: none; }
+}

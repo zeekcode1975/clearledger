@@ -3,16 +3,14 @@
    Mirrors the Quick Chat launcher (chat.css, section 8): same size, margin,
    colors, icon style, corner snapping, and the same morph animation — the
    round button grows into the panel and shrinks back.
-   The open panel is laid out at one fixed base size (--calcx-bw x --calcx-bh) and
-   scaled as a whole with --calcx-s (set by calculator.js), so resizing never breaks
-   the keys or digits. Max scale 1.2 = 384 px wide, the Windows 11 calculator size.
+   The open panel takes the width/height set by calculator.js (--calcx-w / --calcx-h), which
+   the person changes by dragging any side or corner. --calcx-f grows the digits and keys
+   with the size so everything stays in proportion.
    ============================================================================ */
 .calc.calcx {
-  --calcx-bw: min(320px, calc(100vw - 40px));
-  --calcx-bh: 480px;
-  --calcx-s: 1;
-  --calcx-w: calc(var(--calcx-bw) * var(--calcx-s));
-  --calcx-h: calc(var(--calcx-bh) * var(--calcx-s));
+  --calcx-w: min(320px, calc(100vw - 40px));
+  --calcx-h: 480px;
+  --calcx-f: 1;
   --calcx-ease: cubic-bezier(0.22, 0.9, 0.3, 1);
   position: fixed; top: auto; bottom: var(--calc-bottom, 20px);
   width: 54px; height: 54px;
@@ -84,8 +82,7 @@ body:has(#app-shell.hidden) .calc.calcx { display: none; }
 
 .calcx .calcx-panel {
   position: absolute; top: 0; left: 0;
-  width: var(--calcx-bw); height: var(--calcx-bh);
-  transform: scale(var(--calcx-s)); transform-origin: 0 0;
+  width: 100%; height: 100%;
   display: flex; flex-direction: column;
   opacity: 0; visibility: hidden;
   transition: opacity 0.1s ease, visibility 0s linear 0.32s;
@@ -115,22 +112,22 @@ body:has(#app-shell.hidden) .calc.calcx { display: none; }
 
 /* ---------- Calculator body ---------- */
 .calc-screen {
-  padding: 18px 20px 14px; min-height: 92px; box-sizing: border-box;
+  padding: 18px 20px 14px; min-height: calc(92px * var(--calcx-f, 1)); box-sizing: border-box;
   display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-end;
   gap: 4px; border-bottom: 1px solid var(--border);
   font-family: var(--font-mono, ui-monospace, monospace);
 }
 .calc-expr {
   max-width: 100%; min-height: 16px; overflow: hidden; white-space: nowrap;
-  text-overflow: ellipsis; font-size: 12.5px; color: var(--text-muted, #6b7280);
+  text-overflow: ellipsis; font-size: calc(12.5px * var(--calcx-f, 1)); color: var(--text-muted, #6b7280);
 }
 .calc-display {
   max-width: 100%; overflow-x: auto; white-space: nowrap; scrollbar-width: none;
-  font-size: 34px; font-weight: 500; letter-spacing: -1px; line-height: 1.15;
+  font-size: calc(34px * var(--calcx-f, 1)); font-weight: 500; letter-spacing: -1px; line-height: 1.15;
   color: var(--text-primary);
 }
 .calc-display::-webkit-scrollbar { display: none; }
-.calc-display.is-error { color: var(--crimson, #be123c); font-size: 26px; }
+.calc-display.is-error { color: var(--crimson, #be123c); font-size: calc(26px * var(--calcx-f, 1)); }
 
 .calc-screen { flex: none; }
 .calc-grid {
@@ -142,20 +139,20 @@ body:has(#app-shell.hidden) .calc.calcx { display: none; }
   min-height: 0; padding: 0; border: 0; border-radius: 12px;
   display: grid; place-items: center;
   background: var(--bg-subtle, rgba(127, 127, 127, 0.1)); color: var(--text-primary);
-  font: 500 18px/1 var(--font-sans, inherit); cursor: pointer;
+  font: 500 calc(18px * var(--calcx-f, 1))/1 var(--font-sans, inherit); cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: background-color 0.15s ease, transform 0.1s ease;
 }
 .calc-btn:hover { background: var(--hover-bg); }
 .calc-btn:active { transform: scale(0.96); }
 .calc-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.calc-btn.fn { color: var(--text-muted, inherit); font-size: 15px; font-weight: 600; }
-.calc-btn.op { color: var(--accent); font-size: 22px; font-weight: 600; background: var(--accent-soft); }
+.calc-btn.fn { color: var(--text-muted, inherit); font-size: calc(15px * var(--calcx-f, 1)); font-weight: 600; }
+.calc-btn.op { color: var(--accent); font-size: calc(22px * var(--calcx-f, 1)); font-weight: 600; background: var(--accent-soft); }
 .calc-btn.op:hover { background: var(--accent-border, var(--accent-soft)); }
-.calc-btn.equal { background: var(--accent); color: #fff; font-size: 22px; }
+.calc-btn.equal { background: var(--accent); color: #fff; font-size: calc(22px * var(--calcx-f, 1)); }
 .calc-btn.equal:hover { background: var(--accent-hover, var(--accent)); }
 .calc-btn.wide { grid-column: span 2; }
-.calc-btn .calc-icon { width: 20px; height: 20px; pointer-events: none; }
+.calc-btn .calc-icon { width: calc(20px * var(--calcx-f, 1)); height: calc(20px * var(--calcx-f, 1)); pointer-events: none; }
 
 /* ---------- History (Windows 11 style) ---------- */
 .calcx .calcx-bar-actions { gap: 0; }
@@ -179,26 +176,31 @@ body:has(#app-shell.hidden) .calc.calcx { display: none; }
 }
 .calc-history-item:hover { background: var(--hover-bg); }
 .calc-history-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.calc-history-expr { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--text-muted, #6b7280); }
-.calc-history-result { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 22px; font-weight: 500; letter-spacing: -0.5px; }
+.calc-history-expr { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(12.5px * var(--calcx-f, 1)); color: var(--text-muted, #6b7280); }
+.calc-history-result { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(22px * var(--calcx-f, 1)); font-weight: 500; letter-spacing: -0.5px; }
 .calc-history-empty { margin: 18px 10px; text-align: left; color: var(--text-muted); font-size: 14px; }
 .calcx .calcx-icon-btn:disabled { opacity: 0.4; cursor: default; pointer-events: none; }
 .calcx .calcx-history-btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 
-/* ---------- Resize grip (bottom-right corner of the open calculator) ---------- */
-.calcx .calcx-resize {
-  position: absolute; right: 2px; bottom: 2px; z-index: 2;
-  width: 22px; height: 22px; padding: 0; margin: 0;
-  display: grid; place-items: center;
-  border: 0; border-radius: 8px; background: transparent; color: var(--text-muted);
-  cursor: nwse-resize; touch-action: none; user-select: none; -webkit-user-select: none;
-  opacity: 0; pointer-events: none; transition: opacity 0.2s ease, background-color 0.15s ease;
+/* ---------- Resize edges (every side and corner of the open calculator) ----------
+   Invisible strips on the border: no icon. The cursor turns into a resize arrow when it
+   touches one. */
+.calcx .calcx-edge {
+  position: absolute; z-index: 3; display: none;
+  touch-action: none; user-select: none; -webkit-user-select: none;
 }
-.calcx .calcx-resize .calc-icon { width: 14px; height: 14px; pointer-events: none; }
-.calc.calcx.is-open .calcx-resize { opacity: 0.6; pointer-events: auto; transition: opacity 0.2s ease 0.15s, background-color 0.15s ease; }
-.calc.calcx.is-open .calcx-resize:hover,
-.calc.calcx.panel-resizing .calcx-resize { opacity: 1; background: var(--hover-bg); }
-.calcx .calcx-resize:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; opacity: 1; }
+.calc.calcx.is-open .calcx-edge { display: block; }
+.calcx .calcx-edge-n, .calcx .calcx-edge-s { left: 10px; right: 10px; height: 8px; cursor: ns-resize; }
+.calcx .calcx-edge-e, .calcx .calcx-edge-w { top: 10px; bottom: 10px; width: 8px; cursor: ew-resize; }
+.calcx .calcx-edge-n { top: 0; }
+.calcx .calcx-edge-s { bottom: 0; }
+.calcx .calcx-edge-e { right: 0; }
+.calcx .calcx-edge-w { left: 0; }
+.calcx .calcx-edge-ne, .calcx .calcx-edge-nw, .calcx .calcx-edge-se, .calcx .calcx-edge-sw { width: 14px; height: 14px; }
+.calcx .calcx-edge-ne { top: 0; right: 0; cursor: nesw-resize; }
+.calcx .calcx-edge-sw { bottom: 0; left: 0; cursor: nesw-resize; }
+.calcx .calcx-edge-nw { top: 0; left: 0; cursor: nwse-resize; }
+.calcx .calcx-edge-se { bottom: 0; right: 0; cursor: nwse-resize; }
 
 @media (prefers-reduced-motion: reduce) {
   .calc.calcx, .calcx .calcx-card, .calcx .calcx-launch, .calcx .calcx-panel { transition: none; }
