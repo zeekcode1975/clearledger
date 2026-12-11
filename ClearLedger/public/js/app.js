@@ -69,7 +69,7 @@ const VIEW_META = {
   salary: ['Salary & Basic Pay', 'Payslip & Earnings Register'],
   expenses: ['Monthly Expenses', 'Cutoff Spending Ledger'],
   chat: ['Ledger Chat', 'Messages And Shared Records'],
-  timer: ['Focus Timer', 'Timed Work Sessions'],
+  timer: ['Timer', 'Timed Work Sessions'],
   profile: ['Profile', 'Account & Security'],
   settings: ['Settings', 'Preferences & Appearance'],
 };
@@ -787,7 +787,7 @@ function renderCurrentView({ partnerId = null } = {}) {
     case 'salary': renderSalaryView(); break;
     case 'expenses': renderExpensesView(); break;
     case 'chat': mountOrResumeChatView(partnerId); break;
-    case 'timer': renderTimerView(els.mainContent, (msg) => toast(msg, 'error')); break;
+    case 'timer': renderTimerView(els.mainContent, (msg, type = 'error') => toast(msg, type)); break;
     case 'profile': renderProfileView(); break;
     case 'settings': renderSettingsView(); break;
     default: renderDashboardView();

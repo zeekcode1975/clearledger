@@ -890,7 +890,7 @@ export function createChat(root, user, opts = {}) {
     const groups = {};
     (m.reactions || []).forEach((r) => { (groups[r.emoji] = groups[r.emoji] || []).push(r.user_id); });
     const chips = Object.entries(groups).map(([emoji, ids]) =>
-      `<button type="button" class="chat-chip${ids.includes(user.id) ? ' mine' : ''}" data-act="pick" data-emoji="${emoji}">${emoji} ${ids.length}</button>`).join('');
+      `<button type="button" class="chat-chip${ids.includes(user.id) ? ' mine' : ''}" data-act="pick" data-emoji="${escapeHtml(emoji)}" aria-label="React with ${escapeHtml(emoji)}">${escapeHtml(emoji)} ${ids.length}</button>`).join('');
 
     const toolbar = isEditing ? '' : `<div class="msg-tools">
       <button type="button" data-act="react" title="React" aria-label="React">${icon('smile')}</button>
@@ -2407,7 +2407,7 @@ export function createChat(root, user, opts = {}) {
       chat.pending.forEach((p) => revokePendingPreview(p.file));
       closeEmojiPicker();
       closeGifPicker();
-      closeImageViewer();
+      closeImageViewer(true);
       root.innerHTML = '';
     },
   };

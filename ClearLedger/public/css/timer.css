@@ -38,6 +38,39 @@
 .timer-stat-value { font-size: 1.32rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; color: var(--text-primary); }
 .timer-more { display: flex; justify-content: center; padding: 12px 16px; border-top: 1px solid var(--border); }
 
+/* `display:flex` on these elements would otherwise beat the [hidden] attribute. */
+.timer-layout [hidden], .timer-edit-box [hidden] { display: none !important; }
+
+/* Session History header + bulk toolbar (mirrors the Expenses tab) */
+.timer-history-head { gap: 12px; flex-wrap: wrap; }
+.timer-history-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.timer-history-actions:empty { display: none; }
+.timer-history-actions .btn { white-space: nowrap; }
+.timer-laps-cell { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.timer-session-name { display: block; }
+.timer-session-meta { display: block; margin-top: 2px; font-size: 0.7rem; color: var(--text-muted); }
+.timer-session-meta .is-discarded { color: var(--danger, #dc2626); font-weight: 600; }
+.timer-session-laps { white-space: nowrap; }
+
+/* Edit / log-session dialog (reuses the .cl-confirm shell) */
+.timer-edit-box { max-width: 460px; }
+.timer-edit-grid { display: grid; gap: 12px; margin-top: 16px; }
+.timer-edit-grid label { display: flex; flex-direction: column; gap: 6px; font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); }
+.timer-edit-grid input, .timer-edit-grid select { width: 100%; }
+.timer-edit-duration { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.timer-laps-editor { display: flex; flex-direction: column; gap: 8px; }
+.timer-lap-row { display: flex; align-items: center; gap: 8px; }
+.timer-lap-row input { flex: 1; }
+.timer-lap-row .icon-btn { flex: 0 0 auto; }
+.timer-lap-add { align-self: flex-start; }
+.timer-edit-error { margin: 10px 0 0; font-size: 0.8rem; color: var(--danger, #dc2626); }
+.timer-laps-editor > span { font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); }
+.timer-lap-row .icon-btn { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; }
+.ledger-table tbody tr.is-selected { background: var(--accent-soft); }
+.timer-live-laps { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 100%; }
+.timer-lap-strip { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; width: 100%; }
+.timer-live-laps span { font-family: var(--font-mono); font-size: 0.72rem; padding: 2px 8px; border-radius: 999px; background: var(--well-bg); border: 1px solid var(--border); color: var(--text-muted); }
+
 /* Loading skeletons & subtle reveal */
 .timer-skel {
   display: inline-block;

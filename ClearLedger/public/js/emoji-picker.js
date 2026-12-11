@@ -1692,7 +1692,8 @@ function renderGlyphHtml(char) {
   if (isFlagEmoji(char)) {
     const hex = flagCodePoints(char);
     const url = `https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/${hex}.svg`;
-    return `<img class="cl-ep-flag-img" src="${url}" alt="${escapeHtml(char)}" loading="lazy" decoding="async" />`;
+    const fallback = escapeHtml(char);
+    return `<img class="cl-ep-flag-img" src="${url}" alt="${fallback}" loading="lazy" decoding="async" onerror="this.replaceWith(document.createTextNode('${fallback}'))" />`;
   }
   return escapeHtml(char);
 }
@@ -1863,7 +1864,13 @@ export function openEmojiPicker({ anchor, onSelect, onClose } = {}) {
       }
       setActiveTabUI(id);
       const sec = bodyEl.querySelector(`[data-section="${id}"]`);
-      if (sec) sec.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      if (sec) {
+        // Keep the scroll inside the popover instead of moving the page behind it.
+        const delta = sec.getBoundingClientRect().top - bodyEl.getBoundingClientRect().top;
+        const nextTop = bodyEl.scrollTop + delta - 4;
+        if (typeof bodyEl.scrollTo === 'function') bodyEl.scrollTo({ top: nextTop, behavior: 'smooth' });
+        else bodyEl.scrollTop = nextTop;
+      }
       return;
     }
 
@@ -1888,9 +1895,10 @@ export function openEmojiPicker({ anchor, onSelect, onClose } = {}) {
     if (searchQuery) return;
     const sections = Array.from(bodyEl.querySelectorAll('.cl-ep-section'));
     let current = sections[0]?.dataset.section || 'recent';
-    const scrollTop = bodyEl.scrollTop + 28;
+    const top = bodyEl.getBoundingClientRect().top;
     for (const sec of sections) {
-      if (sec.offsetTop <= scrollTop) current = sec.dataset.section;
+      const offset = sec.getBoundingClientRect().top - top + bodyEl.scrollTop;
+      if (offset <= bodyEl.scrollTop + 28) current = sec.dataset.section;
     }
     if (current !== activeTab) setActiveTabUI(current);
   }, { passive: true });
@@ -1948,4 +1956,5 @@ export function insertAtCursor(input, text) {
   const pos = start + text.length;
   input.focus();
   try { input.setSelectionRange(pos, pos); } catch { /* ignore */ }
+  input.dispatchEvent(new Event('input', { bubbles: true }));
 }

@@ -13,6 +13,8 @@ import {
   resumeTimerSession,
   finishTimerSession,
   deleteTimerSession,
+  updateTimerSession,
+  createManualTimerSession,
   getTimerStats,
 } from './db.js';
 import {
@@ -47,6 +49,13 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
 };
 
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+};
+
 const AVATAR_IDS = ['mochi', 'koda', 'pebble', 'pip', 'boba', 'nori', 'taro', 'milo', 'sora', 'zuri'];
 const ALLOWED_AVATARS = new Set(AVATAR_IDS);
 const DEMO_EMAIL = 'demo@clearledger.app';
@@ -74,6 +83,7 @@ function sendJson(res, status, data, extraHeaders = {}) {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
+    ...SECURITY_HEADERS,
     ...extraHeaders,
   });
   res.end(JSON.stringify(data));
@@ -202,7 +212,7 @@ function getGoogleConfig() {
 }
 
 function sendRedirect(res, location, extraHeaders = {}) {
-  res.writeHead(302, { Location: location, 'Cache-Control': 'no-store', ...extraHeaders });
+  res.writeHead(302, { Location: location, 'Cache-Control': 'no-store', ...SECURITY_HEADERS, ...extraHeaders });
   res.end();
 }
 
@@ -418,38 +428,64 @@ async function buildDashboardData(supabase, userId, selectedMonth) {
 function serveStatic(req, res, pathname) {
   const safePath = pathname === '/' ? '/index.html' : pathname;
   const resolved = path.resolve(PUBLIC_DIR, `.${safePath}`);
-  if (!resolved.startsWith(PUBLIC_DIR)) {
-    res.writeHead(403);
+  const insidePublic = resolved === PUBLIC_DIR || resolved.startsWith(PUBLIC_DIR + path.sep);
+  if (!insidePublic) {
+    res.writeHead(403, SECURITY_HEADERS);
     res.end('Forbidden');
     return;
   }
   fs.readFile(resolved, (err, content) => {
     if (err) {
       if (err.code === 'ENOENT') {
+        // A missing file with an extension is a broken asset, not a deep link.
+        const lastSegment = pathname.split('/').pop() || '';
+        const accept = String(req.headers.accept || '');
+        if (lastSegment.includes('.') || (accept && !accept.includes('text/html') && !accept.includes('*/*'))) {
+          res.writeHead(404, SECURITY_HEADERS);
+          res.end('Not Found');
+          return;
+        }
         fs.readFile(path.join(PUBLIC_DIR, 'index.html'), (err2, html) => {
           if (err2) {
-            res.writeHead(404);
+            res.writeHead(404, SECURITY_HEADERS);
             res.end('Not Found');
             return;
           }
-          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', ...SECURITY_HEADERS });
           res.end(html);
         });
         return;
       }
-      res.writeHead(500);
+      res.writeHead(500, SECURITY_HEADERS);
       res.end('Internal Server Error');
       return;
     }
     const ext = path.extname(resolved).toLowerCase();
-    res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+    res.writeHead(200, {
+      'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+      ...SECURITY_HEADERS,
+    });
     res.end(content);
   });
 }
 
 const CHAT_MAX_LENGTH = 1000;
 const CHAT_FILE_MAX_BYTES = 1000000;
-const CHAT_REACTIONS = ['✓', '★', '❗', '❤️', '😂', '👍'];
+const CHAT_REACTIONS = new Set(['✓', '★', '❗', '❤️', '😂', '👍']);
+const EMOJI_REACTION_RE = /^(?:\p{Emoji}|\uFE0F|\u200D|\u20E3)+$/u;
+const EMOJI_REACTION_ANCHOR_RE = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u20E3\u2713\u2605]/u;
+
+// Accept any real emoji (plus the legacy default set) instead of a tiny fixed
+// allowlist, so the "More reactions" picker and custom quick slots work.
+function cleanReaction(value) {
+  const s = String(value ?? '').trim();
+  if (!s || s.length > 24) return '';
+  if (CHAT_REACTIONS.has(s)) return s;
+  if (!/[^\x00-\x7F]/.test(s)) return '';
+  if (!EMOJI_REACTION_ANCHOR_RE.test(s)) return '';
+  if (!EMOJI_REACTION_RE.test(s)) return '';
+  return s;
+}
 const CHAT_FILE_TYPES = new Set([
   'image/png',
   'image/jpeg',
@@ -1294,7 +1330,7 @@ async function handleApi(req, res, urlObj) {
       res.writeHead(200, {
         'Content-Type': row.file_type,
         'Content-Disposition': `${row.file_type.startsWith('image/') ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(row.file_name)}`,
-        'X-Content-Type-Options': 'nosniff',
+        ...SECURITY_HEADERS,
         'Content-Security-Policy': "default-src 'none'; sandbox",
         'Cache-Control': 'private, max-age=3600',
       });
@@ -1308,8 +1344,8 @@ async function handleApi(req, res, urlObj) {
       if (!message || !(await friendshipAllowed(message.from_id === userId ? message.to_id : message.from_id))) {
         return sendJson(res, 403, { error: 'You are no longer friends with this person.' });
       }
-      const emoji = String(data.emoji || '');
-      if (!CHAT_REACTIONS.includes(emoji)) return sendJson(res, 400, { error: 'Unknown reaction.' });
+      const emoji = cleanReaction(data.emoji);
+      if (!emoji) return sendJson(res, 400, { error: 'Choose a valid emoji reaction.' });
 
       const { data: entry } = await supabase
         .from('chat_messages')
@@ -1498,18 +1534,56 @@ async function handleApi(req, res, urlObj) {
     return sendJson(res, 201, { item: result.item, serverNow: new Date().toISOString() });
   }
 
+  // Create an already-finished session (manual "+ Log session" or a copy).
+  if (pathname === '/api/timer/sessions/manual' && method === 'POST') {
+    const b = (await readJsonBody(req)) || {};
+    const mode = b.mode === 'stopwatch' ? 'stopwatch' : 'timer';
+    const durationSeconds = Math.floor(num(b.durationSeconds, 0));
+    if (durationSeconds < 0 || durationSeconds > 24 * 3600) {
+      return sendJson(res, 400, { error: 'Duration must be between 0 and 24 hours.' });
+    }
+    const plannedSeconds = Math.floor(num(b.plannedSeconds, durationSeconds));
+    const label = String(b.label ?? '').trim().slice(0, 120);
+    const laps = Array.isArray(b.laps) ? b.laps : [];
+    const item = await createManualTimerSession(supabase, userId, {
+      label, mode, durationSeconds, plannedSeconds, laps, startedAt: b.startedAt,
+    });
+    return sendJson(res, 201, { item, serverNow: new Date().toISOString() });
+  }
+
   const timerMatch = pathname.match(/^\/api\/timer\/sessions\/([0-9a-f-]{36})(?:\/(pause|resume|complete|cancel))?$/i);
   if (timerMatch) {
     const [, id, action] = timerMatch;
+    if (!action && method === 'PATCH') {
+      const b = (await readJsonBody(req)) || {};
+      const patch = {};
+      if (b.label !== undefined) patch.label = String(b.label ?? '');
+      if (b.durationSeconds !== undefined) {
+        const duration = Math.floor(num(b.durationSeconds, -1));
+        if (duration < 0 || duration > 24 * 3600) {
+          return sendJson(res, 400, { error: 'Duration must be between 0 and 24 hours.' });
+        }
+        patch.actualDuration = duration;
+      }
+      if (b.laps !== undefined) {
+        if (!Array.isArray(b.laps)) return sendJson(res, 400, { error: 'Laps must be a list of seconds.' });
+        patch.laps = b.laps;
+      }
+      if (!Object.keys(patch).length) return sendJson(res, 400, { error: 'Nothing to update.' });
+      const item = await updateTimerSession(supabase, userId, id, patch);
+      if (!item) return sendJson(res, 404, { error: 'Timer session not found.' });
+      return sendJson(res, 200, { item, serverNow: new Date().toISOString() });
+    }
     if (!action && method === 'DELETE') {
       const ok = await deleteTimerSession(supabase, userId, id);
       if (!ok) return sendJson(res, 404, { error: 'Timer session not found.' });
       return sendJson(res, 200, { ok: true });
     }
     if (action && method === 'POST') {
+      const body = action === 'complete' ? ((await readJsonBody(req).catch(() => ({}))) || {}) : {};
       const item = action === 'pause' ? await pauseTimerSession(supabase, userId, id)
         : action === 'resume' ? await resumeTimerSession(supabase, userId, id)
-        : await finishTimerSession(supabase, userId, id, action === 'complete' ? 'completed' : 'cancelled');
+        : await finishTimerSession(supabase, userId, id, action === 'complete' ? 'completed' : 'cancelled', body.laps);
       if (!item) return sendJson(res, 404, { error: 'No running session with that id.' });
       return sendJson(res, 200, { item, serverNow: new Date().toISOString() });
     }
@@ -1650,6 +1724,7 @@ async function handleApi(req, res, urlObj) {
       'Content-Disposition': `attachment; filename="${filename}"`,
       'Content-Length': buffer.length,
       'Cache-Control': 'no-store',
+      ...SECURITY_HEADERS,
     });
     res.end(buffer);
     return;

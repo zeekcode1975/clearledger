@@ -1,5 +1,16 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import { hashPassword } from './auth.js';
+
+// Load the project-root `.env` (Node 20.12+), regardless of the current working
+// directory. Missing file is fine — hosts/CI can provide real environment variables.
+const ENV_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.env');
+try {
+  process.loadEnvFile?.(ENV_FILE);
+} catch (err) {
+  if (err?.code !== 'ENOENT') console.warn('[ClearLedger] Could not load .env:', err.message);
+}
 
 const DEFAULT_AVATARS = ['mochi', 'koda', 'pebble', 'pip', 'boba', 'nori', 'taro', 'milo', 'sora', 'zuri'];
 
@@ -8,12 +19,11 @@ let supabaseClient = null;
 export function getSupabase() {
   if (supabaseClient) return supabaseClient;
 
-  // Hardcoded to guarantee it works
-  const url = "https://lnrzkahoexsfkizjiwyb.supabase.co";
-  const key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxucnprYWhvZXhzZmtpemppd3liIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5NjM5MjE2OCwiZXhwIjoyMTExOTY4MTY4fQ.WhxO0AtzM6Qxs_GxmkNBd7f64bV0_GqwOw6iLlnkauE";
+  const url = String(process.env.SUPABASE_URL || '').trim();
+  const key = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 
   if (!url || !key) {
-    throw new Error('Missing URL or KEY.');
+    throw new Error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY. Copy .env.example to .env and fill it in.');
   }
 
   supabaseClient = createClient(url, key, {
@@ -188,13 +198,50 @@ function cappedSeconds(row, now) {
     : elapsed;
 }
 
+// Laps are stopwatch splits, stored as an array of whole seconds.
+function normalizeLaps(value) {
+  if (value == null) return [];
+  let list = value;
+  if (typeof list === 'string') {
+    try { list = JSON.parse(list); } catch { return []; }
+  }
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((n) => Math.floor(Number(n)))
+    .filter((n) => Number.isFinite(n) && n >= 0 && n <= 24 * 3600)
+    .slice(0, 200);
+}
+
+function withLaps(row) {
+  if (!row) return row;
+  return { ...row, laps: normalizeLaps(row.laps) };
+}
+
+// Older deployments may not have the `laps` column yet. Updates without laps
+// still work; trying to save actual laps fails loudly instead of dropping them.
+async function runWithLapsFallback(run, payload) {
+  let result = await run(payload);
+  if (result.error && Object.prototype.hasOwnProperty.call(payload, 'laps')
+      && /laps/i.test(String(result.error.message || ''))) {
+    if (Array.isArray(payload.laps) && payload.laps.length > 0) {
+      throw new Error('Saving laps needs the timer_laps.sql migration. Run it in Supabase, then try again.');
+    }
+    const { laps, ...rest } = payload;
+    result = await run(rest);
+  }
+  if (result.error) throw result.error;
+  return result.data;
+}
+
 export async function getRunningTimerSession(supabase, userId) {
   const { data, error } = await supabase
     .from(TIMER_TABLE).select('*')
     .eq('user_id', userId).eq('status', 'running')
+    .order('started_at', { ascending: true })
+    .limit(1)
     .maybeSingle();
   if (error) throw error;
-  return data;
+  return withLaps(data);
 }
 
 export async function listTimerSessions(supabase, userId, { limit = 20, offset = 0 } = {}) {
@@ -204,10 +251,15 @@ export async function listTimerSessions(supabase, userId, { limit = 20, offset =
     .order('started_at', { ascending: false }).order('id', { ascending: false })
     .range(offset, offset + limit - 1);
   if (error) throw error;
-  return data || [];
+  return (data || []).map(withLaps);
 }
 
 export async function startTimerSession(supabase, userId, { label, mode, plannedSeconds }) {
+  // The Postgres partial unique index may be missing on an older deployment, so
+  // enforce one running session per user in application code as well.
+  const running = await getRunningTimerSession(supabase, userId);
+  if (running) return { conflict: true };
+
   const now = new Date().toISOString();
   const { data, error } = await supabase
     .from(TIMER_TABLE)
@@ -224,16 +276,18 @@ export async function startTimerSession(supabase, userId, { label, mode, planned
     .select('*').single();
   if (error && error.code === '23505') return { conflict: true };
   if (error) throw error;
-  return { item: data };
+  return { item: withLaps(data) };
 }
 
 async function updateRunning(supabase, userId, id, changes) {
-  const { data, error } = await supabase
-    .from(TIMER_TABLE).update(changes)
-    .eq('id', id).eq('user_id', userId).eq('status', 'running')
-    .select('*').maybeSingle();
-  if (error) throw error;
-  return data;
+  const data = await runWithLapsFallback(
+    (payload) => supabase
+      .from(TIMER_TABLE).update(payload)
+      .eq('id', id).eq('user_id', userId).eq('status', 'running')
+      .select('*').maybeSingle(),
+    changes,
+  );
+  return withLaps(data);
 }
 
 async function findRunning(supabase, userId, id) {
@@ -242,7 +296,7 @@ async function findRunning(supabase, userId, id) {
     .eq('id', id).eq('user_id', userId).eq('status', 'running')
     .maybeSingle();
   if (error) throw error;
-  return data;
+  return withLaps(data);
 }
 
 export async function pauseTimerSession(supabase, userId, id) {
@@ -259,16 +313,18 @@ export async function resumeTimerSession(supabase, userId, id) {
   return updateRunning(supabase, userId, id, { resumed_at: new Date().toISOString() });
 }
 
-export async function finishTimerSession(supabase, userId, id, status) {
+export async function finishTimerSession(supabase, userId, id, status, laps = undefined) {
   const row = await findRunning(supabase, userId, id);
   if (!row) return null;
   const now = Date.now();
-  return updateRunning(supabase, userId, id, {
+  const changes = {
     status,
     actual_duration_seconds: cappedSeconds(row, now),
     resumed_at: null,
     ended_at: new Date(now).toISOString(),
-  });
+  };
+  if (Array.isArray(laps) && laps.length) changes.laps = normalizeLaps(laps);
+  return updateRunning(supabase, userId, id, changes);
 }
 
 export async function deleteTimerSession(supabase, userId, id) {
@@ -278,6 +334,55 @@ export async function deleteTimerSession(supabase, userId, id) {
     .select('id');
   if (error) throw error;
   return Boolean(data && data.length);
+}
+
+// Edit a finished session (duration / label / laps). Running sessions are edited
+// through pause/resume/finish instead, so the status guard stays here.
+export async function updateTimerSession(supabase, userId, id, { label, actualDuration, laps } = {}) {
+  const changes = {};
+  if (label !== undefined) changes.label = String(label).trim().slice(0, 120) || 'Focus session';
+  if (actualDuration !== undefined) changes.actual_duration_seconds = Math.max(0, Math.floor(actualDuration));
+  if (laps !== undefined) changes.laps = normalizeLaps(laps);
+  if (!Object.keys(changes).length) return null;
+
+  const data = await runWithLapsFallback(
+    (payload) => supabase
+      .from(TIMER_TABLE).update(payload)
+      .eq('id', id).eq('user_id', userId).neq('status', 'running')
+      .select('*').maybeSingle(),
+    changes,
+  );
+  return withLaps(data);
+}
+
+// Create an already-finished session (manual log, or a copy of a past session).
+export async function createManualTimerSession(supabase, userId, {
+  label, mode = 'timer', durationSeconds = 0, plannedSeconds = null, laps = [], startedAt = null,
+} = {}) {
+  const duration = Math.max(0, Math.floor(durationSeconds));
+  const now = Date.now();
+  const start = startedAt && !Number.isNaN(Date.parse(startedAt))
+    ? new Date(startedAt).toISOString()
+    : new Date(now - duration * 1000).toISOString();
+  const payload = {
+    user_id: userId,
+    label: String(label || '').trim().slice(0, 120) || 'Focus session',
+    mode: mode === 'stopwatch' ? 'stopwatch' : 'timer',
+    planned_duration_seconds: mode === 'timer' ? (plannedSeconds || duration || null) : null,
+    actual_duration_seconds: duration,
+    started_at: start,
+    resumed_at: null,
+    ended_at: new Date(now).toISOString(),
+    status: 'completed',
+  };
+  const cleanLaps = normalizeLaps(laps);
+  if (cleanLaps.length) payload.laps = cleanLaps;
+
+  const data = await runWithLapsFallback(
+    (body) => supabase.from(TIMER_TABLE).insert(body).select('*').single(),
+    payload,
+  );
+  return withLaps(data);
 }
 
 export async function getTimerStats(supabase, userId, tzOffsetMinutes = 0, now = Date.now()) {

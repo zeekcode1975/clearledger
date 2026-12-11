@@ -172,10 +172,13 @@
   function fitPanelSize() {
     const maxW = Math.min(MAX_W, window.innerWidth - EDGE * 2);
     const maxH = Math.min(MAX_H, window.innerHeight - EDGE * 2);
-    eff = {
-      w: Math.round(Math.max(Math.min(MIN_W, maxW), Math.min(size.w, maxW))),
-      h: Math.round(Math.max(Math.min(MIN_H, maxH), Math.min(size.h, maxH))),
-    };
+    const ratio = DEFAULT_H / DEFAULT_W;
+    // The panel is always the default 2:3 shape; only its scale changes.
+    let w = Math.max(MIN_W, Math.min(size.w, maxW));
+    let h = w * ratio;
+    if (h > maxH) { h = maxH; w = h / ratio; }
+    if (w < MIN_W) { w = MIN_W; h = w * ratio; }
+    eff = { w: Math.round(w), h: Math.round(h) };
     paintSize();
   }
 
@@ -331,7 +334,7 @@
     };
     el.classList.add('panel-resizing');
     document.documentElement.style.cursor = getComputedStyle(handle).cursor;
-    handle.setPointerCapture(e.pointerId);
+    try { handle.setPointerCapture(e.pointerId); } catch { /* synthetic or already-released pointer */ }
   });
 
   el.addEventListener('pointermove', (e) => {
@@ -344,18 +347,33 @@
     const hasN = r.edge.includes('n');
     const hasS = r.edge.includes('s');
 
-    let w = r.w;
-    let h = r.h;
-    if (hasE) w = r.w + dx;
-    if (hasW) w = r.w - dx;
-    if (hasS) h = r.h + dy;
-    if (hasN) h = r.h - dy;
+    let w;
+    let h;
 
-    // Stay inside the allowed range and inside the screen.
+    // Keep the calculator's default 2:3 shape: resize is a uniform scale, not a
+    // free-form stretch. Pick the width the pointer implies, then derive height.
+    const ratio = DEFAULT_H / DEFAULT_W;
+    let fromWidth = null;
+    let fromHeight = null;
+    if (hasE) fromWidth = r.w + dx;
+    if (hasW) fromWidth = r.w - dx;
+    if (hasS) fromHeight = (r.h + dy) / ratio;
+    if (hasN) fromHeight = (r.h - dy) / ratio;
+    if (fromWidth == null && fromHeight == null) return;
+    let targetW;
+    if (fromWidth != null && fromHeight != null) {
+      // Corner drag: follow whichever axis the pointer changed more.
+      targetW = Math.abs(fromWidth - r.w) >= Math.abs(fromHeight - r.w) ? fromWidth : fromHeight;
+    } else {
+      targetW = fromWidth != null ? fromWidth : fromHeight;
+    }
+
+    // Stay inside the allowed range and inside the screen (height follows width).
     const maxW = Math.min(MAX_W, hasW ? r.right : window.innerWidth - r.left);
     const maxH = Math.min(MAX_H, hasN ? r.bottom : window.innerHeight - r.top);
-    w = Math.round(Math.max(MIN_W, Math.min(w, maxW)));
-    h = Math.round(Math.max(MIN_H, Math.min(h, maxH)));
+    const widthLimit = Math.min(maxW, maxH / ratio);
+    w = Math.round(Math.max(MIN_W, Math.min(targetW, widthLimit)));
+    h = Math.round(w * ratio);
 
     const left = hasW ? r.right - w : r.left;
     const top = hasN ? r.bottom - h : r.top;

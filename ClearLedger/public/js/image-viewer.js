@@ -7,12 +7,13 @@
 //   • Edit tools: Adjust (brightness / contrast / saturation), Crop (free or
 //     fixed aspect ratio), Draw (pen, highlighter, rectangle, arrow)
 //   • Undo (Ctrl/Cmd+Z), Revert to original
-//   • Save / download (original, or the edited copy as PNG / JPG / WebP)
+//   • Download (original, or the edited copy as PNG / JPG / WebP)
 //   • Copy image to clipboard
 // Edits never touch the original message; they only affect what you save.
 // Styles live in /css/image-viewer.css.
 // ============================================================================
 import { escapeHtml } from './api.js';
+import { confirmDialog } from './dialog.js';
 
 const ICONS = {
   zoomIn: '<circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3M11 8v6M8 11h6" />',
@@ -50,7 +51,20 @@ const clamp = (n, lo, hi) => Math.min(Math.max(n, lo), hi);
 
 export function closeImageViewer(force = false) {
   if (!viewer) return true;
-  if (!force && viewer._dirty && viewer._dirty() && !window.confirm('Discard your edits to this image?')) return false;
+  if (!force && viewer._dirty && viewer._dirty()) {
+    // Defer to the in-app dialog. Callers that must close immediately pass force=true.
+    const pending = viewer;
+    confirmDialog({
+      title: 'Discard your edits?',
+      message: 'Your changes to this image will be lost.',
+      confirmText: 'Discard',
+      cancelText: 'Keep editing',
+      danger: true,
+    }).then((ok) => {
+      if (ok && viewer === pending) closeImageViewer(true);
+    });
+    return false;
+  }
   if (teardown) teardown();
   teardown = null;
   viewer.remove();
@@ -88,7 +102,7 @@ export function openImageViewer(url, name, opener, opts = {}) {
         <div class="iv-group" role="group" aria-label="Edit and save">
           <button type="button" class="chat-viewer-btn iv-edit-btn" data-act="edit" title="Edit" aria-label="Edit image" aria-pressed="false">${svg('edit')}</button>
           <button type="button" class="chat-viewer-btn" data-act="copy" title="Copy image" aria-label="Copy image">${svg('copy')}</button>
-          <button type="button" class="chat-viewer-btn" data-act="download" title="Save image" aria-label="Save image">${svg('download')}</button>
+          <button type="button" class="chat-viewer-btn" data-act="download" title="Download image" aria-label="Download image">${svg('download')}</button>
           <button type="button" class="chat-viewer-btn iv-send-btn" data-act="send" title="Send edited image" aria-label="Send edited image" hidden>${svg('send')}<span>Send</span></button>
         </div>
         <button type="button" class="chat-viewer-btn chat-viewer-close" data-act="close" title="Close preview" aria-label="Close preview">${svg('close')}</button>
@@ -148,7 +162,6 @@ export function openImageViewer(url, name, opener, opts = {}) {
           <option value="orig">Original format</option><option value="image/png">PNG</option>
           <option value="image/jpeg">JPG</option><option value="image/webp">WebP</option>
         </select>
-        <button type="button" class="iv-pill iv-pill-primary" data-act="download">${svg('download')}<span>Save</span></button>
         <button type="button" class="iv-pill" data-act="edit-done">Done</button>
       </div>
     </div>
@@ -759,7 +772,7 @@ export function openImageViewer(url, name, opener, opts = {}) {
     setTab(null);
     syncSendUi();
     requestAnimationFrame(fitView);
-    if (edited) toast('Edits ready — click Send or Save.');
+    if (edited) toast('Edits ready — click Send or the download button.');
   }
 
   // -------------------------------------------------------------- Save / copy
@@ -862,7 +875,21 @@ export function openImageViewer(url, name, opener, opts = {}) {
 
   // ------------------------------------------------------------------ Events
   function requestClose() {
-    closeImageViewer(false);
+    if (viewer && viewer._dirty && viewer._dirty()) {
+      confirmDialog({
+        title: 'Discard your edits?',
+        message: 'Your changes to this image will be lost.',
+        confirmText: 'Discard',
+        cancelText: 'Keep editing',
+        danger: true,
+      }).then((ok) => {
+        if (!ok) return;
+        closeImageViewer(true);
+        if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+      });
+      return;
+    }
+    closeImageViewer(true);
     if (opener && opener.isConnected) opener.focus({ preventScroll: true });
   }
 
@@ -930,6 +957,8 @@ export function openImageViewer(url, name, opener, opts = {}) {
 
   const onKey = (e) => {
     if (!viewer || viewer !== root) return;
+    // Let the in-app confirmation dialog own keyboard input while it is open.
+    if (e.target instanceof Element && e.target.closest('.cl-confirm')) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();

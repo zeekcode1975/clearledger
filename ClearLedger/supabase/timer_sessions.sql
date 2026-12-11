@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS public.timer_sessions (
   mode text NOT NULL CHECK (mode IN ('timer', 'stopwatch')),
   planned_duration_seconds int CHECK (planned_duration_seconds IS NULL OR planned_duration_seconds > 0),
   actual_duration_seconds int NOT NULL DEFAULT 0 CHECK (actual_duration_seconds >= 0),
+  -- Stopwatch splits, in whole seconds (e.g. [300, 620]).
+  laps jsonb NOT NULL DEFAULT '[]'::jsonb,
   started_at timestamptz NOT NULL DEFAULT now(),
   -- Set while a running session is ticking; NULL while it is paused or finished.
   resumed_at timestamptz,

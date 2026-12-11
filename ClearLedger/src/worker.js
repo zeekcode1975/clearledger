@@ -545,7 +545,21 @@ const CHAT_NEW_COLUMNS = {
 };
 const CHAT_MAX_LENGTH = 1000;
 const CHAT_FILE_MAX_BYTES = 1000000; // 1 MB per file (stored in the database)
-const CHAT_REACTIONS = ['✓', '★', '❗', '❤️', '😂', '👍'];
+const CHAT_REACTIONS = new Set(['✓', '★', '❗', '❤️', '😂', '👍']);
+const EMOJI_REACTION_RE = /^(?:\p{Emoji}|\uFE0F|\u200D|\u20E3)+$/u;
+const EMOJI_REACTION_ANCHOR_RE = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u20E3\u2713\u2605]/u;
+
+// Accept any real emoji (plus the legacy default set) instead of a tiny fixed
+// allowlist, so the "More reactions" picker and custom quick slots work.
+function cleanReaction(value) {
+  const s = String(value ?? '').trim();
+  if (!s || s.length > 24) return '';
+  if (CHAT_REACTIONS.has(s)) return s;
+  if (!/[^\x00-\x7F]/.test(s)) return '';
+  if (!EMOJI_REACTION_ANCHOR_RE.test(s)) return '';
+  if (!EMOJI_REACTION_RE.test(s)) return '';
+  return s;
+}
 const CHAT_FILE_TYPES = new Set([
   'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf', 'text/plain',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -1120,8 +1134,8 @@ async function handleApi(req, urlObj, db, env) {
       const id = Number(data.id);
       const message = await db.prepare('SELECT from_id, to_id FROM chat_messages WHERE id = ?').get(id);
       if (!message || !(await friendshipAllowed(message.from_id === userId ? message.to_id : message.from_id))) return sendJson(403, { error: 'You are no longer friends with this person.' });
-      const emoji = String(data.emoji || '');
-      if (!CHAT_REACTIONS.includes(emoji)) return sendJson(400, { error: 'Unknown reaction.' });
+      const emoji = cleanReaction(data.emoji);
+      if (!emoji) return sendJson(400, { error: 'Choose a valid emoji reaction.' });
       const entry = await db.prepare('SELECT id FROM chat_messages WHERE id = ? AND deleted = 0 AND (from_id = ? OR to_id = ?)').get(id, userId, userId);
       if (!entry) return sendJson(404, { error: 'Entry not found.' });
       const current = await db.prepare('SELECT emoji FROM chat_reactions WHERE message_id = ? AND user_id = ?').get(id, userId);

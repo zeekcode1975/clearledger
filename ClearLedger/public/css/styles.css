@@ -2274,6 +2274,51 @@ table.ledger-table tbody tr:focus-within .row-actions {
   padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--border);
 }
 
+/* ---------- In-app confirmation dialog (replaces window.confirm) ----------
+   Sits above every overlay (image viewer is z-index 150) so "Discard your
+   edits?" never falls back to the browser's native popup. */
+.cl-confirm {
+  position: fixed; inset: 0; z-index: 2000;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  animation: overlayIn 0.18s ease both;
+}
+.cl-confirm.is-closing { animation: overlayOut 0.16s ease both; pointer-events: none; }
+.cl-confirm-backdrop {
+  position: absolute; inset: 0;
+  background: rgba(10, 14, 22, 0.55);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+.cl-confirm-box {
+  position: relative;
+  width: 100%; max-width: 400px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 22px;
+  animation: modalIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.cl-confirm.is-closing .cl-confirm-box { animation: modalOut 0.16s ease both; }
+.cl-confirm-title {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+.cl-confirm-text {
+  margin: 8px 0 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.cl-confirm-actions {
+  display: flex; justify-content: flex-end; gap: 10px;
+  margin-top: 20px;
+}
+
 /* ---------- Toasts: "Pulse" notifications (bottom-left) ----------
    A frosted card with a tinted glow, an icon orb wrapped in a live countdown
    ring, a title + message, and a duplicate counter. Hover/focus pauses it,

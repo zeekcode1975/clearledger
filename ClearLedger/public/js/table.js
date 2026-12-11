@@ -1,4 +1,5 @@
 import { apiRequest, formatDate, escapeHtml } from './api.js';
+import { confirmDialog } from './dialog.js';
 
 // ============================================================================
 // 1. SORTABLE TABLE ENGINE (TRACKED BY HEADER LABEL — SAFE IN BULK MODE)
@@ -330,7 +331,13 @@ export function createBulkController({ state, container, onRender, onRefresh, on
         if (!ids.length) return;
         const cfg = BULK_CONFIG[tab];
         const label = ids.length === 1 ? cfg.singular : cfg.plural;
-        if (!confirm(`Delete ${ids.length} selected ${label}? This cannot be undone.`)) return;
+        const ok = await confirmDialog({
+          title: `Delete ${ids.length} selected ${label}?`,
+          message: 'This cannot be undone.',
+          confirmText: 'Delete',
+          danger: true,
+        });
+        if (!ok) return;
 
         confirmBtn.disabled = true;
         confirmBtn.textContent = 'Deleting...';

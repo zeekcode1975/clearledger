@@ -1,9 +1,10 @@
 // ============================================================================
-// ClearLedger — Focus Timer view (countdown ring, controls, presets, history)
+// ClearLedger — Timer view (countdown ring, controls, presets, history)
 // Sessions are saved through /api/timer/*, which identifies the user from cl_session.
 // Elapsed time comes from timestamps (not tick counts), so background tabs never drift.
 // ============================================================================
 import { apiRequest, escapeHtml } from './api.js';
+import { confirmDialog } from './dialog.js';
 import { AppLoader } from './loader.js';
 
 const PRESETS = [5, 15, 25, 45, 60];
@@ -28,6 +29,12 @@ function duration(totalSeconds) {
   const h = Math.floor(t / 3600);
   const m = Math.floor((t % 3600) / 60);
   return h ? `${h}h ${m}m` : `${m}m`;
+}
+
+/** mm:ss, used for lap splits. */
+function formatSplit(totalSeconds) {
+  const t = Math.max(0, Math.floor(totalSeconds || 0));
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 }
 
 function when(iso) {
@@ -67,6 +74,7 @@ export function renderTimerView(container, notify = () => {}) {
     running: null, items: [], stats: null, hasMore: false,
     busy: false, loaded: false, skew: 0, interval: 0,
     queue: Promise.resolve(), pending: 0,
+    bulkMode: null, selected: new Set(),
     onVisible: () => tick(), onKey: handleKey,
   };
   container.innerHTML = shellHTML();
@@ -91,7 +99,7 @@ async function load(append = false, fromQueue = false) {
       ? await Promise.race([
           req,
           new Promise((_, reject) => {
-            timeoutId = setTimeout(() => reject(new Error('Loading Focus Timer timed out. Please try again.')), 15000);
+            timeoutId = setTimeout(() => reject(new Error('Loading the timer timed out. Please try again.')), 15000);
           }),
         ])
       : await req;
@@ -121,7 +129,7 @@ async function load(append = false, fromQueue = false) {
     if (initialLoad) {
       destroyTimerView();
       AppLoader.renderError(me.container, {
-        title: 'Unable to load Focus Timer',
+        title: 'Unable to load the timer',
         message: err?.message || 'Could not load timer sessions.',
         onRetry: () => renderTimerView(me.container, me.notify),
       });
@@ -185,6 +193,7 @@ function start() {
     mode: me.mode,
     planned_duration_seconds: me.mode === 'timer' ? me.plannedSeconds : null,
     actual_duration_seconds: 0,
+    laps: [],
     started_at: startedAt,
     resumed_at: startedAt,
     status: 'running',
@@ -235,7 +244,10 @@ function step(action) {
   renderAll();
 
   enqueue(me, async () => {
-    const data = await apiRequest(`/api/timer/sessions/${session.id}/${action}`, { method: 'POST' });
+    const data = await apiRequest(`/api/timer/sessions/${session.id}/${action}`, {
+      method: 'POST',
+      body: action === 'complete' ? { laps: session.laps || [] } : undefined,
+    });
     if (ui !== me) return;
     // Pause/resume are already shown; only the finished row takes the server's exact values.
     if (action === 'complete' || action === 'cancel') {
@@ -246,14 +258,301 @@ function step(action) {
   });
 }
 
-function removeSession(id) {
+// Laps are stopwatch splits: each entry is that lap's own duration in seconds.
+function addLap() {
   const me = ui;
-  if (!me || !me.loaded) return;
-  me.items = me.items.filter((s) => String(s.id) !== String(id));
-  renderAll();
-  enqueue(me, async () => {
-    await apiRequest(`/api/timer/sessions/${id}`, { method: 'DELETE' });
-    await load(false, true); // refresh totals quietly
+  if (!me || !me.running || !me.running.resumed_at || me.running.mode !== 'stopwatch') return;
+  const accounted = (me.running.laps || []).reduce((sum, n) => sum + (Number(n) || 0), 0);
+  const split = Math.floor(elapsed(me.running)) - accounted;
+  if (split <= 0) return;
+  me.running.laps = [...(me.running.laps || []), split];
+  renderLaps();
+}
+
+async function onHistoryClick(e) {
+  // Checkboxes need their native toggle + change event; don't cancel them.
+  if (e.target.closest('input')) return;
+  e.preventDefault();
+  const edit = e.target.closest('[data-edit]');
+  if (edit) {
+    await editSession(edit.dataset.edit);
+    return;
+  }
+  if (e.target.closest('[data-more]')) loadMore();
+}
+
+function onHistoryChange(e) {
+  if (e.target.closest('[data-h-master]')) {
+    toggleSelectAll();
+    return;
+  }
+  const cb = e.target.closest('[data-row-cb]');
+  if (!cb) return;
+  const id = String(cb.dataset.rowCb);
+  if (cb.checked) ui.selected.add(id);
+  else ui.selected.delete(id);
+  syncSelectionUi();
+}
+
+function toggleSelectAll() {
+  const me = ui;
+  const ids = me.items.map((s) => String(s.id));
+  const allSelected = ids.length > 0 && ids.every((id) => me.selected.has(id));
+  me.selected.clear();
+  if (!allSelected) ids.forEach((id) => me.selected.add(id));
+  me.container.querySelectorAll('[data-row-cb]').forEach((cb) => {
+    cb.checked = me.selected.has(String(cb.dataset.rowCb));
+  });
+  syncSelectionUi();
+}
+
+async function onHistoryActionClick(e) {
+  e.preventDefault();
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  if (btn.matches('[data-h-copy-enter]')) {
+    ui.bulkMode = 'copy';
+    ui.selected.clear();
+    renderHistory();
+  } else if (btn.matches('[data-h-delete-enter]')) {
+    ui.bulkMode = 'delete';
+    ui.selected.clear();
+    renderHistory();
+  } else if (btn.matches('[data-h-cancel]')) {
+    ui.bulkMode = null;
+    ui.selected.clear();
+    renderHistory();
+  } else if (btn.matches('[data-h-select-all]')) {
+    toggleSelectAll();
+  } else if (btn.matches('[data-h-log]')) {
+    await logSession();
+  } else if (btn.matches('[data-h-copy-confirm]')) {
+    await copySelected(btn);
+  } else if (btn.matches('[data-h-delete-confirm]')) {
+    await deleteSelected(btn);
+  }
+}
+
+async function copySelected(btn) {
+  const rows = ui.items.filter((s) => ui.selected.has(String(s.id)));
+  if (!rows.length) return;
+  btn.disabled = true;
+  btn.textContent = 'Copying…';
+  try {
+    for (const s of rows) {
+      await apiRequest('/api/timer/sessions/manual', {
+        method: 'POST',
+        body: {
+          label: `${s.label || 'Focus session'} (copy)`,
+          mode: s.mode === 'stopwatch' ? 'stopwatch' : 'timer',
+          durationSeconds: Math.max(0, Math.floor(Number(s.actual_duration_seconds) || 0)),
+          plannedSeconds: s.planned_duration_seconds || undefined,
+          laps: Array.isArray(s.laps) ? s.laps : [],
+        },
+      });
+    }
+    ui.notify(`Copied ${rows.length} ${rows.length === 1 ? 'session' : 'sessions'}`, 'success');
+    ui.bulkMode = null;
+    ui.selected.clear();
+    await load(false, true);
+  } catch (err) {
+    ui.notify(err?.message || 'Could not copy the selected sessions.');
+    renderHistory();
+  }
+}
+
+async function deleteSelected(btn) {
+  const ids = Array.from(ui.selected);
+  if (!ids.length) return;
+  const ok = await confirmDialog({
+    title: `Delete ${ids.length} selected ${ids.length === 1 ? 'session' : 'sessions'}?`,
+    message: 'The saved time will be removed from your history and totals.',
+    confirmText: 'Delete',
+    danger: true,
+  });
+  if (!ok) return;
+  btn.disabled = true;
+  btn.textContent = 'Deleting…';
+  try {
+    for (const id of ids) {
+      await apiRequest(`/api/timer/sessions/${id}`, { method: 'DELETE' });
+    }
+    ui.notify(`Deleted ${ids.length} ${ids.length === 1 ? 'session' : 'sessions'}`, 'success');
+    ui.bulkMode = null;
+    ui.selected.clear();
+    await load(false, true);
+  } catch (err) {
+    ui.notify(err?.message || 'Could not delete the selected sessions.');
+    renderHistory();
+  }
+}
+
+async function logSession() {
+  const payload = await openSessionDialog(null);
+  if (!payload || !ui) return;
+  try {
+    await apiRequest('/api/timer/sessions/manual', { method: 'POST', body: payload });
+    ui.notify('Session added', 'success');
+    await load(false, true);
+  } catch (err) {
+    ui.notify(err?.message || 'Could not add the session.');
+  }
+}
+
+async function editSession(id) {
+  const me = ui;
+  const session = me ? me.items.find((s) => String(s.id) === String(id)) : null;
+  if (!session) return;
+  const payload = await openSessionDialog(session);
+  if (!payload || !ui) return;
+  try {
+    await apiRequest(`/api/timer/sessions/${id}`, {
+      method: 'PATCH',
+      body: { label: payload.label, durationSeconds: payload.durationSeconds, laps: payload.laps },
+    });
+    ui.notify('Session updated', 'success');
+    await load(false, true);
+  } catch (err) {
+    ui.notify(err?.message || 'Could not update the session.');
+  }
+}
+
+// Edit an existing session or log a finished one. Resolves with an API payload
+// ({ label, mode, durationSeconds, plannedSeconds, laps }) or null on cancel.
+function openSessionDialog(session) {
+  const isNew = !session;
+  return new Promise((resolve) => {
+    const previousFocus = document.activeElement;
+    const overlay = document.createElement('div');
+    overlay.className = 'cl-confirm';
+    const seconds = session
+      ? Math.max(0, Math.floor(Number(session.actual_duration_seconds) || 0))
+      : Math.max(60, Number(ui.plannedSeconds) || 25 * 60);
+    overlay.innerHTML = `
+      <div class="cl-confirm-backdrop" data-backdrop></div>
+      <div class="cl-confirm-box timer-edit-box" role="dialog" aria-modal="true" aria-labelledby="timer-edit-title">
+        <h3 class="cl-confirm-title" id="timer-edit-title">${isNew ? 'Log a session' : 'Edit session'}</h3>
+        <div class="timer-edit-grid">
+          <label><span>Label</span><input type="text" data-field="label" maxlength="120" placeholder="Focus session" /></label>
+          <label><span>Mode</span>
+            <select data-field="mode">
+              <option value="timer">Countdown</option>
+              <option value="stopwatch">Stopwatch</option>
+            </select>
+          </label>
+          <label><span>Duration (min : sec)</span>
+            <span class="timer-edit-duration">
+              <input type="number" data-field="minutes" min="0" max="1440" inputmode="numeric" placeholder="min" aria-label="Minutes" />
+              <input type="number" data-field="seconds" min="0" max="59" inputmode="numeric" placeholder="sec" aria-label="Seconds" />
+            </span>
+          </label>
+          <div class="timer-laps-editor" data-laps-editor hidden>
+            <span>Laps (optional)</span>
+            <div data-laps-rows></div>
+            <button type="button" class="btn btn-outline btn-sm timer-lap-add" data-add-lap>Add lap</button>
+          </div>
+          <p class="timer-edit-error" data-error hidden></p>
+        </div>
+        <div class="cl-confirm-actions">
+          <button type="button" class="btn btn-outline" data-cancel>Cancel</button>
+          <button type="button" class="btn btn-primary" data-save>${isNew ? 'Add session' : 'Save changes'}</button>
+        </div>
+      </div>`;
+
+    const labelEl = overlay.querySelector('[data-field="label"]');
+    const modeEl = overlay.querySelector('[data-field="mode"]');
+    const minEl = overlay.querySelector('[data-field="minutes"]');
+    const secEl = overlay.querySelector('[data-field="seconds"]');
+    const lapsEditor = overlay.querySelector('[data-laps-editor]');
+    const rowsEl = overlay.querySelector('[data-laps-rows]');
+    const errorEl = overlay.querySelector('[data-error]');
+    const saveBtn = overlay.querySelector('[data-save]');
+
+    labelEl.value = session?.label || ui.label || '';
+    modeEl.value = session?.mode === 'stopwatch' ? 'stopwatch' : 'timer';
+    minEl.value = Math.floor(seconds / 60);
+    secEl.value = seconds % 60;
+
+    const addLapRow = (value = 0) => {
+      const row = document.createElement('div');
+      row.className = 'timer-lap-row';
+      row.innerHTML = `
+        <input type="number" min="0" max="1440" inputmode="numeric" data-lap-min aria-label="Lap minutes" placeholder="min" />
+        <input type="number" min="0" max="59" inputmode="numeric" data-lap-sec aria-label="Lap seconds" placeholder="sec" />
+        <button type="button" class="icon-btn" data-lap-remove aria-label="Remove lap">×</button>`;
+      row.querySelector('[data-lap-min]').value = Math.floor(value / 60);
+      row.querySelector('[data-lap-sec]').value = value % 60;
+      rowsEl.appendChild(row);
+    };
+
+    const readLaps = () => Array.from(rowsEl.querySelectorAll('.timer-lap-row'))
+      .map((row) => {
+        const m = Math.max(0, Math.floor(Number(row.querySelector('[data-lap-min]').value) || 0));
+        const s = Math.max(0, Math.floor(Number(row.querySelector('[data-lap-sec]').value) || 0));
+        return m * 60 + s;
+      })
+      .filter((n) => n > 0);
+
+    const syncLaps = () => { lapsEditor.hidden = modeEl.value !== 'stopwatch'; };
+
+    (session?.laps || []).forEach((value) => addLapRow(value));
+    syncLaps();
+    modeEl.addEventListener('change', syncLaps);
+    rowsEl.addEventListener('click', (e) => {
+      const remove = e.target.closest('[data-lap-remove]');
+      if (remove) remove.closest('.timer-lap-row').remove();
+    });
+    overlay.querySelector('[data-add-lap]').addEventListener('click', () => addLapRow(0));
+
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      document.removeEventListener('keydown', onKey, true);
+      overlay.classList.add('is-closing');
+      setTimeout(() => overlay.remove(), 170);
+      if (previousFocus && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
+      resolve(value);
+    };
+
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        finish(null);
+      }
+    };
+
+    saveBtn.addEventListener('click', () => {
+      const minutes = Math.max(0, Math.floor(Number(minEl.value) || 0));
+      const secs = Math.max(0, Math.floor(Number(secEl.value) || 0));
+      const durationSeconds = minutes * 60 + secs;
+      if (durationSeconds <= 0) {
+        errorEl.hidden = false;
+        errorEl.textContent = 'Enter a duration longer than zero.';
+        minEl.focus();
+        return;
+      }
+      if (durationSeconds > 24 * 3600) {
+        errorEl.hidden = false;
+        errorEl.textContent = 'Sessions cannot be longer than 24 hours.';
+        return;
+      }
+      const mode = modeEl.value === 'stopwatch' ? 'stopwatch' : 'timer';
+      finish({
+        label: labelEl.value.trim() || 'Focus session',
+        mode,
+        durationSeconds,
+        plannedSeconds: mode === 'timer' ? durationSeconds : undefined,
+        laps: mode === 'stopwatch' ? readLaps() : [],
+      });
+    });
+    overlay.querySelector('[data-cancel]').addEventListener('click', () => finish(null));
+    overlay.querySelector('[data-backdrop]').addEventListener('click', () => finish(null));
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(overlay);
+    labelEl.focus({ preventScroll: true });
+    labelEl.select();
   });
 }
 
@@ -269,7 +568,7 @@ async function loadMore() {
 function handleKey(e) {
   if (!ui || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   const t = e.target;
-  if (t instanceof HTMLElement && (t.isContentEditable || t.closest('input, textarea, select, button, [role="dialog"]'))) return;
+  if (t instanceof HTMLElement && (t.isContentEditable || t.closest('input, textarea, select, button, [role="dialog"], [role="alertdialog"]'))) return;
   const key = e.key.toLowerCase();
   if (key === ' ') {
     e.preventDefault();
@@ -277,6 +576,7 @@ function handleKey(e) {
     else step(ui.running.resumed_at ? 'pause' : 'resume');
   } else if (key === 's' && ui.running) step('complete');
   else if (key === 'r' && ui.running) step('cancel');
+  else if (key === 'l' && ui.running && ui.running.mode === 'stopwatch' && ui.running.resumed_at) addLap();
 }
 
 function tick() {
@@ -298,8 +598,8 @@ function shellHTML() {
     <div class="card timer-card">
       <div class="card-header">
         <div>
-          <h3 class="card-title">Focus Timer</h3>
-          <p class="card-subtitle">Space start/pause · S save · R discard</p>
+          <h3 class="card-title">Timer</h3>
+          <p class="card-subtitle">Space start/pause · L lap · S save · R discard</p>
         </div>
         <div class="ap-seg timer-mode" role="group" aria-label="Timer mode">
           <button type="button" data-mode="timer" disabled>Countdown</button>
@@ -335,13 +635,20 @@ function shellHTML() {
           <button type="button" class="btn btn-primary btn-lg" data-action="main" title="Start, pause or resume (Space)" disabled>Start</button>
           <button type="button" class="btn btn-outline" data-action="complete" title="Stop and save (S)" disabled>Stop &amp; save</button>
         </div>
+        <div class="timer-lap-strip" id="timer-lap-strip" hidden>
+          <button type="button" class="btn btn-outline btn-sm" data-action="lap" title="Record a lap (L)">Lap</button>
+          <div class="timer-live-laps" id="timer-laps" aria-live="polite"></div>
+        </div>
       </div>
     </div>
 
     <div class="timer-side">
       <div class="timer-stats is-loading" id="timer-stats" aria-busy="true"></div>
       <div class="card">
-        <div class="card-header"><h3 class="card-title">Session History</h3></div>
+        <div class="card-header timer-history-head">
+          <h3 class="card-title">Session History</h3>
+          <div class="timer-history-actions" id="timer-history-actions"></div>
+        </div>
         <div class="card-body card-body-flush">
           <div class="table-wrap is-loading" id="timer-history" aria-busy="true"></div>
         </div>
@@ -376,11 +683,10 @@ function bindControls() {
   });
   c.querySelector('[data-action="complete"]').addEventListener('click', () => step('complete'));
   c.querySelector('[data-action="cancel"]').addEventListener('click', () => step('cancel'));
-  c.querySelector('#timer-history').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-delete]');
-    if (btn && confirm('Delete this session?')) removeSession(btn.dataset.delete);
-    if (e.target.closest('[data-more]')) loadMore();
-  });
+  c.querySelector('[data-action="lap"]').addEventListener('click', addLap);
+  c.querySelector('#timer-history').addEventListener('click', onHistoryClick);
+  c.querySelector('#timer-history').addEventListener('change', onHistoryChange);
+  c.querySelector('#timer-history-actions').addEventListener('click', onHistoryActionClick);
 }
 
 function renderAll() {
@@ -407,6 +713,7 @@ function renderAll() {
   if (document.activeElement !== labelInput) labelInput.value = ui.label;
   renderControls();
   renderRing();
+  renderLaps();
   renderStats();
   renderHistory();
 }
@@ -420,6 +727,10 @@ function renderControls() {
   main.disabled = ui.busy || !ui.loaded;
   c.querySelector('[data-action="complete"]').disabled = ui.busy || !ui.loaded || !r;
   c.querySelector('[data-action="cancel"]').disabled = ui.busy || !ui.loaded || !r;
+  const lap = c.querySelector('[data-action="lap"]');
+  const strip = c.querySelector('#timer-lap-strip');
+  if (strip) strip.hidden = ui.mode !== 'stopwatch' || !r;
+  if (lap) lap.disabled = ui.busy || !r || !r.resumed_at;
 }
 
 function renderRing() {
@@ -459,6 +770,17 @@ function renderRing() {
   ring.classList.toggle('is-running', Boolean(r && r.resumed_at));
 }
 
+function renderLaps() {
+  const el = ui && ui.container.querySelector('#timer-laps');
+  if (!el) return;
+  const laps = ui.running && Array.isArray(ui.running.laps) ? ui.running.laps : [];
+  if (!laps.length) {
+    el.innerHTML = '';
+    return;
+  }
+  el.innerHTML = laps.map((sec, i) => `<span>Lap ${i + 1} · ${formatSplit(sec)}</span>`).join('');
+}
+
 function renderStats() {
   const el = ui.container.querySelector('#timer-stats');
   const labels = ['Focus today', 'This week', 'Sessions', 'Longest'];
@@ -484,6 +806,59 @@ function renderStats() {
     </div>`).join('');
 }
 
+function renderHistoryActions() {
+  const el = ui.container.querySelector('#timer-history-actions');
+  if (!el) return;
+  if (!ui.loaded) {
+    el.innerHTML = '';
+    return;
+  }
+  const count = ui.selected.size;
+  const total = ui.items.length;
+  const allSelected = total > 0 && ui.items.every((s) => ui.selected.has(String(s.id)));
+  if (ui.bulkMode === 'copy') {
+    el.innerHTML = `
+      <button type="button" class="btn btn-outline btn-sm" data-h-select-all>${allSelected ? 'Deselect All' : 'Select All'}</button>
+      <button type="button" class="btn btn-primary btn-sm" data-h-copy-confirm ${count ? '' : 'disabled'}>Copy Selected (${count})</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-h-cancel>Cancel</button>`;
+    return;
+  }
+  if (ui.bulkMode === 'delete') {
+    el.innerHTML = `
+      <button type="button" class="btn btn-outline btn-sm" data-h-select-all>${allSelected ? 'Deselect All' : 'Select All'}</button>
+      <button type="button" class="btn btn-danger btn-sm" data-h-delete-confirm ${count ? '' : 'disabled'}>Delete Selected (${count})</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-h-cancel>Cancel</button>`;
+    return;
+  }
+  el.innerHTML = `
+    <button type="button" class="btn btn-outline btn-sm" data-h-copy-enter ${total ? '' : 'disabled'}>Copy</button>
+    <button type="button" class="btn btn-outline btn-sm" data-h-delete-enter ${total ? '' : 'disabled'}>Delete</button>
+    <button type="button" class="btn btn-primary btn-sm" data-h-log>+ Log session</button>`;
+}
+
+function syncSelectionUi() {
+  const c = ui.container;
+  const ids = ui.items.map((s) => String(s.id));
+  const all = ids.length > 0 && ids.every((id) => ui.selected.has(id));
+  const some = ui.selected.size > 0 && !all;
+  const master = c.querySelector('[data-h-master]');
+  if (master) {
+    master.checked = all;
+    master.indeterminate = some;
+  }
+  renderHistoryActions();
+  c.querySelectorAll('tr[data-session-row]').forEach((tr) => {
+    tr.classList.toggle('is-selected', ui.selected.has(String(tr.dataset.sessionRow)));
+  });
+}
+
+function lapsLine(session) {
+  const laps = Array.isArray(session.laps) ? session.laps : [];
+  if (!laps.length) return '';
+  const title = laps.map((sec, i) => `Lap ${i + 1}: ${formatSplit(sec)}`).join(' · ');
+  return ` · <span class="timer-session-laps" title="${escapeHtml(title)}">${laps.length} ${laps.length === 1 ? 'lap' : 'laps'}</span>`;
+}
+
 function renderHistory() {
   const el = ui.container.querySelector('#timer-history');
   if (!ui.loaded) {
@@ -492,42 +867,60 @@ function renderHistory() {
     const widths = ['62%', '48%', '74%', '55%'];
     el.innerHTML = `
       <table class="ledger-table timer-skel-table" aria-label="Loading session history">
-        <thead><tr><th>Session</th><th>Started</th><th>Mode</th><th class="num">Duration</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <thead><tr><th>Session</th><th>Started</th><th class="num">Duration</th><th><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>
           ${widths.map((w) => `
             <tr>
               <td><span class="timer-skel timer-skel-line" style="width:${w}"></span></td>
               <td><span class="timer-skel timer-skel-line timer-skel-date"></span></td>
-              <td><span class="timer-skel timer-skel-line timer-skel-mode"></span></td>
               <td class="num"><span class="timer-skel timer-skel-line timer-skel-dur"></span></td>
-              <td><span class="timer-skel timer-skel-pill"></span></td>
               <td><span class="timer-skel timer-skel-line timer-skel-act"></span></td>
             </tr>`).join('')}
         </tbody>
       </table>`;
+    renderHistoryActions();
     return;
   }
   const wasLoading = el.classList.contains('is-loading');
   el.classList.remove('is-loading');
   el.removeAttribute('aria-busy');
   if (!ui.items.length) {
+    ui.bulkMode = null;
+    ui.selected.clear();
     el.innerHTML = `<div class="empty-state${wasLoading ? ' timer-fade-in' : ''}"><strong>No sessions yet</strong>Start the timer and your finished sessions will appear here.</div>`;
+    renderHistoryActions();
     return;
   }
+
+  // Selections that fell out of the list (deleted / reloaded) must not linger.
+  if (ui.bulkMode) {
+    const ids = new Set(ui.items.map((s) => String(s.id)));
+    for (const id of Array.from(ui.selected)) if (!ids.has(id)) ui.selected.delete(id);
+  }
+  const bulk = Boolean(ui.bulkMode);
+  const checkCol = bulk ? '<th class="col-check"><input type="checkbox" data-h-master aria-label="Select all sessions" /></th>' : '';
   el.innerHTML = `
     <table class="ledger-table${wasLoading ? ' timer-fade-in' : ''}">
-      <thead><tr><th>Session</th><th>Started</th><th>Mode</th><th class="num">Duration</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+      <thead><tr>${checkCol}<th>Session</th><th>Started</th><th class="num">Duration</th><th><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>
-        ${ui.items.map((s) => `
-          <tr>
-            <td>${escapeHtml(s.label || 'Untitled session')}</td>
+        ${ui.items.map((s) => {
+          const id = String(s.id);
+          const selected = ui.selected.has(id);
+          return `
+          <tr data-session-row="${escapeHtml(id)}"${selected ? ' class="is-selected"' : ''}>
+            ${bulk ? `<td class="col-check"><input type="checkbox" data-row-cb="${escapeHtml(id)}"${selected ? ' checked' : ''} aria-label="Select session" /></td>` : ''}
+            <td>
+              <span class="timer-session-name">${escapeHtml(s.label || 'Untitled session')}</span>
+              <span class="timer-session-meta">${s.mode === 'timer' ? 'Countdown' : 'Stopwatch'}${s.status !== 'completed' ? ' · <b class="is-discarded">Discarded</b>' : ''}${lapsLine(s)}</span>
+            </td>
             <td class="col-date">${when(s.started_at)}</td>
-            <td>${s.mode === 'timer' ? 'Countdown' : 'Stopwatch'}</td>
             <td class="num">${duration(s.actual_duration_seconds)}</td>
-            <td><span class="badge ${s.status === 'completed' ? 'badge-emerald' : 'badge-neutral'}">${s.status === 'completed' ? 'Completed' : 'Discarded'}</span></td>
-            <td><button type="button" class="btn btn-sm btn-link-danger" data-delete="${escapeHtml(s.id)}" aria-label="Delete session">Delete</button></td>
-          </tr>`).join('')}
+            <td>${bulk ? '' : `<button type="button" class="btn btn-sm btn-outline" data-edit="${escapeHtml(id)}" aria-label="Edit session">Edit</button>`}</td>
+          </tr>`;
+        }).join('')}
       </tbody>
     </table>
     ${ui.hasMore ? '<div class="timer-more"><button type="button" class="btn btn-sm btn-outline" data-more>Load more</button></div>' : ''}`;
+  renderHistoryActions();
+  if (bulk) syncSelectionUi();
 }
