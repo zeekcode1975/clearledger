@@ -8,9 +8,9 @@
 //     fixed aspect ratio), Draw (pen, highlighter, rectangle, arrow)
 //   • Undo (Ctrl/Cmd+Z), Revert to original
 //   • Save / download (original, or the edited copy as PNG / JPG / WebP)
+//   • Send edited image directly back to the active chat
 //   • Copy image to clipboard
-//   • Send edited image directly to chat after clicking Done
-// Edits never touch the original message; they only affect what you save/send.
+// Edits never touch the original message; they only affect what you save or send.
 // Styles live in /css/image-viewer.css.
 // ============================================================================
 import { escapeHtml } from './api.js';
@@ -26,13 +26,13 @@ const ICONS = {
   crop: '<path d="M6 2v14a2 2 0 002 2h14" /><path d="M18 22V8a2 2 0 00-2-2H2" />',
   sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3" /><path d="M1 14h6M9 8h6M17 16h6" />',
   pen: '<path d="M3 21l3.5-1 11-11a2.1 2.1 0 00-3-3l-11 11L3 21z" /><path d="M13.5 7.5l3 3" />',
-  highlighter: '<path d="M9 11l-6 6v3h9l3-3" /><path d="M22 12l-4.6 4.6a2.1 2.1 0 01-2.8 0l-5.2-5.2a2.1 2.1 0 010-2.8L14 4" />',
+  highlighter: '<path d="M9 11l-6 6v3h9l3-3" /><path d="M22 12l-4.6 4.6a2 2 0 01-2.8 0l-5.2-5.2a2 2 0 010-2.8L14 4" />',
   rect: '<rect x="4" y="5" width="16" height="14" rx="1.5" />',
   arrow: '<path d="M5 19L19 5M9 5h10v10" />',
   undo: '<path d="M3 7v6h6" /><path d="M21 17a9 9 0 00-15-6.7L3 13" />',
   copy: '<rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a1 1 0 01-1-1V4a1 1 0 011-1h10a1 1 0 011 1v1" />',
   download: '<path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" />',
-  send: '<line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" />',
+  send: '<path d="M22 2L11 13" /><path d="M22 2L15 22l-4-9-9-4 20-7z" />',
   close: '<path d="M6 6l12 12M18 6L6 18" />',
   check: '<polyline points="20 6 9 17 4 12" />',
 };
@@ -59,12 +59,8 @@ export function closeImageViewer(force = false) {
   return true;
 }
 
-export function openImageViewer(url, name, opener, options = {}) {
+export function openImageViewer(url, name, opener, opts = {}) {
   closeImageViewer(true);
-  const opts = (opener && !(opener instanceof Element) && typeof opener === 'object') ? opener : (options || {});
-  const openerEl = opener instanceof Element ? opener : null;
-  const onSend = typeof opts.onSend === 'function' ? opts.onSend : null;
-
   const title = name || 'Image';
   const safeTitle = escapeHtml(title);
   const baseName = title.replace(/\.[a-z0-9]{2,5}$/i, '') || 'image';
@@ -94,6 +90,7 @@ export function openImageViewer(url, name, opener, options = {}) {
           <button type="button" class="chat-viewer-btn iv-edit-btn" data-act="edit" title="Edit" aria-label="Edit image" aria-pressed="false">${svg('edit')}</button>
           <button type="button" class="chat-viewer-btn" data-act="copy" title="Copy image" aria-label="Copy image">${svg('copy')}</button>
           <button type="button" class="chat-viewer-btn" data-act="download" title="Save image" aria-label="Save image">${svg('download')}</button>
+          <button type="button" class="chat-viewer-btn iv-send-btn" data-act="send" title="Send edited image in chat" aria-label="Send edited image" hidden>${svg('send')}<span>Send</span></button>
         </div>
         <button type="button" class="chat-viewer-btn chat-viewer-close" data-act="close" title="Close preview" aria-label="Close preview">${svg('close')}</button>
       </div>
@@ -152,11 +149,9 @@ export function openImageViewer(url, name, opener, options = {}) {
           <option value="orig">Original format</option><option value="image/png">PNG</option>
           <option value="image/jpeg">JPG</option><option value="image/webp">WebP</option>
         </select>
-        <button type="button" class="iv-pill iv-pill-primary" data-act="edit-done">${svg('check')}<span>Done</span></button>
+        <button type="button" class="iv-pill iv-pill-primary" data-act="download">${svg('download')}<span>Save</span></button>
+        <button type="button" class="iv-pill" data-act="edit-done">Done</button>
       </div>
-    </div>
-    <div class="iv-send-bar" hidden>
-      <button type="button" class="iv-pill iv-pill-primary iv-send-btn" data-act="send">${svg('send')}<span>Send</span></button>
     </div>
     <div class="iv-toast" role="status" aria-live="polite"></div>`;
 
@@ -168,12 +163,11 @@ export function openImageViewer(url, name, opener, options = {}) {
   const canvas = $('.iv-canvas');
   const cropEl = $('.iv-crop');
   const tools = $('.iv-tools');
-  const sendBar = $('.iv-send-bar');
-  const sendBtn = $('.iv-send-btn');
   const zoomLabel = $('.iv-zoom-label');
   const undoBtn = $('[data-act="undo"]');
   const revertBtn = $('[data-act="revert"]');
   const editBtn = $('.iv-edit-btn');
+  const sendBtn = $('.iv-send-btn');
   const toastEl = $('.iv-toast');
 
   // ---------------------------------------------------------------- State
@@ -195,14 +189,20 @@ export function openImageViewer(url, name, opener, options = {}) {
   let originalCanvas = null;
   const history = [];
   let edited = false;
-  let finishedEditing = false;
   let sending = false;
   const pointers = new Map();
   let gesture = null;
 
-  root._dirty = () => edited;
+  root._dirty = () => edited || adjActive();
 
   const ctx2d = () => canvas.getContext('2d', { willReadFrequently: false });
+
+  function syncSendUi() {
+    if (!sendBtn) return;
+    const hasEdits = edited || adjActive();
+    sendBtn.hidden = !hasEdits;
+    sendBtn.disabled = sending;
+  }
 
   function toast(message) {
     toastEl.textContent = message;
@@ -320,12 +320,6 @@ export function openImageViewer(url, name, opener, options = {}) {
   }
 
   // -------------------------------------------------------------- History
-  function syncSendUi() {
-    const show = tools.hidden && (edited || finishedEditing);
-    sendBar.hidden = !show;
-    root.classList.toggle('has-send', show);
-  }
-
   function syncHistoryUi() {
     undoBtn.disabled = history.length === 0;
     revertBtn.disabled = !edited;
@@ -363,12 +357,11 @@ export function openImageViewer(url, name, opener, options = {}) {
   }
 
   function revert() {
-    if (!originalCanvas || !edited) return;
+    if (!originalCanvas || (!edited && !adjActive())) return;
     discardAdjust();
     replaceCanvas(originalCanvas, true);
     history.length = 0;
     edited = false;
-    finishedEditing = false;
     syncHistoryUi();
     if (tab === 'crop') resetCropBox();
     toast('Reverted to the original.');
@@ -415,6 +408,7 @@ export function openImageViewer(url, name, opener, options = {}) {
 
   function previewAdjust() {
     canvas.style.filter = adjActive() ? `brightness(${adj.b}%) contrast(${adj.c}%) saturate(${adj.s}%)` : '';
+    syncSendUi();
   }
 
   function resetAdjustUi() {
@@ -665,398 +659,330 @@ export function openImageViewer(url, name, opener, options = {}) {
       gesture = { type: 'pinch', dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: view.s };
       return;
     }
-    if (tab === 'draw' && usingCanvas && e.target === canvas) {
+    if (tab === 'draw' && usingCanvas) {
+      e.preventDefault();
       startStroke(e);
-      gesture = { type: 'draw' };
       return;
     }
-    gesture = { type: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y, moved: false, onEmpty: e.target === stage };
-    stage.setPointerCapture(e.pointerId);
+    gesture = { type: 'pan', sx: e.clientX, sy: e.clientY, x: view.x, y: view.y, id: e.pointerId };
     stage.classList.add('is-panning');
+    stage.setPointerCapture(e.pointerId);
   });
 
   function undoLastStrokeSilently() {
     stroke = null;
+    if (!history.length) return;
     const prev = history.pop();
-    if (prev) replaceCanvas(prev, false);
+    replaceCanvas(prev, false);
     edited = history.length > 0;
     syncHistoryUi();
   }
 
-  stage.addEventListener('pointermove', (e) => {
+  window.addEventListener('pointermove', (e) => {
     if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (!gesture) return;
-    if (gesture.type === 'crop') { moveCropDrag(e); return; }
-    if (gesture.type === 'draw' && stroke) { moveStroke(e); return; }
-    if (gesture.type === 'pinch' && pointers.size >= 2) {
+    if (gesture && gesture.type === 'pinch' && pointers.size >= 2) {
       const [a, b] = Array.from(pointers.values());
       const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
-      setZoomTo(gesture.s * (dist / gesture.dist), (a.x + b.x) / 2, (a.y + b.y) / 2);
+      setZoomTo((gesture.s * dist) / gesture.dist, (a.x + b.x) / 2, (a.y + b.y) / 2);
       return;
     }
-    if (gesture.type === 'pan') {
-      const dx = e.clientX - gesture.sx;
-      const dy = e.clientY - gesture.sy;
-      if (!gesture.moved && Math.hypot(dx, dy) < 4) return;
-      gesture.moved = true;
-      view.x = gesture.vx + dx;
-      view.y = gesture.vy + dy;
+    if (stroke && e.pointerId === stroke.id) { moveStroke(e); return; }
+    if (!gesture || e.pointerId !== gesture.id) return;
+    if (gesture.type === 'crop') moveCropDrag(e);
+    else if (gesture.type === 'pan') {
+      view.x = gesture.x + (e.clientX - gesture.sx);
+      view.y = gesture.y + (e.clientY - gesture.sy);
       applyView();
     }
   });
 
   function endPointer(e) {
     pointers.delete(e.pointerId);
-    const g = gesture;
-    if (!g) return;
-    if (g.type === 'crop') { gesture = null; return; }
-    if (g.type === 'draw') { stroke = null; gesture = null; return; }
-    if (g.type === 'pinch') { if (pointers.size < 2) gesture = null; return; }
-    stage.classList.remove('is-panning');
-    gesture = null;
-    if (g.type === 'pan' && !g.moved && g.onEmpty && !tab) requestClose();
+    if (stroke && e.pointerId === stroke.id) stroke = null;
+    if (gesture && (e.pointerId === gesture.id || pointers.size < 2)) {
+      gesture = null;
+      stage.classList.remove('is-panning');
+    }
   }
-  stage.addEventListener('pointerup', endPointer);
-  stage.addEventListener('pointercancel', endPointer);
+  window.addEventListener('pointerup', endPointer);
+  window.addEventListener('pointercancel', endPointer);
 
   stage.addEventListener('wheel', (e) => {
     e.preventDefault();
-    const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018));
+    const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
     zoomAt(factor, e.clientX, e.clientY);
   }, { passive: false });
 
   stage.addEventListener('dblclick', (e) => {
-    if (tab === 'draw' || tab === 'crop') return;
-    if (view.s > fitScale() * 1.05) fitView();
-    else setZoomTo(Math.max(1, fitScale() * 2.5), e.clientX, e.clientY);
+    if (tab === 'crop' || tab === 'draw') return;
+    const fit = fitScale();
+    if (Math.abs(view.s - fit) < 0.04) setZoomTo(Math.min(Math.max(fit * 2, 1), MAX_ZOOM), e.clientX, e.clientY);
+    else fitView();
   });
 
-  // ------------------------------------------------------------ Tabs / panels
+  // --------------------------------------------------------- Edit tabs / dock
   function setTab(next) {
     if (tab === 'adjust' && next !== 'adjust') commitAdjust();
     tab = next;
-    root.classList.toggle('is-editing', !!next);
-    $$('.iv-tab').forEach((b) => { b.setAttribute('aria-selected', String(b.dataset.tab === next)); b.classList.toggle('is-on', b.dataset.tab === next); });
-    $$('.iv-panel').forEach((p) => { p.hidden = p.dataset.panel !== next; });
-    root.dataset.tool = next || '';
-    cropEl.hidden = next !== 'crop' || !usingCanvas;
-    if (next === 'crop') resetCropBox();
-    requestAnimationFrame(() => { if (!gesture) applyView(); });
+    $$('.iv-tab').forEach((b) => { b.classList.toggle('is-on', b.dataset.tab === tab); });
+    $$('.iv-panel').forEach((p) => { p.hidden = p.dataset.panel !== tab; });
+    cropEl.hidden = tab !== 'crop';
+    stage.classList.toggle('is-drawing', tab === 'draw');
+    if (tab === 'crop') resetCropBox();
+    if (tab === 'draw') {
+      $$('.iv-seg-btn').forEach((b) => { b.classList.toggle('is-on', b.dataset.draw === drawTool); });
+    }
   }
 
-  function openEditor() {
-    if (!prepareEdit()) return;
+  function enterEditMode() {
+    if (!canEdit) { toast('This image can’t be edited.'); return; }
+    if (!switchToCanvas()) return;
     tools.hidden = false;
-    editBtn.setAttribute('aria-pressed', 'true');
     root.classList.add('has-tools');
-    syncSendUi();
+    editBtn.classList.add('is-active');
+    editBtn.setAttribute('aria-pressed', 'true');
     setTab(tab || 'adjust');
-    $$('.iv-seg-btn').forEach((b) => b.classList.toggle('is-on', b.dataset.draw === drawTool));
-    fitView();
   }
 
-  function closeEditor(markDone = false) {
+  function exitEditMode() {
     commitAdjust();
-    if (markDone) finishedEditing = true;
-    tools.hidden = true;
-    editBtn.setAttribute('aria-pressed', 'false');
-    root.classList.remove('has-tools');
     setTab(null);
+    tools.hidden = true;
+    root.classList.remove('has-tools');
+    editBtn.classList.remove('is-active');
+    editBtn.setAttribute('aria-pressed', 'false');
     syncSendUi();
-    requestAnimationFrame(fitView);
+    if (edited) toast('Edits ready — click Send or Save.');
   }
 
-  // -------------------------------------------------------- Save / copy / send
-  const extFor = (type) => ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }[type] || 'png');
-
-  function canvasBlob(type, quality) {
-    return new Promise((resolve) => {
-      let src = canvas;
-      if (type === 'image/jpeg') {
-        src = document.createElement('canvas');
-        src.width = canvas.width;
-        src.height = canvas.height;
-        const c = src.getContext('2d');
-        c.fillStyle = '#fff';
-        c.fillRect(0, 0, src.width, src.height);
-        c.drawImage(canvas, 0, 0);
+  // --------------------------------------------------------- Save / copy / send
+  function renderFile(format) {
+    return new Promise((resolve, reject) => {
+      if (!edited && !adjActive() && blob && (!format || format === 'orig' || format === mime)) {
+        const ext = (mime.split('/')[1] || 'png').replace('jpeg', 'jpg');
+        resolve({ blob, filename: `${baseName}.${ext}`, type: mime });
+        return;
       }
-      src.toBlob((b) => resolve(b), type, quality);
+      if (!usingCanvas && !switchToCanvas(false)) {
+        if (blob) { resolve({ blob, filename: title, type: mime }); return; }
+        reject(new Error('Could not export image.'));
+        return;
+      }
+      const chosen = !format || format === 'orig' ? (mime === 'image/gif' ? 'image/png' : mime) : format;
+      const outType = /^image\/(png|jpeg|webp)$/.test(chosen) ? chosen : 'image/png';
+      const src = adjActive() ? bakeAdjust(canvas, adj) : canvas;
+      const quality = outType === 'image/png' ? undefined : 0.92;
+      src.toBlob((out) => {
+        if (!out) { reject(new Error('Could not export image.')); return; }
+        const ext = outType === 'image/jpeg' ? 'jpg' : outType.split('/')[1];
+        const tag = edited || adjActive() ? '-edited' : '';
+        resolve({ blob: out, filename: `${baseName}${tag}.${ext}`, type: outType });
+      }, outType, quality);
     });
   }
 
-  async function exportImage() {
-    commitAdjust();
-    const pick = $('[data-format]')?.value || 'orig';
-    let type = pick === 'orig' ? mime : pick;
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(type)) type = 'image/png';
-    if (!usingCanvas && blob) {
-      const filename = /\.[a-z0-9]{2,5}$/i.test(title) ? title : `${baseName}.${extFor(mime)}`;
-      const file = new File([blob], filename, { type: blob.type || type, lastModified: Date.now() });
-      return { blob, file, filename, mime: blob.type || type };
-    }
-    const out = await canvasBlob(type, 0.92);
-    if (!out) return null;
-    const filename = `${baseName}${edited ? '-edited' : ''}.${extFor(type)}`;
-    const file = new File([out], filename, { type, lastModified: Date.now() });
-    return { blob: out, file, filename, mime: type };
-  }
-
-  function saveBlob(b, filename) {
-    const href = URL.createObjectURL(b);
-    const a = document.createElement('a');
-    a.href = href;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(href), 4000);
-  }
-
-  async function download() {
-    commitAdjust();
-    if (!edited && blob) {
-      const hasExt = /\.[a-z0-9]{2,5}$/i.test(title);
-      saveBlob(blob, hasExt ? title : `${baseName}.${extFor(mime)}`);
-      toast('Image saved.');
-      return;
-    }
-    if (!edited || !usingCanvas) {
-      const a = document.createElement('a');
-      a.href = url; a.download = title; a.rel = 'noopener';
-      document.body.appendChild(a); a.click(); a.remove();
-      return;
-    }
-    const result = await exportImage();
-    if (!result) { toast('Could not save the edited image.'); return; }
-    saveBlob(result.blob, result.filename);
-    toast('Edited image saved.');
-  }
-
-  function findChatComposer() {
-    const notInViewer = (el) => el && !root.contains(el);
-    const fileInputs = Array.from(document.querySelectorAll('input[type="file"]')).filter(notInViewer);
-    const fileInput =
-      fileInputs.find((el) => el.closest('[class*="chat"], [id*="chat"]')) ||
-      fileInputs.find((el) => /image|\*/i.test(el.accept || '')) ||
-      fileInputs[0] ||
-      null;
-
-    const form =
-      fileInput?.closest('form') ||
-      Array.from(document.querySelectorAll('form')).find((f) => notInViewer(f) && (f.matches('[class*="chat"], [id*="chat"]') || f.querySelector('[class*="chat"], textarea'))) ||
-      null;
-
-    const scope = form || fileInput?.closest('[class*="chat"], [id*="chat"]') || document;
-    const sendControl = Array.from(
-      scope.querySelectorAll('button[type="submit"], button[data-act="send"], button[aria-label*="send" i], button[title*="send" i], [class*="send"]')
-    ).find((el) => notInViewer(el) && el.tagName === 'BUTTON') || null;
-
-    const textInput = Array.from(
-      scope.querySelectorAll('textarea, input[type="text"], [contenteditable="true"]')
-    ).find(notInViewer) || null;
-
-    return { fileInput, form, sendControl, textInput };
-  }
-
-  async function autoSendToChat(file) {
-    const { fileInput, form, sendControl, textInput } = findChatComposer();
-    const dt = new DataTransfer();
-    dt.items.add(file);
-
-    if (fileInput) {
-      fileInput.files = dt.files;
-      fileInput.dispatchEvent(new Event('change', { bubbles: true }));
-    } else if (textInput && typeof ClipboardEvent === 'function') {
-      const pasteEvent = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt });
-      textInput.dispatchEvent(pasteEvent);
-    } else {
-      return false;
-    }
-
-    await new Promise((resolve) => setTimeout(resolve, 150));
-
-    if (sendControl && !sendControl.disabled) {
-      sendControl.click();
-      return true;
-    }
-    if (form) {
-      if (typeof form.requestSubmit === 'function') form.requestSubmit();
-      else form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-      return true;
-    }
-    return true;
-  }
-
-  async function sendImage() {
-    if (sending) return;
-    sending = true;
-    sendBtn.disabled = true;
-    sendBtn.setAttribute('aria-busy', 'true');
-    const label = sendBtn.querySelector('span');
-    if (label) label.textContent = 'Sending…';
-
+  async function downloadImage() {
     try {
-      const result = await exportImage();
-      if (!result) throw new Error('export failed');
-
-      if (onSend) {
-        await onSend(result.file, result);
-      } else {
-        const ev = new CustomEvent('iv:send', { detail: result, cancelable: true });
-        const notHandled = window.dispatchEvent(ev);
-        if (notHandled) {
-          const sent = await autoSendToChat(result.file);
-          if (!sent) {
-            toast('Could not find the chat message composer.');
-            return;
-          }
-        }
-      }
-
-      edited = false;
-      finishedEditing = false;
-      syncHistoryUi();
-      closeImageViewer(true);
-      if (openerEl && openerEl.isConnected) openerEl.focus({ preventScroll: true });
+      const format = $('[data-format]')?.value || 'orig';
+      const file = await renderFile(format);
+      if (objUrl) URL.revokeObjectURL(objUrl);
+      objUrl = URL.createObjectURL(file.blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = file.filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      toast(`Saved ${file.filename}`);
     } catch {
-      toast('Could not send the edited image.');
-    } finally {
-      sending = false;
-      if (sendBtn.isConnected) {
-        sendBtn.disabled = false;
-        sendBtn.removeAttribute('aria-busy');
-        if (label) label.textContent = 'Send';
-      }
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = title;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
     }
   }
 
   async function copyImage() {
     try {
-      commitAdjust();
-      let png;
-      if (usingCanvas) png = await canvasBlob('image/png');
-      else if (blob) png = blob.type === 'image/png' ? blob : null;
-      if (!png) throw new Error('unsupported');
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
-      toast('Image copied.');
+      const file = await renderFile('image/png');
+      if (!navigator.clipboard || typeof ClipboardItem === 'undefined') throw new Error('no clipboard');
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': file.blob })]);
+      toast('Image copied to clipboard.');
     } catch {
-      toast('Copy isn’t available for this image in your browser.');
+      toast('Copy isn’t supported in this browser — use Save instead.');
     }
   }
 
-  // ------------------------------------------------------------------ Events
-  function requestClose() {
-    closeImageViewer(false);
-    if (openerEl && openerEl.isConnected) openerEl.focus({ preventScroll: true });
-  }
+  async function sendEdited() {
+    if (sending) return;
+    if (!edited && !adjActive()) {
+      toast('Make an edit first before sending.');
+      return;
+    }
+    sending = true;
+    syncSendUi();
+    try {
+      const format = $('[data-format]')?.value || 'orig';
+      const rendered = await renderFile(format);
+      const fileObj = new File([rendered.blob], rendered.filename, { type: rendered.type });
 
-  root.addEventListener('click', (e) => {
-    const act = e.target.closest('[data-act]');
-    if (act) {
-      switch (act.dataset.act) {
-        case 'close': requestClose(); break;
-        case 'zoom-in': zoomAt(1.25); break;
-        case 'zoom-out': zoomAt(1 / 1.25); break;
-        case 'zoom-fit': case 'fit': fitView(); break;
-        case 'zoom-actual': setZoomTo(1); break;
-        case 'rotate-left': rotate(-1); break;
-        case 'rotate-right': rotate(1); break;
-        case 'flip': flip(); break;
-        case 'edit': if (tools.hidden) openEditor(); else closeEditor(false); break;
-        case 'edit-done': closeEditor(true); break;
-        case 'send': sendImage(); break;
-        case 'copy': copyImage(); break;
-        case 'download': download(); break;
-        case 'undo': undo(); break;
-        case 'revert': revert(); break;
-        case 'adjust-reset': resetAdjustUi(); break;
-        case 'adjust-apply': commitAdjust(); toast('Applied.'); break;
-        case 'crop-reset': resetCropBox(); break;
-        case 'crop-apply': applyCrop(); break;
-        default: break;
+      if (typeof opts.onSend === 'function') {
+        await opts.onSend(fileObj);
+        closeImageViewer(true);
+        return;
       }
+
+      const fileInput = document.querySelector('#chat-file');
+      if (fileInput && typeof DataTransfer !== 'undefined') {
+        const dt = new DataTransfer();
+        dt.items.add(fileObj);
+        fileInput.files = dt.files;
+        fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+        closeImageViewer(true);
+        requestAnimationFrame(() => {
+          const sendChatBtn = document.querySelector('#chat-send');
+          if (sendChatBtn && !sendChatBtn.disabled) sendChatBtn.click();
+        });
+        return;
+      }
+
+      throw new Error('Could not attach edited image to chat.');
+    } catch (err) {
+      sending = false;
+      syncSendUi();
+      toast(err?.message || 'Could not send edited image.');
+    }
+  }
+
+  // --------------------------------------------------------- Delegated UI
+  root.addEventListener('click', (e) => {
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    const tabName = e.target.closest('[data-tab]')?.dataset.tab;
+    const tool = e.target.closest('[data-draw]')?.dataset.draw;
+    const swatch = e.target.closest('[data-color]')?.dataset.color;
+
+    if (tabName) { setTab(tabName); return; }
+    if (tool) {
+      drawTool = tool;
+      $$('.iv-seg-btn').forEach((b) => { b.classList.toggle('is-on', b.dataset.draw === tool); });
       return;
     }
-    const tabBtn = e.target.closest('.iv-tab');
-    if (tabBtn) { setTab(tabBtn.dataset.tab); return; }
-    const drawBtn = e.target.closest('[data-draw]');
-    if (drawBtn) {
-      drawTool = drawBtn.dataset.draw;
-      $$('.iv-seg-btn').forEach((b) => b.classList.toggle('is-on', b === drawBtn));
+    if (swatch) {
+      color = swatch;
+      $$('.iv-swatch').forEach((b) => { b.classList.toggle('is-on', b.dataset.color === swatch); });
+      const picker = $('[data-color-input]');
+      if (picker) picker.value = swatch;
       return;
     }
-    const sw = e.target.closest('[data-color]');
-    if (sw) {
-      color = sw.dataset.color;
-      $$('.iv-swatch').forEach((b) => b.classList.toggle('is-on', b === sw));
+    if (!act) {
+      if (e.target === root || e.target === stage) closeImageViewer();
+      return;
     }
+    if (act === 'close') closeImageViewer();
+    else if (act === 'zoom-in') zoomAt(1.3);
+    else if (act === 'zoom-out') zoomAt(1 / 1.3);
+    else if (act === 'zoom-fit' || act === 'fit') fitView();
+    else if (act === 'zoom-actual') setZoomTo(1);
+    else if (act === 'rotate-left') rotate(-1);
+    else if (act === 'rotate-right') rotate(1);
+    else if (act === 'flip') flip();
+    else if (act === 'edit') (tools.hidden ? enterEditMode() : exitEditMode());
+    else if (act === 'edit-done') exitEditMode();
+    else if (act === 'send') sendEdited();
+    else if (act === 'adjust-reset') resetAdjustUi();
+    else if (act === 'adjust-apply') { commitAdjust(); toast('Adjustments applied.'); }
+    else if (act === 'crop-reset') resetCropBox();
+    else if (act === 'crop-apply') applyCrop();
+    else if (act === 'undo') undo();
+    else if (act === 'revert') revert();
+    else if (act === 'copy') copyImage();
+    else if (act === 'download') downloadImage();
   });
 
   root.addEventListener('input', (e) => {
     const t = e.target;
-    if (t.matches('[data-adj]')) {
+    if (t.dataset.adj) {
       adj[t.dataset.adj] = Number(t.value);
-      if (usingCanvas) previewAdjust();
+      previewAdjust();
+    } else if (t.matches('[data-draw-size]')) {
+      brush = Number(t.value);
     } else if (t.matches('[data-color-input]')) {
       color = t.value;
       $$('.iv-swatch').forEach((b) => b.classList.remove('is-on'));
-    } else if (t.matches('[data-draw-size]')) {
-      brush = Number(t.value);
     }
   });
 
   root.addEventListener('change', (e) => {
     if (e.target.matches('[data-crop-ratio]')) {
       cropRatio = e.target.value;
-      resetCropBox();
+      if (tab === 'crop') resetCropBox();
     }
   });
 
+  // --------------------------------------------------------- Keyboard / focus
+  const focusables = () => $$('button:not([disabled]), input:not([disabled]), select:not([disabled])').filter((el) => el.offsetParent !== null);
+
   const onKey = (e) => {
-    if (!viewer || viewer !== root) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      requestClose();
+      closeImageViewer();
       return;
     }
     if (e.key === 'Tab') {
-      const focusables = Array.from(root.querySelectorAll('button:not([disabled]), a[href], input, select')).filter((n) => n.offsetParent !== null);
-      if (!focusables.length) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
+      const items = focusables();
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       return;
     }
-    const typing = e.target instanceof Element && e.target.closest('input[type="text"], textarea, select');
-    if (typing) return;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-      e.preventDefault();
-      undo();
-      return;
-    }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.matches('input, select')) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
     if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomAt(1.25); }
     else if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomAt(1 / 1.25); }
     else if (e.key === '0') { e.preventDefault(); fitView(); }
     else if (e.key === '1') { e.preventDefault(); setZoomTo(1); }
     else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); rotate(e.shiftKey ? -1 : 1); }
+    else if (e.key === 'Enter' && tab === 'crop') { e.preventDefault(); applyCrop(); }
   };
 
-  const onResize = () => applyView();
   document.addEventListener('keydown', onKey, true);
-  window.addEventListener('resize', onResize);
+  window.addEventListener('resize', applyView);
+  document.body.appendChild(root);
+  viewer = root;
 
   teardown = () => {
     document.removeEventListener('keydown', onKey, true);
-    window.removeEventListener('resize', onResize);
+    window.removeEventListener('resize', applyView);
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', endPointer);
+    window.removeEventListener('pointercancel', endPointer);
     clearTimeout(toastTimer);
     if (objUrl) URL.revokeObjectURL(objUrl);
+    if (opener && opener.isConnected) opener.focus({ preventScroll: true });
   };
 
-  viewer = root;
-  document.body.appendChild(root);
-  root.querySelector('.chat-viewer-close')?.focus({ preventScroll: true });
+  function onPointerMove(e) {
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (gesture && gesture.type === 'pinch' && pointers.size >= 2) {
+      const [a, b] = Array.from(pointers.values());
+      const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      setZoomTo((gesture.s * dist) / gesture.dist, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      return;
+    }
+    if (stroke && e.pointerId === stroke.id) { moveStroke(e); return; }
+    if (!gesture || e.pointerId !== gesture.id) return;
+    if (gesture.type === 'crop') moveCropDrag(e);
+    else if (gesture.type === 'pan') {
+      view.x = gesture.x + (e.clientX - gesture.sx);
+      view.y = gesture.y + (e.clientY - gesture.sy);
+      applyView();
+    }
+  }
+
+  root.querySelector('[data-act="close"]')?.focus({ preventScroll: true });
 }
