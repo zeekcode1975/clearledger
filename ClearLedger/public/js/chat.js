@@ -220,10 +220,11 @@ function recordCardHTML(record) {
   if (!record) return '';
   if (record.kind === 'gif' && record.url) {
     const safeUrl = escapeHtml(record.url);
+        const safePreview = escapeHtml(record.preview || record.url);
     const title = escapeHtml(record.title || 'GIF');
     return `<div class="chat-gif-wrap">
       <a class="chat-img-link" href="${safeUrl}" target="_blank" rel="noopener">
-        <img class="chat-img" src="${safeUrl}" alt="${title}" loading="lazy" onerror="this.style.display='none'; this.parentElement.innerHTML='<div class=\'chat-media-fallback\'>GIF unavailable</div>';" />
+        <img class="chat-img" src="${safePreview}" alt="${title}" loading="lazy" onerror="this.style.display='none'; this.parentElement.innerHTML='<div class=\'chat-media-fallback\'>GIF unavailable</div>';" />
       </a>
       <span class="chat-gif-badge">GIF</span>
     </div>`;
