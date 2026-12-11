@@ -1,8 +1,9 @@
 // ============================================================================
 // ClearLedger — Floating Calculator
-// Matches the Quick Chat launcher: same size, white line icon, pointer-event
-// dragging, corner snapping (bottom-left / bottom-right) with a saved corner.
-// If Quick Chat sits in the same corner, the calculator stacks directly above it.
+// Built to behave exactly like the Quick Chat launcher: same size, white line
+// icon, pointer-event dragging, corner snapping, and the same morph animation
+// (the round button grows into the panel and shrinks back). If Quick Chat sits
+// in the same corner, the calculator stacks directly above it.
 // Styles live in /css/calculator.css.
 // ============================================================================
 (function initCalculator() {
@@ -14,62 +15,65 @@
   const FAB = 54;
   const MARGIN = 20;
   const GAP = 12;
+  const EDGE = 16;
   const DRAG_THRESHOLD = 6;
   const SNAP_MS = 260;
 
   // Same icon attributes as Quick Chat (white line icon, currentColor).
   const ICON_ATTRS = 'class="calc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
   const CALC_ICON = `<svg ${ICON_ATTRS}><rect x="5" y="3" width="14" height="18" rx="2.5" /><path d="M8.5 7.5h7" /><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01M8.5 18h.01M12 18h.01M15.5 18h.01" /></svg>`;
+  const CLOSE_ICON = `<svg ${ICON_ATTRS}><path d="M6 6l12 12M18 6L6 18" /></svg>`;
   const DEL_ICON = `<svg ${ICON_ATTRS}><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z" /><path d="M16 9.5l-5 5M11 9.5l5 5" /></svg>`;
 
   // ---------------------------------------------------------------- DOM
-  const fab = document.createElement('button');
-  fab.type = 'button';
-  fab.id = 'calc-fab';
-  fab.className = 'calc-fab right';
-  fab.title = 'Calculator (drag to move corner)';
-  fab.setAttribute('aria-label', 'Open calculator');
-  fab.setAttribute('aria-expanded', 'false');
-  fab.setAttribute('aria-controls', 'calc-popup');
-  fab.innerHTML = CALC_ICON;
-  document.body.appendChild(fab);
-
-  const popup = document.createElement('section');
-  popup.id = 'calc-popup';
-  popup.className = 'calc-popup hidden';
-  popup.setAttribute('role', 'dialog');
-  popup.setAttribute('aria-label', 'Calculator');
-  popup.inert = true;
-  popup.innerHTML = `
-    <div class="calc-screen">
-      <div class="calc-expr" id="calc-expr" aria-hidden="true"></div>
-      <div class="calc-display" id="calc-display" role="status" aria-live="polite">0</div>
-    </div>
-    <div class="calc-grid">
-      <button type="button" class="calc-btn fn" data-key="AC" aria-label="All clear">AC</button>
-      <button type="button" class="calc-btn fn" data-key="DEL" aria-label="Delete">${DEL_ICON}</button>
-      <button type="button" class="calc-btn fn" data-key="%" aria-label="Percent">%</button>
-      <button type="button" class="calc-btn op" data-key="/" aria-label="Divide">÷</button>
-      <button type="button" class="calc-btn" data-key="7">7</button>
-      <button type="button" class="calc-btn" data-key="8">8</button>
-      <button type="button" class="calc-btn" data-key="9">9</button>
-      <button type="button" class="calc-btn op" data-key="*" aria-label="Multiply">×</button>
-      <button type="button" class="calc-btn" data-key="4">4</button>
-      <button type="button" class="calc-btn" data-key="5">5</button>
-      <button type="button" class="calc-btn" data-key="6">6</button>
-      <button type="button" class="calc-btn op" data-key="-" aria-label="Subtract">−</button>
-      <button type="button" class="calc-btn" data-key="1">1</button>
-      <button type="button" class="calc-btn" data-key="2">2</button>
-      <button type="button" class="calc-btn" data-key="3">3</button>
-      <button type="button" class="calc-btn op" data-key="+" aria-label="Add">+</button>
-      <button type="button" class="calc-btn wide" data-key="0">0</button>
-      <button type="button" class="calc-btn" data-key="." aria-label="Decimal point">.</button>
-      <button type="button" class="calc-btn equal" data-key="=" aria-label="Equals">=</button>
+  const el = document.createElement('div');
+  el.className = 'calc calcx right';
+  el.innerHTML = `
+    <div class="calcx-card">
+      <button type="button" id="calc-fab" class="calcx-launch" title="Calculator (drag to move corner)" aria-label="Open calculator" aria-expanded="false" aria-controls="calc-popup">${CALC_ICON}</button>
+      <section id="calc-popup" class="calcx-panel" role="dialog" aria-label="Calculator" inert>
+        <header class="calcx-bar">
+          <strong>Calculator</strong>
+          <div class="calcx-bar-actions">
+            <button type="button" class="calcx-icon-btn calcx-close" title="Close" aria-label="Close calculator">${CLOSE_ICON}</button>
+          </div>
+        </header>
+        <div class="calcx-content">
+          <div class="calc-screen">
+            <div class="calc-expr" id="calc-expr" aria-hidden="true"></div>
+            <div class="calc-display" id="calc-display" role="status" aria-live="polite">0</div>
+          </div>
+          <div class="calc-grid">
+            <button type="button" class="calc-btn fn" data-key="AC" aria-label="All clear">AC</button>
+            <button type="button" class="calc-btn fn" data-key="DEL" aria-label="Delete">${DEL_ICON}</button>
+            <button type="button" class="calc-btn fn" data-key="%" aria-label="Percent">%</button>
+            <button type="button" class="calc-btn op" data-key="/" aria-label="Divide">÷</button>
+            <button type="button" class="calc-btn" data-key="7">7</button>
+            <button type="button" class="calc-btn" data-key="8">8</button>
+            <button type="button" class="calc-btn" data-key="9">9</button>
+            <button type="button" class="calc-btn op" data-key="*" aria-label="Multiply">×</button>
+            <button type="button" class="calc-btn" data-key="4">4</button>
+            <button type="button" class="calc-btn" data-key="5">5</button>
+            <button type="button" class="calc-btn" data-key="6">6</button>
+            <button type="button" class="calc-btn op" data-key="-" aria-label="Subtract">−</button>
+            <button type="button" class="calc-btn" data-key="1">1</button>
+            <button type="button" class="calc-btn" data-key="2">2</button>
+            <button type="button" class="calc-btn" data-key="3">3</button>
+            <button type="button" class="calc-btn op" data-key="+" aria-label="Add">+</button>
+            <button type="button" class="calc-btn wide" data-key="0">0</button>
+            <button type="button" class="calc-btn" data-key="." aria-label="Decimal point">.</button>
+            <button type="button" class="calc-btn equal" data-key="=" aria-label="Equals">=</button>
+          </div>
+        </div>
+      </section>
     </div>`;
-  document.body.appendChild(popup);
+  document.body.appendChild(el);
 
-  const exprEl = popup.querySelector('#calc-expr');
-  const displayEl = popup.querySelector('#calc-display');
+  const launch = el.querySelector('.calcx-launch');
+  const panel = el.querySelector('.calcx-panel');
+  const popup = panel;
+  const exprEl = el.querySelector('#calc-expr');
+  const displayEl = el.querySelector('#calc-display');
 
   // ------------------------------------------------------- Corner / layout
   let corner = 'right';
@@ -98,19 +102,19 @@
   // Applies corner classes, stacking offset, and covered state. Safe to call anytime
   // except mid-drag/snap (the drag code owns inline left/top during those).
   function layout() {
-    fab.classList.toggle('left', corner === 'left');
-    fab.classList.toggle('right', corner !== 'left');
-    popup.classList.toggle('left', corner === 'left');
+    el.classList.toggle('left', corner === 'left');
+    el.classList.toggle('right', corner !== 'left');
 
     const qc = quickChatState();
     const shares = !!qc && qc.corner === corner;
-    fab.style.setProperty('--calc-bottom', `${MARGIN + (shares ? FAB + GAP : 0)}px`);
+    el.style.setProperty('--calc-bottom', `${MARGIN + (shares ? FAB + GAP : 0)}px`);
 
+    // Quick Chat's open panel would cover the stacked calculator, so tuck it away.
     const covered = shares && qc.open;
-    fab.classList.toggle('is-covered', covered);
-    fab.inert = covered;
+    el.classList.toggle('is-covered', covered);
+    el.inert = covered;
     if (covered && isOpen) setOpen(false);
-    if (isOpen) positionPopup();
+    if (isOpen) fitPanelHeight();
   }
 
   function setCorner(next) {
@@ -119,53 +123,54 @@
     layout();
   }
 
-  function positionPopup() {
-    const rect = fab.getBoundingClientRect();
-    const width = popup.offsetWidth || 320;
-    const gapAbove = rect.top - GAP - 8;
-    popup.style.maxHeight = `${Math.max(240, gapAbove)}px`;
-    popup.style.overflowY = 'auto';
-    popup.style.top = 'auto';
-    popup.style.bottom = `${Math.max(8, window.innerHeight - rect.top + GAP)}px`;
-    if (corner === 'left') {
-      popup.style.left = `${Math.min(Math.max(rect.left, 8), window.innerWidth - width - 8)}px`;
-      popup.style.right = 'auto';
-    } else {
-      popup.style.right = `${Math.min(Math.max(window.innerWidth - rect.right, 8), window.innerWidth - width - 8)}px`;
-      popup.style.left = 'auto';
-    }
+  // The panel is as tall as its content, capped to the space above the button.
+  function fitPanelHeight() {
+    const prev = panel.style.height;
+    panel.style.height = 'auto';
+    const natural = panel.offsetHeight;
+    panel.style.height = prev;
+    const room = el.getBoundingClientRect().bottom - EDGE;
+    el.style.setProperty('--calcx-h', `${Math.max(240, Math.min(natural, room))}px`);
+  }
+
+  function applyOpenState() {
+    el.classList.toggle('is-open', isOpen);
+    launch.setAttribute('aria-expanded', String(isOpen));
+    launch.setAttribute('aria-label', isOpen ? 'Calculator open' : 'Open calculator');
+    launch.inert = isOpen;
+    panel.inert = !isOpen;
   }
 
   function setOpen(open) {
     if (open === isOpen) return;
     isOpen = open;
-    fab.setAttribute('aria-expanded', String(open));
-    fab.setAttribute('aria-label', open ? 'Close calculator' : 'Open calculator');
-    popup.inert = !open;
-    if (open) {
-      positionPopup();
-      popup.classList.remove('hidden');
-    } else {
-      popup.classList.add('hidden');
-    }
+    if (open) fitPanelHeight();
+    applyOpenState();
+    if (open) el.querySelector('.calcx-close').focus({ preventScroll: true });
   }
+
+  el.querySelector('.calcx-close').addEventListener('click', () => {
+    setOpen(false);
+    launch.focus({ preventScroll: true });
+  });
 
   // ---------------------------------------------------------------- Dragging
   let start = null;
 
-  fab.addEventListener('pointerdown', (e) => {
+  launch.addEventListener('pointerdown', (e) => {
+    if (isOpen) return;
     if (e.button !== undefined && e.button > 0) return;
     if (snapTimer) {
       clearTimeout(snapTimer);
       snapTimer = null;
-      fab.classList.remove('snapping');
+      el.classList.remove('snapping');
     }
-    const rect = fab.getBoundingClientRect();
+    const rect = el.getBoundingClientRect();
     start = { x: e.clientX, y: e.clientY, left: rect.left, top: rect.top, moved: false };
-    fab.setPointerCapture(e.pointerId);
+    launch.setPointerCapture(e.pointerId);
   });
 
-  fab.addEventListener('pointermove', (e) => {
+  launch.addEventListener('pointermove', (e) => {
     if (!start) return;
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
@@ -173,12 +178,11 @@
     if (!start.moved) {
       start.moved = true;
       dragging = true;
-      fab.classList.add('dragging');
-      if (isOpen) setOpen(false);
+      el.classList.add('dragging');
     }
     const left = Math.min(Math.max(start.left + dx, 0), window.innerWidth - FAB);
     const top = Math.min(Math.max(start.top + dy, 0), window.innerHeight - FAB);
-    Object.assign(fab.style, { left: `${left}px`, top: `${top}px`, right: 'auto', bottom: 'auto' });
+    Object.assign(el.style, { left: `${left}px`, top: `${top}px`, right: 'auto', bottom: 'auto' });
   });
 
   function finishDrag() {
@@ -186,12 +190,12 @@
     const wasDrag = start.moved;
     start = null;
     if (!wasDrag) {
-      setOpen(!isOpen);
+      setOpen(true);
       return;
     }
     dragging = false;
 
-    const centerX = fab.getBoundingClientRect().left + FAB / 2;
+    const centerX = el.getBoundingClientRect().left + FAB / 2;
     const nextCorner = centerX < window.innerWidth / 2 ? 'left' : 'right';
 
     // If Quick Chat already owns the bottom of that corner, land above it.
@@ -199,42 +203,37 @@
     const stacked = !!qc && qc.corner === nextCorner && !qc.open;
     const bottomOffset = MARGIN + (stacked ? FAB + GAP : 0);
 
-    fab.classList.remove('dragging');
-    fab.classList.add('snapping');
-    Object.assign(fab.style, {
+    el.classList.remove('dragging');
+    el.classList.add('snapping');
+    Object.assign(el.style, {
       left: `${nextCorner === 'left' ? MARGIN : window.innerWidth - FAB - MARGIN}px`,
       top: `${window.innerHeight - FAB - bottomOffset}px`,
     });
 
     snapTimer = setTimeout(() => {
       snapTimer = null;
-      fab.classList.remove('snapping');
-      // Clear inline geometry so CSS classes own the position again. Disable the
-      // bottom transition for this one frame so there is no visible jump.
-      fab.style.transition = 'none';
-      fab.style.left = '';
-      fab.style.top = '';
-      fab.style.right = '';
-      fab.style.bottom = '';
+      el.classList.remove('snapping');
+      // Hand positioning back to the CSS classes without a visible jump.
+      el.style.transition = 'none';
+      el.style.left = '';
+      el.style.top = '';
+      el.style.right = '';
+      el.style.bottom = '';
       setCorner(nextCorner);
-      void fab.offsetWidth;
-      fab.style.transition = '';
+      void el.offsetWidth;
+      el.style.transition = '';
     }, SNAP_MS);
   }
 
-  fab.addEventListener('pointerup', finishDrag);
-  fab.addEventListener('pointercancel', () => {
-    if (start && start.moved) {
-      // Treat a cancelled drag as a drop so the button never ends up stranded.
-      finishDrag();
-    } else {
-      start = null;
-    }
+  launch.addEventListener('pointerup', finishDrag);
+  launch.addEventListener('pointercancel', () => {
+    if (start && start.moved) finishDrag(); // never leave the button stranded mid-screen
+    else start = null;
   });
 
   // Keyboard activation (Enter / Space) fires click with detail === 0.
-  fab.addEventListener('click', (e) => {
-    if (e.detail === 0) setOpen(!isOpen);
+  launch.addEventListener('click', (e) => {
+    if (e.detail === 0) setOpen(true);
   });
 
   // ------------------------------------------- React to Quick Chat changes
@@ -261,7 +260,7 @@
     watchQuickChat();
     if (!dragging && !snapTimer) layout();
   });
-  window.addEventListener('resize', () => { if (isOpen) positionPopup(); });
+  window.addEventListener('resize', () => { if (isOpen) fitPanelHeight(); });
   watchQuickChat();
   layout();
 
@@ -353,8 +352,12 @@
       expr = ''; errored = false; justEvaluated = false;
       exprEl.textContent = '';
     } else if (key === 'DEL') {
-      if (justEvaluated) { expr = ''; justEvaluated = false; exprEl.textContent = ''; }
-      else expr = expr.slice(0, -1);
+      if (justEvaluated) {
+        // Trim the result like any other entry; exponent results (1e+24) can't be edited, so clear them.
+        expr = /e/i.test(expr) ? '' : expr.slice(0, -1);
+        justEvaluated = false;
+        exprEl.textContent = '';
+      } else expr = expr.slice(0, -1);
     } else if (key === '=') {
       if (!expr) return render();
       const toEval = /[+\-*/]$/.test(expr) ? expr.slice(0, -1) : expr;
@@ -402,9 +405,6 @@
     if (btn) press(btn.dataset.key);
   });
 
-  // Don't let a drag-release or popup click steal focus oddly; keep fab focusable.
-  popup.addEventListener('pointerdown', (e) => e.stopPropagation());
-
   const KEY_MAP = { Enter: '=', '=': '=', Backspace: 'DEL', Delete: 'AC', c: 'AC', C: 'AC', ',': '.' };
 
   document.addEventListener('keydown', (e) => {
@@ -414,14 +414,14 @@
       // Let open pickers/dialogs elsewhere handle their own Escape first.
       if (t instanceof Element && t.closest('.chat-viewer, .chat-confirm-overlay')) return;
       setOpen(false);
-      fab.focus({ preventScroll: true });
+      launch.focus({ preventScroll: true });
       return;
     }
     const t = e.target;
     const typing = t instanceof Element && (t.closest('input, textarea, select, [contenteditable="true"]'));
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     // A focused calculator button handles Enter/Space itself via click.
-    if (t instanceof Element && t.closest('.calc-btn, .calc-fab') && (e.key === 'Enter' || e.key === ' ')) return;
+    if (t instanceof Element && t.closest('.calc-btn, .calcx-launch, .calcx-icon-btn') && (e.key === 'Enter' || e.key === ' ')) return;
 
     const key = KEY_MAP[e.key] ?? e.key;
     if (/^[0-9.%+\-*/]$/.test(key) || key === '=' || key === 'DEL' || key === 'AC') {
