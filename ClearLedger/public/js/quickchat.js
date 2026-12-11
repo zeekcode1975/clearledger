@@ -33,6 +33,14 @@ let accessCheckedUserId = null;
 let accessAllowed = true;
 let snapTimer = null;
 
+// Tells the floating calculator when the signed-in workspace is ready, so both
+// floating buttons appear on the exact same frame (never one before the other).
+function announceWorkspace(ready) {
+  if (ready) document.documentElement.dataset.workspace = 'ready';
+  else delete document.documentElement.dataset.workspace;
+  document.dispatchEvent(new CustomEvent('cl:workspace-sync'));
+}
+
 function build() {
   el = document.createElement('div');
   el.className = 'qc qcx hidden';
@@ -252,6 +260,7 @@ export function syncQuickChat(user, view, toast, opts = {}) {
       accessCheckedUserId = null;
       accessAllowed = true;
     }
+    announceWorkspace(Boolean(user));
     return;
   }
 
@@ -279,6 +288,7 @@ export function syncQuickChat(user, view, toast, opts = {}) {
     renderBadge();
   }
   if (!document.hidden) verifyAccessOnce(user);
+  announceWorkspace(true);
 }
 
 document.addEventListener('visibilitychange', () => {

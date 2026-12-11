@@ -255,6 +255,12 @@
   window.addEventListener('storage', (e) => {
     if (e.key === QC_CORNER_KEY && !dragging && !snapTimer) layout();
   });
+  // quickchat.js fires this right after it shows/hides Quick Chat, so the calculator
+  // lays out (and appears) on the same frame as Quick Chat.
+  document.addEventListener('cl:workspace-sync', () => {
+    watchQuickChat();
+    if (!dragging && !snapTimer) layout();
+  });
   window.addEventListener('resize', () => { if (isOpen) positionPopup(); });
   watchQuickChat();
   layout();
