@@ -1,13 +1,10 @@
 (function initCalculator() {
     if (document.getElementById('calc-fab')) return;
-
-    // Wait for body to exist if script runs in head
     if (!document.body) {
         setTimeout(initCalculator, 50);
         return;
     }
 
-    // 1. Create Floating Button
     const fab = document.createElement('button');
     fab.id = 'calc-fab';
     fab.className = 'calc-fab';
@@ -15,11 +12,10 @@
     fab.title = 'Calculator';
     document.body.appendChild(fab);
 
-    // 2. Create Calculator Popup
     const popup = document.createElement('div');
     popup.id = 'calc-popup';
     popup.className = 'calc-popup hidden';
-    popup.innerHTML = 
+    popup.innerHTML = `
         <div class="calc-display" id="calc-display">0</div>
         <div class="calc-grid">
             <button class="calc-btn op" data-val="AC">AC</button>
@@ -42,10 +38,9 @@
             <button class="calc-btn" data-val=".">.</button>
             <button class="calc-btn equal" data-val="=">=</button>
         </div>
-    ;
+    `;
     document.body.appendChild(popup);
 
-    // 3. Logic
     const display = popup.querySelector('#calc-display');
     let currentString = '';
 
