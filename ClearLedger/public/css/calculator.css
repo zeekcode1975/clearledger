@@ -39,7 +39,7 @@ body:has(#app-shell.hidden) .calc.calcx { display: none; }
   transition:
     width 0.32s var(--calcx-ease), height 0.32s var(--calcx-ease),
     border-radius 0.32s var(--calcx-ease), background-color 0.22s ease,
-    border-color 0.22s ease, box-shadow 0.22s ease;
+    border-color 0.22s ease, box-shadow 0.22s ease, transform 0.32s var(--calcx-ease);
 }
 .calc.calcx.right .calcx-card { right: 0; }
 .calc.calcx.left .calcx-card { left: 0; }
@@ -50,6 +50,7 @@ body:has(#app-shell.hidden) .calc.calcx { display: none; }
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
   border-color: var(--card-edge, var(--border-strong));
   box-shadow: 0 18px 48px rgba(15, 23, 42, 0.28), var(--glass-edge);
+  transform: translate(var(--calcx-dx, 0px), var(--calcx-dy, 0px));
 }
 [data-glass="off"] .calc.calcx.is-open .calcx-card {
   background: var(--bg-surface);
@@ -57,6 +58,8 @@ body:has(#app-shell.hidden) .calc.calcx { display: none; }
   -webkit-backdrop-filter: none;
 }
 .calc.calcx.dragging .calcx-card { box-shadow: 0 14px 34px rgba(15, 23, 42, 0.34); cursor: grabbing; }
+/* Dragging the open panel: follow the pointer exactly, then ease into the corner. */
+.calc.calcx.panel-dragging .calcx-card { transition: none; box-shadow: 0 24px 56px rgba(15, 23, 42, 0.4), var(--glass-edge); }
 
 .calcx .calcx-launch {
   position: absolute; inset: 0; width: 100%; height: 100%;
@@ -89,7 +92,9 @@ body:has(#app-shell.hidden) .calc.calcx { display: none; }
   flex: none; display: flex; align-items: center; justify-content: space-between;
   padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--border);
   color: var(--text-primary);
+  cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
 }
+.calc.calcx.panel-dragging .calcx-bar { cursor: grabbing; }
 .calcx .calcx-bar-actions { display: flex; align-items: center; gap: 2px; }
 .calcx .calcx-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
 .calcx .calcx-icon-btn {
