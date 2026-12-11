@@ -2185,7 +2185,9 @@ export function createChat(root, user, opts = {}) {
   renderFrame();
   bindEvents();
 
-  const rememberedPartner = memory.lastPartner[layout];
+  // The full Ledger Chat page always opens on the newest conversation (see openLatestConversation).
+  // Only the small Quick Chat popup brings back the conversation it was last showing.
+  const rememberedPartner = layout === 'page' ? null : memory.lastPartner[layout];
   const lastPartner = rememberedPartner && typeof rememberedPartner === 'object' ? rememberedPartner : null;
   const knownFriend = Boolean(lastPartner) && chat.friends.some((person) => person.id === lastPartner.id);
   if (lastPartner && (knownFriend || !chat.loaded)) {
@@ -2198,11 +2200,20 @@ export function createChat(root, user, opts = {}) {
     loadMessages(!memory.conversations.has(lastPartner.id)).catch(() => {});
   }
 
+  // Threads arrive newest-first, so the first one holds the latest message.
+  // Skipped on phones (the list is the home screen there) and whenever a conversation is already open.
+  function openLatestConversation() {
+    if (layout !== 'page' || chat.partner || !isMounted()) return;
+    if (window.innerWidth <= 820 || !chat.threads.length) return;
+    openConversation(chat.threads[0]).catch(() => {});
+  }
+
   (async function firstLoad() {
     for (let attempt = 1; ; attempt += 1) {
       const results = await Promise.allSettled([loadThreads(), loadFriendsAndRequests()]);
       const failed = results.find((result) => result.status === 'rejected');
-      if (!failed || !isMounted()) return;
+      if (!failed) { openLatestConversation(); return; }
+      if (!isMounted()) return;
       const err = failed.reason || {};
       const refused = err.status >= 400 && err.status < 500;
       if (refused || attempt >= 3) {
