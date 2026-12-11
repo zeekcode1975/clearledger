@@ -82,20 +82,20 @@ function announceNews(now) {
 
   if (!before) {
     const waiting = now.incoming.length;
-    if (waiting === 1) announce(`${now.incoming[0].full_name} sent you a friend request`, 'Friend request');
-    if (waiting > 1) announce(`You have ${waiting} friend requests waiting`, 'Friend requests');
+    if (waiting === 1) announce(`${now.incoming[0].full_name} wants to be your friend`, 'Friend request');
+    if (waiting > 1) announce(`${waiting} people are waiting for your reply`, 'Friend requests');
     return;
   }
 
   if (currentView !== 'chat') {
     now.threads
       .filter((thread) => (Number(thread.unread) || 0) > (before.unread.get(thread.id) || 0))
-      .forEach((thread) => announce(`New message from ${thread.full_name}`, 'New message'));
+      .forEach((thread) => announce(`${thread.full_name} sent you a message`, 'New message'));
   }
 
   now.incoming
     .filter((person) => !before.incomingIds.has(person.request_id))
-    .forEach((person) => announce(`${person.full_name} sent you a friend request`, 'Friend request'));
+    .forEach((person) => announce(`${person.full_name} wants to be your friend`, 'Friend request'));
 
   now.friends
     .filter((person) => before.outgoingIds.has(person.id) && !before.friendIds.has(person.id))
