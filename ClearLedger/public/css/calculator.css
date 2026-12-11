@@ -1,77 +1,108 @@
 /* ============================================================================
    ClearLedger — Floating Calculator
-   Mirrors the Quick Chat launcher (see chat.css, section 8): same size,
-   margin, colors, icon style, and corner-snapping behavior.
+   Mirrors the Quick Chat launcher (chat.css, section 8): same size, margin,
+   colors, icon style, corner snapping, and the same morph animation — the
+   round button grows into the panel and shrinks back.
    ============================================================================ */
-.calc-fab {
-  --calc-size: 54px;
-  --calc-margin: 20px;
-  --calc-ease: cubic-bezier(0.22, 0.9, 0.3, 1);
+.calc.calcx {
+  --calcx-w: min(320px, calc(100vw - 40px));
+  --calcx-h: 468px;
+  --calcx-ease: cubic-bezier(0.22, 0.9, 0.3, 1);
   position: fixed; top: auto; bottom: var(--calc-bottom, 20px);
-  width: var(--calc-size); height: var(--calc-size);
-  margin: 0; padding: 0; box-sizing: border-box;
-  display: grid; place-items: center;
-  border-radius: 50%;
-  background: var(--accent); color: #fff;
-  border: 1px solid transparent;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.24);
-  cursor: pointer; z-index: 45;
-  user-select: none; -webkit-user-select: none;
-  touch-action: none; -webkit-tap-highlight-color: transparent;
-  transition:
-    bottom 0.26s var(--calc-ease), opacity 0.18s ease,
-    transform 0.18s var(--calc-ease), box-shadow 0.22s ease,
-    background-color 0.15s ease;
+  width: 54px; height: 54px;
+  margin: 0; padding: 0; display: block;
+  background: none; border: 0; box-shadow: none;
+  z-index: 45;
+  transition: bottom 0.26s var(--calcx-ease), opacity 0.18s ease;
 }
-.calc-fab.right { right: var(--calc-margin); left: auto; }
-.calc-fab.left { left: var(--calc-margin); right: auto; }
-.calc-fab:hover { background: var(--accent-hover, var(--accent)); }
-.calc-fab:focus-visible { outline: 2px solid #fff; outline-offset: -5px; }
-.calc-fab:active { transform: scale(0.96); }
-.calc-fab .calc-icon { width: 24px; height: 24px; pointer-events: none; }
-.calc-fab.snapping {
-  transition: left 0.26s var(--calc-ease), top 0.26s var(--calc-ease);
-}
-.calc-fab.dragging {
-  transition: none; cursor: grabbing; transform: none;
-  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.34);
-}
+.calc.calcx.is-open { z-index: 70; }
+.calc.calcx.right { right: 20px; left: auto; }
+.calc.calcx.left { left: 20px; right: auto; }
+.calc.calcx.snapping { transition: left 0.26s var(--calcx-ease), top 0.26s var(--calcx-ease); }
 /* Quick Chat is open in this corner and covers the stacked button. */
-.calc-fab.is-covered { opacity: 0; pointer-events: none; transform: scale(0.7); }
+.calc.calcx.is-covered { opacity: 0; pointer-events: none; }
 
 /* Same visibility rules as Quick Chat. The calculator stays hidden until the
    workspace is ready (quickchat.js sets data-workspace="ready"), so both
    floating buttons appear together instead of the calculator showing early. */
-html:not([data-workspace="ready"]) .calc-fab,
-html:not([data-workspace="ready"]) .calc-popup,
-body:has(.sidebar.open) .calc-fab,
-body:has(.sidebar.open) .calc-popup,
-body:has(#app-shell.hidden) .calc-fab,
-body:has(#app-shell.hidden) .calc-popup { display: none; }
+html:not([data-workspace="ready"]) .calc.calcx,
+body:has(.sidebar.open) .calc.calcx,
+body:has(#app-shell.hidden) .calc.calcx { display: none; }
 
-/* ---------- Popup ---------- */
-.calc-popup {
-  position: fixed; box-sizing: border-box;
-  width: min(320px, calc(100vw - 40px));
-  display: flex; flex-direction: column; overflow: hidden;
-  background: var(--card-glass, var(--bg-surface));
-  color: var(--text-primary);
-  backdrop-filter: blur(var(--glass-blur, 16px)) saturate(var(--glass-sat, 1.5));
-  -webkit-backdrop-filter: blur(var(--glass-blur, 16px)) saturate(var(--glass-sat, 1.5));
-  border: 1px solid var(--card-edge, var(--border-strong));
-  border-radius: 18px;
-  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.28);
-  z-index: 46;
-  opacity: 1; transform: scale(1); transform-origin: bottom right;
-  transition: opacity 0.18s ease, transform 0.22s var(--calc-ease, ease);
+.calcx .calcx-card {
+  position: absolute; bottom: 0;
+  width: 54px; height: 54px; border-radius: 27px;
+  overflow: hidden;
+  background: var(--accent); color: #fff;
+  border: 1px solid transparent;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.24);
+  transition:
+    width 0.32s var(--calcx-ease), height 0.32s var(--calcx-ease),
+    border-radius 0.32s var(--calcx-ease), background-color 0.22s ease,
+    border-color 0.22s ease, box-shadow 0.22s ease;
 }
-[data-glass="off"] .calc-popup {
+.calc.calcx.right .calcx-card { right: 0; }
+.calc.calcx.left .calcx-card { left: 0; }
+.calc.calcx.is-open .calcx-card {
+  width: var(--calcx-w); height: var(--calcx-h); border-radius: 18px;
+  background: var(--card-glass); color: var(--text-primary);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+  border-color: var(--card-edge, var(--border-strong));
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.28), var(--glass-edge);
+}
+[data-glass="off"] .calc.calcx.is-open .calcx-card {
   background: var(--bg-surface);
-  backdrop-filter: none; -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
-.calc-popup.left { transform-origin: bottom left; }
-.calc-popup.hidden { opacity: 0; transform: scale(0.95); pointer-events: none; visibility: hidden; }
+.calc.calcx.dragging .calcx-card { box-shadow: 0 14px 34px rgba(15, 23, 42, 0.34); cursor: grabbing; }
 
+.calcx .calcx-launch {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  display: grid; place-items: center;
+  margin: 0; padding: 0; border: 0; border-radius: inherit;
+  background: transparent; color: inherit; cursor: pointer;
+  user-select: none; -webkit-user-select: none;
+  touch-action: none; -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.16s ease, transform 0.22s var(--calcx-ease), background-color 0.15s ease;
+}
+.calcx .calcx-launch:hover { background: rgba(255, 255, 255, 0.12); }
+.calcx .calcx-launch:focus-visible { outline: 2px solid #fff; outline-offset: -5px; }
+.calcx .calcx-launch .calc-icon { width: 24px; height: 24px; pointer-events: none; }
+.calc.calcx.is-open .calcx-launch { opacity: 0; transform: scale(0.7); pointer-events: none; }
+
+.calcx .calcx-panel {
+  position: absolute; bottom: 0;
+  width: var(--calcx-w); height: var(--calcx-h);
+  display: flex; flex-direction: column;
+  opacity: 0; visibility: hidden;
+  transition: opacity 0.1s ease, visibility 0s linear 0.32s;
+}
+.calc.calcx.right .calcx-panel { right: 0; }
+.calc.calcx.left .calcx-panel { left: 0; }
+.calc.calcx.is-open .calcx-panel {
+  opacity: 1; visibility: visible;
+  transition: opacity 0.2s ease 0.12s, visibility 0s;
+}
+.calcx .calcx-bar {
+  flex: none; display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--border);
+  color: var(--text-primary);
+}
+.calcx .calcx-bar-actions { display: flex; align-items: center; gap: 2px; }
+.calcx .calcx-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+.calcx .calcx-icon-btn {
+  display: inline-grid; place-items: center; flex: none;
+  width: 34px; height: 34px; padding: 0;
+  border: 0; border-radius: 50%;
+  background: transparent; color: var(--text-muted); cursor: pointer;
+}
+.calcx .calcx-icon-btn:hover { background: var(--hover-bg); color: var(--text-primary); }
+.calcx .calcx-icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.calcx .calcx-icon-btn .calc-icon { width: 17px; height: 17px; }
+
+/* ---------- Calculator body ---------- */
 .calc-screen {
   padding: 18px 20px 14px; min-height: 92px; box-sizing: border-box;
   display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-end;
@@ -111,5 +142,5 @@ body:has(#app-shell.hidden) .calc-popup { display: none; }
 .calc-btn .calc-icon { width: 20px; height: 20px; pointer-events: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .calc-fab, .calc-fab.snapping, .calc-popup { transition: none; }
+  .calc.calcx, .calcx .calcx-card, .calcx .calcx-launch, .calcx .calcx-panel { transition: none; }
 }
