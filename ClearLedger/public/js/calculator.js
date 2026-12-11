@@ -32,7 +32,7 @@
     <div class="calcx-card">
       <button type="button" id="calc-fab" class="calcx-launch" title="Calculator (drag to move corner)" aria-label="Open calculator" aria-expanded="false" aria-controls="calc-popup">${CALC_ICON}</button>
       <section id="calc-popup" class="calcx-panel" role="dialog" aria-label="Calculator" inert>
-        <header class="calcx-bar">
+        <header class="calcx-bar" title="Drag to move">
           <strong>Calculator</strong>
           <div class="calcx-bar-actions">
             <button type="button" class="calcx-icon-btn calcx-close" title="Close" aria-label="Close calculator">${CLOSE_ICON}</button>
@@ -114,7 +114,11 @@
     el.classList.toggle('is-covered', covered);
     el.inert = covered;
     if (covered && isOpen) setOpen(false);
-    if (isOpen) fitPanelHeight();
+    if (isOpen) {
+      fitPanelHeight();
+      applyPanelTarget();
+      if (overlapsQuickChat(qc)) setOpen(false);
+    }
   }
 
   function setCorner(next) {
@@ -130,7 +134,8 @@
     const natural = panel.offsetHeight;
     panel.style.height = prev;
     const room = el.getBoundingClientRect().bottom - EDGE;
-    el.style.setProperty('--calcx-h', `${Math.max(240, Math.min(natural, room))}px`);
+    const cap = window.innerHeight - MARGIN * 2;
+    el.style.setProperty('--calcx-h', `${Math.max(240, Math.min(natural, room, cap))}px`);
   }
 
   function applyOpenState() {
@@ -144,6 +149,11 @@
   function setOpen(open) {
     if (open === isOpen) return;
     isOpen = open;
+    // Every open starts at the button; every close returns to it.
+    panelPos = null;
+    panelDrag = null;
+    el.classList.remove('panel-dragging');
+    setPanelOffset(0, 0);
     if (open) fitPanelHeight();
     applyOpenState();
     if (open) el.querySelector('.calcx-close').focus({ preventScroll: true });
@@ -153,6 +163,100 @@
     setOpen(false);
     launch.focus({ preventScroll: true });
   });
+
+  // ------------------------------------------------ Panel position (open state)
+  // The button never moves when the panel is dragged. The open panel can be parked
+  // in any of the four screen corners; closing flies it back into the button.
+  let panelPos = null;              // { h: 'left'|'right', v: 'top'|'bottom' } or null (at the button)
+  let panelOff = { x: 0, y: 0 };    // translate applied to the open card
+  let panelDrag = null;
+
+  function setPanelOffset(x, y) {
+    panelOff = { x, y };
+    el.style.setProperty('--calcx-dx', `${x}px`);
+    el.style.setProperty('--calcx-dy', `${y}px`);
+  }
+
+  // Where the open card sits before any translate (anchored to the button's corner).
+  function panelBase() {
+    const c = el.getBoundingClientRect();
+    const w = panel.offsetWidth;
+    const h = panel.offsetHeight;
+    return { left: corner === 'left' ? c.left : c.right - w, top: c.bottom - h, w, h };
+  }
+
+  function cornerTarget(pos) {
+    const b = panelBase();
+    const qc = quickChatState();
+    // Keep clear of the Quick Chat button when parking in its bottom corner.
+    const bottomInset = MARGIN + (qc && qc.corner === pos.h ? FAB + GAP : 0);
+    const left = pos.h === 'left' ? MARGIN : window.innerWidth - MARGIN - b.w;
+    const top = pos.v === 'top' ? MARGIN : Math.max(EDGE, window.innerHeight - bottomInset - b.h);
+    return { x: left - b.left, y: top - b.top };
+  }
+
+  function applyPanelTarget() {
+    if (!isOpen || !panelPos) return;
+    const t = cornerTarget(panelPos);
+    setPanelOffset(t.x, t.y);
+  }
+
+  // True when Quick Chat's open panel would sit on top of the parked calculator.
+  function overlapsQuickChat(qc) {
+    if (!qc || !qc.open) return false;
+    const b = panelBase();
+    const a = { l: b.left + panelOff.x, t: b.top + panelOff.y };
+    a.r = a.l + b.w; a.b = a.t + b.h;
+    const w = Math.min(380, window.innerWidth - 40);
+    const h = Math.min(560, window.innerHeight - 40);
+    const q = { l: qc.corner === 'left' ? MARGIN : window.innerWidth - MARGIN - w };
+    q.r = q.l + w; q.b = window.innerHeight - MARGIN; q.t = q.b - h;
+    return a.l < q.r && a.r > q.l && a.t < q.b && a.b > q.t;
+  }
+
+  const bar = el.querySelector('.calcx-bar');
+
+  bar.addEventListener('pointerdown', (e) => {
+    if (!isOpen) return;
+    if (e.button !== undefined && e.button > 0) return;
+    if (e.target.closest('.calcx-icon-btn')) return;
+    panelDrag = { x: e.clientX, y: e.clientY, ox: panelOff.x, oy: panelOff.y, moved: false, base: panelBase() };
+    bar.setPointerCapture(e.pointerId);
+  });
+
+  bar.addEventListener('pointermove', (e) => {
+    if (!panelDrag) return;
+    const dx = e.clientX - panelDrag.x;
+    const dy = e.clientY - panelDrag.y;
+    if (!panelDrag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    if (!panelDrag.moved) {
+      panelDrag.moved = true;
+      el.classList.add('panel-dragging');
+    }
+    const b = panelDrag.base;
+    const left = Math.min(Math.max(b.left + panelDrag.ox + dx, 0), Math.max(0, window.innerWidth - b.w));
+    const top = Math.min(Math.max(b.top + panelDrag.oy + dy, 0), Math.max(0, window.innerHeight - b.h));
+    setPanelOffset(left - b.left, top - b.top);
+  });
+
+  function finishPanelDrag() {
+    if (!panelDrag) return;
+    const moved = panelDrag.moved;
+    panelDrag = null;
+    if (!moved) return;
+    el.classList.remove('panel-dragging');
+    const b = panelBase();
+    const cx = b.left + panelOff.x + b.w / 2;
+    const cy = b.top + panelOff.y + b.h / 2;
+    panelPos = {
+      h: cx < window.innerWidth / 2 ? 'left' : 'right',
+      v: cy < window.innerHeight / 2 ? 'top' : 'bottom',
+    };
+    applyPanelTarget();
+  }
+
+  bar.addEventListener('pointerup', finishPanelDrag);
+  bar.addEventListener('pointercancel', finishPanelDrag);
 
   // ---------------------------------------------------------------- Dragging
   let start = null;
@@ -260,7 +364,7 @@
     watchQuickChat();
     if (!dragging && !snapTimer) layout();
   });
-  window.addEventListener('resize', () => { if (isOpen) fitPanelHeight(); });
+  window.addEventListener('resize', () => { if (isOpen) { fitPanelHeight(); applyPanelTarget(); } });
   watchQuickChat();
   layout();
 
