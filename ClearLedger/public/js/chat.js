@@ -7,13 +7,13 @@
 //   - Drag-and-drop uploads, live image previews & auto <canvas> compression
 //   - Safe URL linkification, Copy action, click-to-jump quotes, in-chat search
 //   - Floating "Jump to latest" pill, custom confirm dialog, targeted DOM updates
+//   - Customizable 5-slot quick reactions + full emoji picker (+)
 // ============================================================================
 import { apiRequest, escapeHtml, formatMoney, formatDate, todayStr } from './api.js';
 import { showUnreadMessages, showFriendRequests } from './notifications.js';
 import { avatarSVG } from './avatars.js';
 import { openEmojiPicker, closeEmojiPicker, isEmojiPickerOpen, insertAtCursor } from './emoji-picker.js';
 import { openGifPicker, closeGifPicker, isGifPickerOpen } from './gif-picker.js';
-import { openImageViewer, closeImageViewer } from './image-viewer.js';
 
 // ----------------------------------------------------------------------------
 // 1. SETTINGS & DATA
@@ -23,7 +23,24 @@ const POLL_MS = 4000;
 const FILE_MAX = 1000000;
 const MAX_MESSAGE_CHARS = 1000;
 const GROUP_GAP_MS = 5 * 60 * 1000;
-const REACTIONS = ['👍', '❤️', '😂', '✓', '❗', '★'];
+const QUICK_REACTIONS_KEY = 'cl_chat_quick_reactions_v1';
+const DEFAULT_REACTIONS = ['👍', '❤️', '😂', '😮', '😢'];
+
+function readQuickReactions() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(QUICK_REACTIONS_KEY) || 'null');
+    if (Array.isArray(saved) && saved.length === 5 && saved.every((x) => typeof x === 'string' && x.trim())) {
+      return saved;
+    }
+  } catch { /* storage blocked */ }
+  return DEFAULT_REACTIONS.slice();
+}
+
+function saveQuickReactions(list) {
+  try {
+    localStorage.setItem(QUICK_REACTIONS_KEY, JSON.stringify(list.slice(0, 5)));
+  } catch { /* storage blocked */ }
+}
 
 const FILE_TYPES = {
   png: 'image/png',
@@ -221,7 +238,7 @@ function recordCardHTML(record) {
   if (!record) return '';
   if (record.kind === 'gif' && record.url) {
     const safeUrl = escapeHtml(record.url);
-        const safePreview = escapeHtml(record.preview || record.url);
+    const safePreview = escapeHtml(record.preview || record.url);
     const title = escapeHtml(record.title || 'GIF');
     return `<div class="chat-gif-wrap">
       <a class="chat-img-link" href="${safeUrl}" target="_blank" rel="noopener">
@@ -445,6 +462,7 @@ export function createChat(root, user, opts = {}) {
     sendQueue: Promise.resolve(),
     activeId: null,
     pickerId: null,
+    customizingReactions: false,
     headMenu: false,
     convoSearchOpen: false,
     convoSearchQuery: '',
@@ -454,7 +472,6 @@ export function createChat(root, user, opts = {}) {
     editingId: null,
     editSaving: false,
     stick: true,
-    lastScrollTop: 0,
     timer: null,
   };
 
@@ -468,7 +485,6 @@ export function createChat(root, user, opts = {}) {
   let searchTimer = null;
   let pendingSeq = 0;
   let dragDepth = 0;
-  let restoringScroll = false;  // true while the log is being put back after the page was away
   let autoOpenedId = null; // set while the open conversation was chosen automatically (the latest one)
 
   const isMounted = () => !closed && root.isConnected && frame !== null && $('#chat-root') === frame;
@@ -543,8 +559,31 @@ export function createChat(root, user, opts = {}) {
     }
   }
 
+  function reactionPickerInnerHTML() {
+    const slots = readQuickReactions();
+    if (chat.customizingReactions) {
+      return `
+        <span class="msg-picker-hint">Pick a slot:</span>
+        ${slots.map((e, i) => `
+          <button type="button" class="is-slot-edit" data-act="edit-react-slot" data-slot="${i}" title="Change slot ${i + 1}" aria-label="Change reaction slot ${i + 1} (${escapeHtml(e)})">${escapeHtml(e)}</button>
+        `).join('')}
+        <button type="button" class="msg-picker-util" data-act="reset-react-slots" title="Reset defaults" aria-label="Reset default reactions">↺</button>
+        <button type="button" class="msg-picker-util is-done" data-act="toggle-react-customize" title="Done customizing" aria-label="Done customizing">✓</button>
+      `;
+    }
+    return `
+      ${slots.map((e) => `
+        <button type="button" data-act="pick" data-emoji="${escapeHtml(e)}" aria-label="React with ${escapeHtml(e)}">${escapeHtml(e)}</button>
+      `).join('')}
+      <span class="msg-picker-sep" aria-hidden="true"></span>
+      <button type="button" class="msg-picker-util" data-act="react-more" title="More reactions" aria-label="Choose any emoji reaction">+</button>
+      <button type="button" class="msg-picker-util" data-act="toggle-react-customize" title="Customize quick reactions" aria-label="Customize quick reactions">✎</button>
+    `;
+  }
+
   function setReactionPicker(id) {
     chat.pickerId = id;
+    if (id == null) chat.customizingReactions = false;
     root.querySelectorAll('#chat-log .msg-picker').forEach((el) => el.remove());
     root.querySelectorAll('#chat-log .msg.has-picker').forEach((el) => el.classList.remove('has-picker'));
     if (id == null) return;
@@ -553,10 +592,10 @@ export function createChat(root, user, opts = {}) {
     if (!row || !stack) return;
     row.classList.add('has-picker');
     const pickerEl = document.createElement('div');
-    pickerEl.className = 'msg-picker';
+    pickerEl.className = `msg-picker${chat.customizingReactions ? ' is-customizing' : ''}`;
     pickerEl.setAttribute('role', 'group');
-    pickerEl.setAttribute('aria-label', 'Add reaction');
-    pickerEl.innerHTML = REACTIONS.map((e) => `<button type="button" data-act="pick" data-emoji="${e}" aria-label="React with ${e}">${e}</button>`).join('');
+    pickerEl.setAttribute('aria-label', chat.customizingReactions ? 'Customize quick reactions' : 'Add reaction');
+    pickerEl.innerHTML = reactionPickerInnerHTML();
     const line = stack.querySelector('.msg-line');
     if (line && line.nextSibling) stack.insertBefore(pickerEl, line.nextSibling);
     else stack.appendChild(pickerEl);
@@ -859,7 +898,7 @@ export function createChat(root, user, opts = {}) {
     </div>`;
 
     const picker = hasPicker && !isEditing
-      ? `<div class="msg-picker" role="group" aria-label="Add reaction">${REACTIONS.map((e) => `<button type="button" data-act="pick" data-emoji="${e}" aria-label="React with ${e}">${e}</button>`).join('')}</div>`
+      ? `<div class="msg-picker${chat.customizingReactions ? ' is-customizing' : ''}" role="group" aria-label="Add reaction">${reactionPickerInnerHTML()}</div>`
       : '';
 
     const bodyContent = isEditing
@@ -1359,28 +1398,6 @@ export function createChat(root, user, opts = {}) {
     if (log) log.scrollTop = log.scrollHeight;
   }
 
-  // When you leave Ledger Chat the page is detached from the document, and the browser forgets
-  // where the message list was scrolled to (it snaps back to the top). Coming back, put the
-  // list where it belongs: the latest message, or the spot you had scrolled up to.
-  function restoreScroll() {
-    const log = $('#chat-log');
-    if (!log || !isMounted()) return;
-    restoringScroll = true;
-    const apply = () => {
-      if (!log.isConnected) return;
-      log.scrollTop = chat.stick || !chat.partner ? log.scrollHeight : chat.lastScrollTop;
-    };
-    apply();
-    requestAnimationFrame(() => {
-      apply();
-      requestAnimationFrame(() => {
-        apply();
-        restoringScroll = false;
-        updateJumpPill();
-      });
-    });
-  }
-
   // ---- Actions -------------------------------------------------------------
   async function openConversation(person, auto = false) {
     if (!person) return;
@@ -1394,6 +1411,7 @@ export function createChat(root, user, opts = {}) {
       replyTo: null,
       activeId: null,
       pickerId: null,
+      customizingReactions: false,
       editingId: null,
       editSaving: false,
       headMenu: false,
@@ -1780,7 +1798,80 @@ export function createChat(root, user, opts = {}) {
     return new File([blob], `screenshot-${stamp}.${ext}`, { type: blob.type });
   }
 
-  // The fullscreen image viewer (zoom, edit, save) lives in ./image-viewer.js
+  // ---- Fullscreen Image Lightbox (with Zoom, Download & Focus Trap) --------
+  let viewer = null;
+  let viewerOpener = null;
+  const onViewerKey = (e) => {
+    if (!viewer) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeImageViewer();
+      return;
+    }
+    if (e.key === 'Tab') {
+      const focusables = Array.from(viewer.querySelectorAll('button, a[href]'));
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  };
+
+  function closeImageViewer() {
+    if (!viewer) return;
+    document.removeEventListener('keydown', onViewerKey, true);
+    viewer.remove();
+    viewer = null;
+    if (viewerOpener && viewerOpener.isConnected) viewerOpener.focus({ preventScroll: true });
+    viewerOpener = null;
+  }
+
+  function openImageViewer(url, name, opener) {
+    closeImageViewer();
+    viewerOpener = opener || null;
+    const safeUrl = escapeHtml(url);
+    const safeName = escapeHtml(name || 'Image');
+    viewer = document.createElement('div');
+    viewer.className = 'chat-viewer';
+    viewer.setAttribute('role', 'dialog');
+    viewer.setAttribute('aria-modal', 'true');
+    viewer.setAttribute('aria-label', `Image preview: ${name || 'Image'}`);
+    viewer.innerHTML = `
+      <div class="chat-viewer-bar">
+        <span class="chat-viewer-title">${safeName}</span>
+        <div class="chat-viewer-actions">
+          <button type="button" class="chat-viewer-btn chat-viewer-zoom" title="Toggle zoom" aria-label="Toggle zoom">${icon('zoom')}</button>
+          <a class="chat-viewer-btn" href="${safeUrl}" download="${safeName}" target="_blank" rel="noopener" title="Download image" aria-label="Download image">${icon('download')}</a>
+          <button type="button" class="chat-viewer-btn chat-viewer-close" title="Close preview" aria-label="Close preview">${icon('close')}</button>
+        </div>
+      </div>
+      <div class="chat-viewer-stage">
+        <img class="chat-viewer-img" src="${safeUrl}" alt="${safeName}" />
+      </div>`;
+
+    viewer.addEventListener('click', (e) => {
+      if (e.target.closest('.chat-viewer-close')) {
+        closeImageViewer();
+        return;
+      }
+      if (e.target.closest('.chat-viewer-zoom') || e.target.closest('.chat-viewer-img')) {
+        viewer.classList.toggle('is-zoomed');
+        return;
+      }
+      if (!e.target.closest('.chat-viewer-bar')) closeImageViewer();
+    });
+
+    document.addEventListener('keydown', onViewerKey, true);
+    document.body.appendChild(viewer);
+    viewer.querySelector('.chat-viewer-close')?.focus({ preventScroll: true });
+  }
 
   // ---- Events --------------------------------------------------------------
   function bindEvents() {
@@ -1790,10 +1881,7 @@ export function createChat(root, user, opts = {}) {
     const fail = (err) => notify(err?.message || 'Something went wrong.');
 
     log.addEventListener('scroll', () => {
-      // A detached / hidden log reports scrollTop 0; that must never count as "scrolled to the top".
-      if (restoringScroll || !log.isConnected || log.clientHeight === 0) return;
       chat.stick = log.scrollHeight - log.scrollTop - log.clientHeight < 90;
-      chat.lastScrollTop = log.scrollTop;
       if (chat.stick) chat.unreadBelow = 0;
       updateJumpPill();
     });
@@ -1836,10 +1924,10 @@ export function createChat(root, user, opts = {}) {
       try {
         if (!t.closest('.chat-search')) $('#chat-results').classList.add('hidden');
         if (chat.headMenu && !t.closest('.chat-head-more')) setHeadMenuOpen(false);
-        if (!t.closest('.cl-emoji-popover') && !t.closest('#chat-emoji-btn') && !t.closest('.cl-gif-popover') && !t.closest('#chat-gif-btn') && !t.closest('#chat-picker') && !t.closest('#chat-attach-btn')) {
+        if (!t.closest('.cl-emoji-popover') && !t.closest('#chat-emoji-btn') && !t.closest('.cl-gif-popover') && !t.closest('#chat-gif-btn') && !t.closest('#chat-picker') && !t.closest('#chat-attach-btn') && !t.closest('.msg-picker')) {
           closePanels();
         }
-        if (chat.pickerId != null && !t.closest('.msg-picker') && !t.closest('[data-act="react"]')) {
+        if (chat.pickerId != null && !t.closest('.msg-picker') && !t.closest('[data-act="react"]') && !t.closest('.cl-emoji-popover')) {
           setReactionPicker(null);
         }
 
@@ -1969,8 +2057,6 @@ export function createChat(root, user, opts = {}) {
         }
         if (t.closest('#chat-reply-clear')) { chat.replyTo = null; return renderBars(); }
 
-
-
         const pick = t.closest('.chat-pick');
         if (pick) {
           revokePendingPreview(chat.file);
@@ -1996,6 +2082,38 @@ export function createChat(root, user, opts = {}) {
           return;
         }
         if (action.dataset.act === 'pick') return await react(id, action.dataset.emoji);
+        if (action.dataset.act === 'react-more') {
+          openEmojiPicker({
+            anchor: action,
+            onSelect: (emoji) => {
+              react(id, emoji).catch(fail);
+            },
+          });
+          return;
+        }
+        if (action.dataset.act === 'toggle-react-customize') {
+          chat.customizingReactions = !chat.customizingReactions;
+          setReactionPicker(id);
+          return;
+        }
+        if (action.dataset.act === 'reset-react-slots') {
+          saveQuickReactions(DEFAULT_REACTIONS);
+          setReactionPicker(id);
+          return;
+        }
+        if (action.dataset.act === 'edit-react-slot') {
+          const slotIdx = Number(action.dataset.slot);
+          openEmojiPicker({
+            anchor: action,
+            onSelect: (emoji) => {
+              const next = readQuickReactions();
+              next[slotIdx] = emoji;
+              saveQuickReactions(next);
+              setReactionPicker(id);
+            },
+          });
+          return;
+        }
         if (action.dataset.act === 'reply') {
           chat.replyTo = message;
           renderBars();
@@ -2267,7 +2385,6 @@ export function createChat(root, user, opts = {}) {
       if (closed) return;
       paused = false;
       if (!chat.timer) startPolling();
-      restoreScroll();
       refreshNow();
     },
     destroy() {
