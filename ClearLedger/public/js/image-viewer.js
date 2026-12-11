@@ -9,7 +9,7 @@
 //   • Undo (Ctrl/Cmd+Z), Revert to original
 //   • Save / download (original, or the edited copy as PNG / JPG / WebP)
 //   • Copy image to clipboard
-//   • Send edited image directly to chat
+//   • Send edited image directly to chat after clicking Done
 // Edits never touch the original message; they only affect what you save/send.
 // Styles live in /css/image-viewer.css.
 // ============================================================================
@@ -152,8 +152,7 @@ export function openImageViewer(url, name, opener, options = {}) {
           <option value="orig">Original format</option><option value="image/png">PNG</option>
           <option value="image/jpeg">JPG</option><option value="image/webp">WebP</option>
         </select>
-        <button type="button" class="iv-pill iv-pill-primary" data-act="send">${svg('send')}<span>Send</span></button>
-        <button type="button" class="iv-pill" data-act="edit-done">Done</button>
+        <button type="button" class="iv-pill iv-pill-primary" data-act="edit-done">${svg('check')}<span>Done</span></button>
       </div>
     </div>
     <div class="iv-send-bar" hidden>
@@ -170,6 +169,7 @@ export function openImageViewer(url, name, opener, options = {}) {
   const cropEl = $('.iv-crop');
   const tools = $('.iv-tools');
   const sendBar = $('.iv-send-bar');
+  const sendBtn = $('.iv-send-btn');
   const zoomLabel = $('.iv-zoom-label');
   const undoBtn = $('[data-act="undo"]');
   const revertBtn = $('[data-act="revert"]');
@@ -195,6 +195,7 @@ export function openImageViewer(url, name, opener, options = {}) {
   let originalCanvas = null;
   const history = [];
   let edited = false;
+  let finishedEditing = false;
   let sending = false;
   const pointers = new Map();
   let gesture = null;
@@ -320,9 +321,9 @@ export function openImageViewer(url, name, opener, options = {}) {
 
   // -------------------------------------------------------------- History
   function syncSendUi() {
-    const showFloating = edited && tools.hidden;
-    sendBar.hidden = !showFloating;
-    root.classList.toggle('has-send', showFloating);
+    const show = tools.hidden && (edited || finishedEditing);
+    sendBar.hidden = !show;
+    root.classList.toggle('has-send', show);
   }
 
   function syncHistoryUi() {
@@ -367,6 +368,7 @@ export function openImageViewer(url, name, opener, options = {}) {
     replaceCanvas(originalCanvas, true);
     history.length = 0;
     edited = false;
+    finishedEditing = false;
     syncHistoryUi();
     if (tab === 'crop') resetCropBox();
     toast('Reverted to the original.');
@@ -753,8 +755,9 @@ export function openImageViewer(url, name, opener, options = {}) {
     fitView();
   }
 
-  function closeEditor() {
+  function closeEditor(markDone = false) {
     commitAdjust();
+    if (markDone) finishedEditing = true;
     tools.hidden = true;
     editBtn.setAttribute('aria-pressed', 'false');
     root.classList.remove('has-tools');
@@ -782,7 +785,7 @@ export function openImageViewer(url, name, opener, options = {}) {
     });
   }
 
-  async function exportEditedImage() {
+  async function exportImage() {
     commitAdjust();
     const pick = $('[data-format]')?.value || 'orig';
     let type = pick === 'orig' ? mime : pick;
@@ -824,53 +827,107 @@ export function openImageViewer(url, name, opener, options = {}) {
       document.body.appendChild(a); a.click(); a.remove();
       return;
     }
-    const result = await exportEditedImage();
+    const result = await exportImage();
     if (!result) { toast('Could not save the edited image.'); return; }
     saveBlob(result.blob, result.filename);
     toast('Edited image saved.');
   }
 
+  function findChatComposer() {
+    const notInViewer = (el) => el && !root.contains(el);
+    const fileInputs = Array.from(document.querySelectorAll('input[type="file"]')).filter(notInViewer);
+    const fileInput =
+      fileInputs.find((el) => el.closest('[class*="chat"], [id*="chat"]')) ||
+      fileInputs.find((el) => /image|\*/i.test(el.accept || '')) ||
+      fileInputs[0] ||
+      null;
+
+    const form =
+      fileInput?.closest('form') ||
+      Array.from(document.querySelectorAll('form')).find((f) => notInViewer(f) && (f.matches('[class*="chat"], [id*="chat"]') || f.querySelector('[class*="chat"], textarea'))) ||
+      null;
+
+    const scope = form || fileInput?.closest('[class*="chat"], [id*="chat"]') || document;
+    const sendControl = Array.from(
+      scope.querySelectorAll('button[type="submit"], button[data-act="send"], button[aria-label*="send" i], button[title*="send" i], [class*="send"]')
+    ).find((el) => notInViewer(el) && el.tagName === 'BUTTON') || null;
+
+    const textInput = Array.from(
+      scope.querySelectorAll('textarea, input[type="text"], [contenteditable="true"]')
+    ).find(notInViewer) || null;
+
+    return { fileInput, form, sendControl, textInput };
+  }
+
+  async function autoSendToChat(file) {
+    const { fileInput, form, sendControl, textInput } = findChatComposer();
+    const dt = new DataTransfer();
+    dt.items.add(file);
+
+    if (fileInput) {
+      fileInput.files = dt.files;
+      fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+    } else if (textInput && typeof ClipboardEvent === 'function') {
+      const pasteEvent = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt });
+      textInput.dispatchEvent(pasteEvent);
+    } else {
+      return false;
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 150));
+
+    if (sendControl && !sendControl.disabled) {
+      sendControl.click();
+      return true;
+    }
+    if (form) {
+      if (typeof form.requestSubmit === 'function') form.requestSubmit();
+      else form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      return true;
+    }
+    return true;
+  }
+
   async function sendImage() {
     if (sending) return;
-    const sendBtns = $$('[data-act="send"]');
     sending = true;
-    sendBtns.forEach((btn) => {
-      btn.disabled = true;
-      btn.setAttribute('aria-busy', 'true');
-      const label = btn.querySelector('span');
-      if (label) label.textContent = 'Sending…';
-    });
+    sendBtn.disabled = true;
+    sendBtn.setAttribute('aria-busy', 'true');
+    const label = sendBtn.querySelector('span');
+    if (label) label.textContent = 'Sending…';
 
     try {
-      const result = await exportEditedImage();
+      const result = await exportImage();
       if (!result) throw new Error('export failed');
 
       if (onSend) {
         await onSend(result.file, result);
       } else {
         const ev = new CustomEvent('iv:send', { detail: result, cancelable: true });
-        const unhandled = window.dispatchEvent(ev);
-        if (unhandled) {
-          toast('Pass an onSend handler to openImageViewer to send to chat.');
-          return;
+        const notHandled = window.dispatchEvent(ev);
+        if (notHandled) {
+          const sent = await autoSendToChat(result.file);
+          if (!sent) {
+            toast('Could not find the chat message composer.');
+            return;
+          }
         }
       }
 
       edited = false;
+      finishedEditing = false;
       syncHistoryUi();
       closeImageViewer(true);
       if (openerEl && openerEl.isConnected) openerEl.focus({ preventScroll: true });
     } catch {
-      toast('Could not send the image.');
+      toast('Could not send the edited image.');
     } finally {
       sending = false;
-      sendBtns.forEach((btn) => {
-        if (!btn.isConnected) return;
-        btn.disabled = false;
-        btn.removeAttribute('aria-busy');
-        const label = btn.querySelector('span');
+      if (sendBtn.isConnected) {
+        sendBtn.disabled = false;
+        sendBtn.removeAttribute('aria-busy');
         if (label) label.textContent = 'Send';
-      });
+      }
     }
   }
 
@@ -906,8 +963,8 @@ export function openImageViewer(url, name, opener, options = {}) {
         case 'rotate-left': rotate(-1); break;
         case 'rotate-right': rotate(1); break;
         case 'flip': flip(); break;
-        case 'edit': if (tools.hidden) openEditor(); else closeEditor(); break;
-        case 'edit-done': closeEditor(); break;
+        case 'edit': if (tools.hidden) openEditor(); else closeEditor(false); break;
+        case 'edit-done': closeEditor(true); break;
         case 'send': sendImage(); break;
         case 'copy': copyImage(); break;
         case 'download': download(); break;
