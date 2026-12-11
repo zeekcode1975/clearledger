@@ -1,208 +1,103 @@
 // ============================================================================
-// ClearLedger — Upgraded Slack-Style Emoji Picker
-// 612 cross-platform verified emojis (exact multiples of 9 per category so
-// zero empty column slots appear), Windows-safe flag rendering, skin tone
-// support, localStorage Frequently Used, search, and keyboard navigation.
+// ClearLedger — Slack-Style Emoji Picker Popover
+// Features: 9 category tabs, live search, Frequently Used (localStorage),
+// hover shortcode preview, keyboard navigation, default skin tone only.
 // ============================================================================
 import { escapeHtml } from './api.js';
 
-const RECENT_KEY = 'cl_emoji_recent_v2';
-const TONE_KEY = 'cl_emoji_tone_v2';
+const RECENT_KEY = 'cl_emoji_recent_v1';
 const MAX_RECENT = 27;
 
-const SKIN_TONES = [
-  { id: '', label: 'Default', swatch: '✋' },
-  { id: '\u{1F3FB}', label: 'Light', swatch: '✋🏻' },
-  { id: '\u{1F3FC}', label: 'Medium-Light', swatch: '✋🏼' },
-  { id: '\u{1F3FD}', label: 'Medium', swatch: '✋🏽' },
-  { id: '\u{1F3FE}', label: 'Medium-Dark', swatch: '✋🏾' },
-  { id: '\u{1F3FF}', label: 'Dark', swatch: '✋🏿' },
+const DEFAULT_RECENT = [
+  { char: '👍', shortcode: 'thumbsup' },
+  { char: '❤️', shortcode: 'heart' },
+  { char: '😂', shortcode: 'joy' },
+  { char: '😊', shortcode: 'blush' },
+  { char: '🎉', shortcode: 'tada' },
+  { char: '🔥', shortcode: 'fire' },
+  { char: '🙏', shortcode: 'pray' },
+  { char: '✅', shortcode: 'white_check_mark' },
+  { char: '👀', shortcode: 'eyes' },
 ];
 
-const TAB_ICONS = {
-  recent: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>',
-  smileys: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.3c.9 1.1 2 1.7 3.5 1.7s2.6-.6 3.5-1.7"/><path d="M9 9.5h.01M15 9.5h.01"/>',
-  nature: '<path d="M19 5c-7 0-12 4.5-12 11 0 1.3.3 2.5.8 3.5 6.5 0 11.2-5 11.2-14.5z"/><path d="M7 19c2.5-3 5.5-5.5 9-8"/>',
-  food: '<path d="M4 11h16a1 1 0 000-2c-.6-3-3.7-5-8-5S4.6 6 4 9a1 1 0 000 2z"/><path d="M4 14h16"/><path d="M5 17h14a1 1 0 001-1v-1H4v1a1 1 0 001 1z"/>',
-  travel: '<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 00-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/>',
-  activities: '<circle cx="12" cy="12" r="9"/><path d="M5.5 7.5c2 2.5 2 6.5 0 9"/><path d="M18.5 7.5c-2 2.5-2 6.5 0 9"/><path d="M12 3v18"/>',
-  objects: '<path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 00-3.8 10.6c.7.6 1.2 1.4 1.3 2.4h5c.1-1 .6-1.8 1.3-2.4A6 6 0 0012 3z"/>',
-  symbols: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 12l6.4 6.4"/><path d="M12 12L5.6 18.4"/>',
-  flags: '<path d="M5 3v18"/><path d="M5 4h11l-2 4 2 4H5"/>',
-};
-
-function tabSvg(id) {
-  return `<svg class="cl-ep-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TAB_ICONS[id]}</svg>`;
-}
-
-function isRegionalFlag(char) {
-  const cps = Array.from(char).map((c) => c.codePointAt(0));
-  return cps.length === 2 && cps.every((cp) => cp >= 0x1f1e6 && cp <= 0x1f1ff);
-}
-
-function renderGlyphHtml(char) {
-  if (!isRegionalFlag(char)) return escapeHtml(char);
-  const codepoints = Array.from(char)
-    .map((c) => c.codePointAt(0).toString(16))
-    .join('-');
-  const url = `https://cdn.jsdelivr.net/gh/jdecked/twemoji@latest/assets/svg/${codepoints}.svg`;
-  return `<img class="cl-ep-flag-img" src="${url}" alt="${escapeHtml(char)}" loading="lazy" decoding="async" onerror="this.replaceWith(document.createTextNode('${escapeHtml(char)}'))" />`;
-}
-
+// Each item: [baseChar, shortcode, keywords]
 const CATEGORIES = [
   {
     id: 'smileys',
     label: 'Smileys & People',
     items: [
-      ['😀', 'grinning', 'happy smile face joy'],
-      ['😃', 'smiley', 'happy smile open'],
+      ['😀', 'grinning', 'smile happy'],
+      ['😃', 'smiley', 'happy joy'],
       ['😄', 'smile', 'happy laugh'],
-      ['😁', 'grin', 'teeth happy beam'],
-      ['😆', 'laughing', 'haha lol xd'],
-      ['😅', 'sweat_smile', 'relief nervous laugh'],
-      ['🤣', 'rofl', 'laugh floor hilarious'],
+      ['😁', 'grin', 'smile teeth'],
+      ['😆', 'laughing', 'haha lol'],
+      ['😅', 'sweat_smile', 'nervous relief'],
+      ['🤣', 'rofl', 'laugh floor'],
       ['😂', 'joy', 'tears laugh lol'],
-      ['🙂', 'slightly_smiling_face', 'smile okay'],
-
-      ['🙃', 'upside_down_face', 'sarcasm silly'],
-      ['😉', 'wink', 'flirt play'],
-      ['😊', 'blush', 'warm happy cute'],
-      ['😇', 'innocent', 'angel halo good'],
+      ['🙂', 'slightly_smiling_face', 'smile'],
+      ['😉', 'wink', 'flirt'],
+      ['😊', 'blush', 'warm happy'],
+      ['😇', 'innocent', 'angel'],
       ['🥰', 'smiling_face_with_3_hearts', 'love adore'],
       ['😍', 'heart_eyes', 'love crush'],
       ['🤩', 'star_struck', 'wow amazed'],
       ['😘', 'kissing_heart', 'kiss love'],
-      ['😗', 'kissing', 'kiss affection'],
-
-      ['😚', 'kissing_closed_eyes', 'kiss blush'],
-      ['😙', 'kissing_smiling_eyes', 'kiss smile'],
-      ['😋', 'yum', 'food delicious tasty'],
-      ['😛', 'stuck_out_tongue', 'playful silly'],
-      ['😜', 'stuck_out_tongue_winking_eye', 'silly joke'],
+      ['😋', 'yum', 'delicious food'],
+      ['😜', 'stuck_out_tongue_winking_eye', 'playful silly'],
       ['🤪', 'zany_face', 'crazy goofy'],
-      ['😝', 'stuck_out_tongue_closed_eyes', 'prank silly'],
-      ['🤑', 'money_mouth_face', 'rich cash salary'],
-      ['🤗', 'hugging_face', 'hug warm'],
-
-      ['🤭', 'hand_over_mouth', 'oops giggle secret'],
-      ['🤫', 'shushing_face', 'quiet secret shh'],
-      ['🤔', 'thinking', 'hmm wonder idea'],
-      ['🤐', 'zipper_mouth_face', 'quiet sealed'],
-      ['🤨', 'raised_eyebrow', 'skeptical doubt'],
-      ['😐', 'neutral_face', 'meh blank'],
-      ['😑', 'expressionless', 'blank deadpan'],
-      ['😶', 'no_mouth', 'speechless silent'],
+      ['🤔', 'thinking', 'hmm wonder'],
+      ['🤨', 'raised_eyebrow', 'skeptical'],
+      ['😐', 'neutral_face', 'meh'],
+      ['🙄', 'rolling_eyes', 'annoyed'],
       ['😏', 'smirk', 'smug'],
-
-      ['😒', 'unamused', 'annoyed meh'],
-      ['🙄', 'roll_eyes', 'sigh whatever'],
-      ['😬', 'grimacing', 'awkward yikes'],
-      ['🤥', 'lying_face', 'pinocchio lie'],
-      ['😌', 'relieved', 'calm peace'],
-      ['😔', 'pensive', 'sad thoughtful'],
-      ['😪', 'sleepy', 'tired drowsy'],
-      ['🤤', 'drooling_face', 'hungry yum'],
-      ['😴', 'sleeping', 'tired sleep zzz'],
-
-      ['😷', 'mask', 'sick health'],
+      ['😌', 'relieved', 'calm'],
+      ['😴', 'sleeping', 'tired zzz'],
+      ['🤤', 'drooling_face', 'hungry'],
+      ['😷', 'mask', 'sick'],
       ['🤒', 'thermometer_face', 'fever sick'],
-      ['🤕', 'head_bandage', 'hurt injured'],
-      ['🤢', 'nauseated_face', 'sick gross'],
-      ['🤮', 'vomiting_face', 'sick ew'],
-      ['🤧', 'sneezing_face', 'achoo cold'],
-      ['🥵', 'hot_face', 'heat sweat'],
-      ['🥶', 'cold_face', 'freezing chill'],
-      ['🥴', 'woozy_face', 'dizzy tipsy'],
-
-      ['😵', 'dizzy_face', 'knocked out'],
-      ['🤯', 'exploding_head', 'mind blown shocked'],
-      ['🤠', 'cowboy_hat_face', 'howdy western'],
-      ['🥳', 'partying_face', 'celebrate birthday party'],
-      ['😎', 'sunglasses', 'cool shades'],
+      ['🤕', 'head_bandage', 'hurt'],
+      ['🥳', 'partying_face', 'celebrate birthday'],
+      ['😎', 'sunglasses', 'cool'],
       ['🤓', 'nerd_face', 'glasses smart'],
-      ['🧐', 'monocle_face', 'inspect curious'],
-      ['😕', 'confused', 'unsure puzzled'],
-      ['😟', 'worried', 'anxious concern'],
-
-      ['🙁', 'slightly_frowning_face', 'sad frown'],
-      ['😮', 'open_mouth', 'surprised wow'],
-      ['😯', 'hushed', 'quiet surprised'],
-      ['😲', 'astonished', 'amazed gasp'],
-      ['😳', 'flushed', 'embarrassed shy'],
-      ['🥺', 'pleading_face', 'please puppy eyes'],
-      ['😦', 'frowning', 'aw sad'],
-      ['😧', 'anguished', 'stunned worried'],
-      ['😨', 'fearful', 'scared nervous'],
-
-      ['😰', 'cold_sweat', 'nervous stressed'],
-      ['😥', 'disappointed_relieved', 'phew sad'],
+      ['🧐', 'monocle_face', 'inspect'],
+      ['😕', 'confused', 'unsure'],
+      ['😟', 'worried', 'anxious'],
+      ['😮', 'open_mouth', 'wow surprised'],
+      ['😲', 'astonished', 'shocked'],
+      ['😳', 'flushed', 'embarrassed'],
+      ['🥺', 'pleading_face', 'puppy eyes please'],
       ['😢', 'cry', 'sad tear'],
-      ['😭', 'sob', 'crying bawling'],
-      ['😱', 'scream', 'fear shock omg'],
-      ['😖', 'confounded', 'frustrated'],
-      ['😣', 'persevere', 'struggle'],
-      ['😞', 'disappointed', 'sad down'],
-      ['😓', 'sweat', 'hard work tired'],
-
-      ['😫', 'tired_face', 'exhausted groan'],
-      ['🥱', 'yawning_face', 'bored sleepy'],
-      ['😤', 'triumph', 'frustrated huff'],
-      ['😡', 'rage', 'furious mad red'],
+      ['😭', 'sob', 'crying loud'],
+      ['😤', 'triumph', 'frustrated'],
       ['😠', 'angry', 'mad'],
+      ['😡', 'rage', 'furious'],
       ['🤬', 'cursing_face', 'swear angry'],
-      ['😈', 'smiling_imp', 'devil mischievous'],
-      ['👿', 'imp', 'angry devil'],
-      ['💀', 'skull', 'dead lmao'],
-
-      ['💩', 'poop', 'funny crap'],
-      ['🤡', 'clown_face', 'silly joke'],
-      ['👻', 'ghost', 'boo spooky'],
-      ['👽', 'alien', 'ufo space'],
-      ['🤖', 'robot', 'bot ai tech'],
-      ['👋', 'wave', 'hello hi bye hand', true],
-      ['🤚', 'raised_back_of_hand', 'stop hand', true],
-      ['✋', 'raised_hand', 'high five stop', true],
-      ['🖖', 'vulcan_salute', 'spock live long', true],
-
-      ['👌', 'ok_hand', 'perfect nice ok', true],
-      ['✌️', 'v', 'peace victory', true],
-      ['🤞', 'crossed_fingers', 'luck hope', true],
-      ['🤟', 'love_you_gesture', 'rock love', true],
-      ['🤘', 'sign_of_the_horns', 'rock metal', true],
-      ['🤙', 'call_me_hand', 'shaka hang loose', true],
-      ['👈', 'point_left', 'left back', true],
-      ['👉', 'point_right', 'right next', true],
-      ['👆', 'point_up_2', 'up above', true],
-
-      ['👇', 'point_down', 'down below', true],
-      ['☝️', 'point_up', 'one idea', true],
-      ['👍', 'thumbsup', 'yes approve like +1', true],
-      ['👎', 'thumbsdown', 'no dislike -1', true],
-      ['✊', 'fist', 'power solidarity', true],
-      ['👊', 'facepunch', 'fistbump bro', true],
-      ['🤛', 'left_facing_fist', 'bump fist', true],
-      ['🤜', 'right_facing_fist', 'bump fist', true],
-      ['👏', 'clap', 'applause bravo', true],
-
-      ['🙌', 'raised_hands', 'hooray praise yay', true],
-      ['👐', 'open_hands', 'hug open', true],
-      ['🤲', 'palms_up_together', 'pray offer', true],
+      ['🤯', 'exploding_head', 'mind blown'],
+      ['😱', 'scream', 'scared'],
+      ['🤗', 'hugging_face', 'hug warm'],
+      ['🤭', 'hand_over_mouth', 'oops giggle'],
+      ['🤫', 'shushing_face', 'quiet secret'],
+      ['🫠', 'melting_face', 'awkward heat'],
+      ['🫡', 'saluting_face', 'respect yes sir'],
+      ['👍', 'thumbsup', 'yes ok approve'],
+      ['👎', 'thumbsdown', 'no disapprove'],
+      ['👏', 'clap', 'applause bravo'],
+      ['🙌', 'raised_hands', 'hooray celebrate'],
+      ['🙏', 'pray', 'please thanks'],
       ['🤝', 'handshake', 'deal agree'],
-      ['🙏', 'pray', 'please thanks hope', true],
-      ['✍️', 'writing_hand', 'write note', true],
-      ['💅', 'nail_care', 'sassy fab', true],
-      ['💪', 'muscle', 'strong gym flex', true],
-      ['👀', 'eyes', 'look watching'],
-
+      ['💪', 'muscle', 'strong gym'],
+      ['✌️', 'v', 'peace victory'],
+      ['👌', 'ok_hand', 'perfect'],
+      ['👋', 'wave', 'hello bye'],
+      ['🤚', 'raised_back_of_hand', 'stop'],
+      ['✋', 'hand', 'high five stop'],
+      ['🤙', 'call_me_hand', 'shaka phone'],
+      ['🤞', 'crossed_fingers', 'luck hope'],
+      ['🤟', 'love_you_gesture', 'ily'],
+      ['🫶', 'heart_hands', 'love'],
+      ['👀', 'eyes', 'look watch'],
       ['🧠', 'brain', 'smart think'],
-      ['💃', 'dancer', 'party dance', true],
-      ['🕺', 'man_dancing', 'disco dance', true],
-      ['🤷', 'shrug', 'idk dunno', true],
-      ['🤦', 'facepalm', 'smh sigh', true],
-      ['🙋', 'raising_hand', 'question me', true],
-      ['💁', 'tipping_hand', 'help sassy', true],
-      ['🙅', 'no_good', 'nope stop', true],
-      ['🙆', 'ok_woman', 'yes approve', true],
+      ['💀', 'skull', 'dead lol'],
     ],
   },
   {
@@ -211,423 +106,203 @@ const CATEGORIES = [
     items: [
       ['🐶', 'dog', 'puppy pet'],
       ['🐱', 'cat', 'kitty pet'],
-      ['🐭', 'mouse', 'animal'],
-      ['🐹', 'hamster', 'cute pet'],
+      ['🐭', 'mouse', 'rodent'],
+      ['🐹', 'hamster', 'cute'],
       ['🐰', 'rabbit', 'bunny'],
-      ['🦊', 'fox', 'animal'],
+      ['🦊', 'fox', 'clever'],
       ['🐻', 'bear', 'animal'],
-      ['🐼', 'panda_face', 'bear cute'],
-      ['🐨', 'koala', 'animal'],
-
-      ['🐯', 'tiger', 'cat wild'],
-      ['🦁', 'lion', 'king wild'],
-      ['🐮', 'cow', 'farm milk'],
-      ['🐷', 'pig', 'farm oink'],
-      ['🐸', 'frog', 'amphibian'],
+      ['🐼', 'panda', 'cute'],
+      ['🐨', 'koala', 'australia'],
+      ['🐯', 'tiger', 'wild'],
+      ['🦁', 'lion', 'king'],
+      ['🐮', 'cow', 'farm'],
+      ['🐷', 'pig', 'farm'],
+      ['🐸', 'frog', 'ribbit'],
       ['🐵', 'monkey_face', 'animal'],
-      ['🙈', 'see_no_evil', 'monkey shy'],
-      ['🙉', 'hear_no_evil', 'monkey'],
-      ['🙊', 'speak_no_evil', 'monkey oops'],
-
-      ['🐔', 'chicken', 'bird farm'],
-      ['🐧', 'penguin', 'bird cold'],
-      ['🐦', 'bird', 'fly tweet'],
-      ['🐤', 'baby_chick', 'cute bird'],
-      ['🦆', 'duck', 'quack bird'],
-      ['🦅', 'eagle', 'bird fly'],
-      ['🦉', 'owl', 'bird night'],
-      ['🦇', 'bat', 'night spooky'],
-      ['🐺', 'wolf', 'wild howl'],
-
-      ['🐴', 'horse', 'ride pony'],
-      ['🦄', 'unicorn', 'magic fantasy'],
-      ['🐝', 'bee', 'honey insect'],
-      ['🐛', 'bug', 'insect code'],
-      ['🦋', 'butterfly', 'insect pretty'],
-      ['🐌', 'snail', 'slow'],
-      ['🐞', 'beetle', 'ladybug insect'],
+      ['🐔', 'chicken', 'bird'],
+      ['🐧', 'penguin', 'cold'],
+      ['🦅', 'eagle', 'bird'],
+      ['🦉', 'owl', 'night'],
+      ['🦋', 'butterfly', 'insect'],
+      ['🐝', 'bee', 'honey'],
       ['🐢', 'turtle', 'slow'],
-      ['🐍', 'snake', 'reptile python'],
-
-      ['🐙', 'octopus', 'sea ocean'],
-      ['🦑', 'squid', 'sea ocean'],
-      ['🦀', 'crab', 'sea beach'],
-      ['🐡', 'blowfish', 'sea fish'],
-      ['🐠', 'tropical_fish', 'sea ocean'],
-      ['🐟', 'fish', 'sea swim'],
+      ['🐙', 'octopus', 'sea'],
       ['🐬', 'dolphin', 'ocean'],
       ['🐳', 'whale', 'ocean'],
-      ['🦈', 'shark', 'ocean jaws'],
-
+      ['🦄', 'unicorn', 'magic'],
       ['🌸', 'cherry_blossom', 'flower spring'],
-      ['💮', 'white_flower', 'flower'],
       ['🌹', 'rose', 'flower love'],
-      ['🌺', 'hibiscus', 'flower tropical'],
-      ['🌻', 'sunflower', 'flower'],
-      ['🌼', 'blossom', 'flower'],
-      ['🌷', 'tulip', 'flower spring'],
-      ['🌱', 'seedling', 'grow plant'],
-      ['🌲', 'evergreen_tree', 'pine forest'],
-
-      ['🌳', 'deciduous_tree', 'tree nature'],
-      ['🌴', 'palm_tree', 'beach tropical'],
-      ['🌵', 'cactus', 'desert plant'],
-      ['🌿', 'herb', 'leaf green plant'],
-      ['☘️', 'shamrock', 'clover green'],
-      ['🍀', 'four_leaf_clover', 'luck green'],
-      ['🍁', 'maple_leaf', 'autumn fall'],
-      ['🍂', 'fallen_leaf', 'autumn'],
-      ['🍃', 'leaves', 'wind nature'],
-
-      ['☀️', 'sunny', 'sun bright weather'],
-      ['🌤️', 'mostly_sunny', 'weather cloud'],
-      ['⛅', 'partly_sunny', 'weather'],
-      ['🌥️', 'barely_sunny', 'cloudy weather'],
-      ['🌧️', 'rain_cloud', 'rain weather'],
-      ['⛈️', 'thunder_cloud_and_rain', 'storm'],
-      ['🌈', 'rainbow', 'color sky'],
-      ['🌙', 'crescent_moon', 'night'],
-      ['⭐', 'star', 'favorite night'],
-
-      ['🌟', 'star2', 'glow bright'],
+      ['🌻', 'sunflower', 'flower sun'],
+      ['🍀', 'four_leaf_clover', 'luck'],
+      ['🌿', 'herb', 'plant green'],
+      ['🌱', 'seedling', 'grow'],
+      ['🌲', 'evergreen_tree', 'pine'],
+      ['🌴', 'palm_tree', 'beach'],
+      ['🌵', 'cactus', 'desert'],
+      ['☀️', 'sunny', 'sun weather'],
+      ['🌤️', 'partly_sunny', 'weather'],
+      ['🌧️', 'rain_cloud', 'weather'],
+      ['⛈️', 'thunder_cloud_rain', 'storm'],
+      ['🌈', 'rainbow', 'color'],
+      ['⭐', 'star', 'shine'],
       ['✨', 'sparkles', 'magic shiny'],
-      ['⚡', 'zap', 'lightning fast energy'],
-      ['🔥', 'fire', 'hot lit flame'],
+      ['⚡', 'zap', 'lightning fast'],
+      ['🔥', 'fire', 'hot lit'],
       ['💧', 'droplet', 'water'],
-      ['🌊', 'ocean', 'wave sea'],
-      ['❄️', 'snowflake', 'winter cold'],
-      ['⛄', 'snowman', 'winter snow'],
-      ['🌍', 'earth_africa', 'globe world'],
+      ['🌊', 'ocean', 'wave'],
+      ['🌙', 'crescent_moon', 'night'],
+      ['🌍', 'earth_africa', 'world globe'],
     ],
   },
   {
     id: 'food',
     label: 'Food & Drink',
     items: [
-      ['🍏', 'green_apple', 'fruit'],
-      ['🍎', 'apple', 'fruit red'],
-      ['🍐', 'pear', 'fruit'],
-      ['🍊', 'tangerine', 'orange fruit'],
-      ['🍋', 'lemon', 'citrus'],
+      ['🍎', 'apple', 'fruit'],
       ['🍌', 'banana', 'fruit'],
-      ['🍉', 'watermelon', 'summer fruit'],
+      ['🍉', 'watermelon', 'summer'],
       ['🍇', 'grapes', 'fruit'],
-      ['🍓', 'strawberry', 'berry fruit'],
-
-      ['🍈', 'melon', 'fruit'],
-      ['🍒', 'cherries', 'fruit'],
-      ['🍑', 'peach', 'fruit'],
-      ['🥭', 'mango', 'tropical fruit'],
-      ['🍍', 'pineapple', 'tropical fruit'],
-      ['🥥', 'coconut', 'tropical'],
-      ['🥝', 'kiwi_fruit', 'fruit'],
-      ['🍅', 'tomato', 'vegetable'],
-      ['🥑', 'avocado', 'guac toast'],
-
-      ['🥦', 'broccoli', 'veggie healthy'],
-      ['🥬', 'leafy_green', 'salad veggie'],
-      ['🥒', 'cucumber', 'veggie'],
-      ['🌶️', 'hot_pepper', 'spicy chili'],
-      ['🌽', 'corn', 'veggie'],
-      ['🥕', 'carrot', 'veggie'],
-      ['🥔', 'potato', 'starch'],
-      ['🍠', 'sweet_potato', 'food'],
-      ['🥐', 'croissant', 'bread bakery'],
-
-      ['🍞', 'bread', 'toast'],
-      ['🥖', 'baguette_bread', 'french bread'],
-      ['🥨', 'pretzel', 'snack'],
-      ['🧀', 'cheese', 'dairy'],
-      ['🥚', 'egg', 'breakfast'],
-      ['🍳', 'fried_egg', 'breakfast'],
-      ['🥞', 'pancakes', 'breakfast'],
-      ['🧇', 'waffle', 'breakfast'],
-      ['🥓', 'bacon', 'breakfast meat'],
-
-      ['🥩', 'cut_of_meat', 'steak dinner'],
-      ['🍗', 'poultry_leg', 'chicken food'],
-      ['🍖', 'meat_on_bone', 'bbq food'],
-      ['🌭', 'hotdog', 'snack'],
-      ['🍔', 'hamburger', 'burger lunch'],
-      ['🍟', 'fries', 'snack'],
-      ['🍕', 'pizza', 'slice food'],
-      ['🥪', 'sandwich', 'lunch'],
+      ['🍓', 'strawberry', 'berry'],
+      ['🥭', 'mango', 'tropical'],
+      ['🥑', 'avocado', 'healthy'],
+      ['🍔', 'hamburger', 'burger'],
+      ['🍟', 'fries', 'fast food'],
+      ['🍕', 'pizza', 'slice'],
       ['🌮', 'taco', 'mexican'],
-
-      ['🌯', 'burrito', 'wrap'],
-      ['🥗', 'green_salad', 'healthy'],
-      ['🥘', 'shallow_pan_of_food', 'paella meal'],
-      ['🍝', 'spaghetti', 'pasta'],
       ['🍜', 'ramen', 'noodles soup'],
-      ['🍲', 'stew', 'soup hotpot'],
-      ['🍛', 'curry', 'meal'],
       ['🍣', 'sushi', 'japanese'],
-      ['🍱', 'bento', 'lunch box'],
-
-      ['🥟', 'dumpling', 'dimsum gyoza'],
-      ['🍤', 'fried_shrimp', 'tempura seafood'],
-      ['🍙', 'rice_ball', 'onigiri'],
+      ['🍱', 'bento', 'lunch'],
       ['🍚', 'rice', 'meal'],
-      ['🍘', 'rice_cracker', 'snack'],
-      ['🍥', 'fish_cake', 'ramen'],
-      ['🍦', 'icecream', 'dessert'],
-      ['🍧', 'shaved_ice', 'halo dessert'],
-      ['🍨', 'ice_cream', 'dessert'],
-
-      ['🍩', 'doughnut', 'donut sweet'],
+      ['🍗', 'poultry_leg', 'chicken'],
+      ['🥩', 'cut_of_meat', 'steak'],
+      ['🥗', 'green_salad', 'healthy'],
+      ['🥪', 'sandwich', 'lunch'],
+      ['🥐', 'croissant', 'bakery'],
+      ['🍩', 'doughnut', 'sweet'],
       ['🍪', 'cookie', 'snack'],
-      ['🎂', 'birthday', 'cake party'],
+      ['🎂', 'birthday', 'cake'],
       ['🍰', 'cake', 'dessert'],
-      ['🧁', 'cupcake', 'sweet'],
-      ['🥧', 'pie', 'dessert'],
       ['🍫', 'chocolate_bar', 'sweet'],
-      ['🍬', 'candy', 'sweet'],
-      ['🍭', 'lollipop', 'sweet'],
-
-      ['☕', 'coffee', 'cafe morning espresso'],
-      ['🍵', 'tea', 'matcha drink'],
-      ['🧃', 'beverage_box', 'juice drink'],
+      ['🍦', 'icecream', 'dessert'],
+      ['☕', 'coffee', 'morning cafe'],
+      ['🍵', 'tea', 'matcha'],
+      ['🧋', 'bubble_tea', 'boba milktea'],
       ['🥤', 'cup_with_straw', 'soda drink'],
-      ['🍶', 'sake', 'drink'],
-      ['🍺', 'beer', 'cheers drink'],
+      ['🍺', 'beer', 'cheers'],
       ['🍻', 'beers', 'cheers party'],
-      ['🥂', 'clinking_glasses', 'toast celebrate'],
+      ['🥂', 'clinking_glasses', 'toast champagne'],
       ['🍷', 'wine_glass', 'drink'],
+      ['🍽️', 'fork_and_knife_plate', 'dinner'],
+    ],
+  },
+  {
+    id: 'activity',
+    label: 'Activity',
+    items: [
+      ['⚽', 'soccer', 'football sport'],
+      ['🏀', 'basketball', 'sport'],
+      ['🏐', 'volleyball', 'sport'],
+      ['🎾', 'tennis', 'sport'],
+      ['🏸', 'badminton', 'sport'],
+      ['🎳', 'bowling', 'game'],
+      ['🎮', 'video_game', 'gaming controller'],
+      ['🕹️', 'joystick', 'arcade'],
+      ['🎲', 'game_die', 'board game'],
+      ['♟️', 'chess_pawn', 'strategy'],
+      ['🎯', 'dart', 'target goal'],
+      ['🏆', 'trophy', 'winner prize'],
+      ['🥇', 'first_place_medal', 'gold win'],
+      ['🥈', 'second_place_medal', 'silver'],
+      ['🥉', 'third_place_medal', 'bronze'],
+      ['🎖️', 'medal', 'award'],
+      ['🎸', 'guitar', 'music'],
+      ['🎧', 'headphones', 'music audio'],
+      ['🎤', 'microphone', 'sing karaoke'],
+      ['🎬', 'clapper', 'movie film'],
+      ['🎨', 'art', 'paint draw'],
+      ['🧩', 'jigsaw', 'puzzle'],
+      ['🏋️', 'weight_lifting', 'gym workout'],
+      ['🚴', 'biking', 'cycling'],
+      ['🏃', 'running', 'jog'],
+      ['🧘', 'lotus_position', 'yoga calm'],
+      ['🎉', 'tada', 'party celebrate'],
+      ['🎊', 'confetti_ball', 'celebrate'],
+      ['🎈', 'balloon', 'birthday'],
+      ['🎁', 'gift', 'present'],
     ],
   },
   {
     id: 'travel',
     label: 'Travel & Places',
     items: [
-      ['🚗', 'car', 'drive commute'],
+      ['🚗', 'car', 'drive'],
       ['🚕', 'taxi', 'cab'],
-      ['🚙', 'blue_car', 'suv drive'],
-      ['🚌', 'bus', 'commute transit'],
-      ['🚎', 'trolleybus', 'transit'],
-      ['🏎️', 'racing_car', 'fast f1'],
-      ['🚓', 'police_car', 'cop siren'],
-      ['🚑', 'ambulance', 'emergency'],
-      ['🚒', 'fire_engine', 'emergency'],
-
-      ['🚐', 'minibus', 'van'],
-      ['🚚', 'truck', 'delivery shipping'],
-      ['🚛', 'articulated_lorry', 'freight'],
-      ['🚜', 'tractor', 'farm'],
-      ['🛵', 'motor_scooter', 'ride'],
-      ['🚲', 'bike', 'bicycle'],
-      ['🛴', 'scooter', 'ride'],
-      ['🚏', 'busstop', 'commute'],
-      ['🛣️', 'motorway', 'highway road'],
-
-      ['⛽', 'fuelpump', 'gas'],
-      ['🚨', 'rotating_light', 'alert siren'],
-      ['🚦', 'vertical_traffic_light', 'traffic'],
-      ['🚧', 'construction', 'wip caution'],
-      ['⚓', 'anchor', 'ship sea'],
-      ['⛵', 'boat', 'sail'],
-      ['🚤', 'speedboat', 'water'],
-      ['🛳️', 'passenger_ship', 'cruise'],
-      ['⛴️', 'ferry', 'boat travel'],
-
+      ['🚌', 'bus', 'commute'],
+      ['🚆', 'train', 'rail'],
       ['✈️', 'airplane', 'flight travel'],
-      ['🛫', 'airplane_departure', 'takeoff'],
-      ['🛬', 'airplane_arriving', 'landing'],
-      ['🚀', 'rocket', 'launch ship fast'],
-      ['🛸', 'flying_saucer', 'ufo space'],
-      ['🚁', 'helicopter', 'chopper'],
-      ['🚆', 'train', 'rail commute'],
-      ['🚇', 'metro', 'subway'],
-      ['🚊', 'tram', 'rail'],
-
+      ['🚀', 'rocket', 'launch fast'],
+      ['🚢', 'ship', 'cruise'],
+      ['🛵', 'motor_scooter', 'delivery'],
+      ['🚲', 'bike', 'bicycle'],
+      ['⛽', 'fuelpump', 'gas'],
       ['🏠', 'house', 'home'],
-      ['🏡', 'house_with_garden', 'home'],
-      ['🏢', 'office', 'building work'],
-      ['🏣', 'post_office', 'mail'],
+      ['🏢', 'office', 'work building'],
+      ['🏦', 'bank', 'money finance'],
       ['🏥', 'hospital', 'health'],
-      ['🏦', 'bank', 'finance money'],
-      ['🏨', 'hotel', 'stay travel'],
+      ['🏫', 'school', 'study'],
       ['🏪', 'convenience_store', 'shop'],
-      ['🏫', 'school', 'education'],
-
-      ['🏬', 'department_store', 'mall shop'],
-      ['🏭', 'factory', 'industry'],
-      ['🏯', 'japanese_castle', 'landmark'],
-      ['🏰', 'european_castle', 'landmark'],
-      ['🗼', 'tokyo_tower', 'landmark'],
-      ['🗽', 'statue_of_liberty', 'nyc'],
-      ['⛪', 'church', 'landmark'],
       ['🏖️', 'beach_with_umbrella', 'vacation'],
-      ['🏝️', 'desert_island', 'vacation'],
-
-      ['🏔️', 'snow_capped_mountain', 'nature hike'],
-      ['🌋', 'volcano', 'eruption'],
-      ['🏕️', 'camping', 'tent outdoors'],
+      ['🏔️', 'snow_capped_mountain', 'hike'],
+      ['🏕️', 'camping', 'tent'],
       ['🗺️', 'world_map', 'travel'],
       ['🧭', 'compass', 'direction'],
-      ['🧳', 'luggage', 'trip travel'],
-      ['🌅', 'sunrise', 'morning'],
-      ['🌆', 'city_sunset', 'evening'],
-      ['🌃', 'night_with_stars', 'city'],
-    ],
-  },
-  {
-    id: 'activities',
-    label: 'Activities',
-    items: [
-      ['🎉', 'tada', 'party celebrate congrats'],
-      ['🎊', 'confetti_ball', 'party celebrate'],
-      ['🎈', 'balloon', 'birthday'],
-      ['🎁', 'gift', 'present'],
-      ['🎀', 'ribbon', 'bow gift'],
-      ['🎗️', 'reminder_ribbon', 'awareness'],
-      ['🎟️', 'admission_tickets', 'event pass'],
-      ['🎫', 'ticket', 'concert movie'],
-      ['🏆', 'trophy', 'win award'],
-
-      ['🥇', 'first_place_medal', 'gold top win'],
-      ['🥈', 'second_place_medal', 'silver'],
-      ['🥉', 'third_place_medal', 'bronze'],
-      ['🏅', 'sports_medal', 'award'],
-      ['🎖️', 'medal', 'honor'],
-      ['🎯', 'dart', 'goal target'],
-      ['🎱', '8ball', 'billiards pool'],
-      ['🎳', 'bowling', 'game'],
-      ['🎮', 'video_game', 'gaming controller'],
-
-      ['🕹️', 'joystick', 'arcade game'],
-      ['🎰', 'slot_machine', 'casino jackpot'],
-      ['🎲', 'game_die', 'dice boardgame'],
-      ['🧩', 'jigsaw', 'puzzle'],
-      ['♟️', 'chess_pawn', 'strategy'],
-      ['🎭', 'performing_arts', 'drama theater'],
-      ['🎨', 'art', 'paint design'],
-      ['🎬', 'clapper', 'movie film'],
-      ['🎤', 'microphone', 'sing karaoke'],
-
-      ['🎧', 'headphones', 'music audio'],
-      ['🎼', 'musical_score', 'music'],
-      ['🎹', 'musical_keyboard', 'piano'],
-      ['🥁', 'drum', 'music beat'],
-      ['🎷', 'saxophone', 'jazz'],
-      ['🎺', 'trumpet', 'brass'],
-      ['🎸', 'guitar', 'music rock'],
-      ['🎻', 'violin', 'classical'],
-      ['🎵', 'musical_note', 'music'],
-
-      ['⚽', 'soccer', 'football sport'],
-      ['🏀', 'basketball', 'sport'],
-      ['🏈', 'football', 'sport'],
-      ['⚾', 'baseball', 'sport'],
-      ['🥎', 'softball', 'sport'],
-      ['🎾', 'tennis', 'sport'],
-      ['🏐', 'volleyball', 'sport'],
-      ['🏉', 'rugby_football', 'sport'],
-      ['🏓', 'ping_pong', 'table tennis'],
-
-      ['🏸', 'badminton', 'sport'],
-      ['🥊', 'boxing_glove', 'fight sport'],
-      ['🥋', 'martial_arts_uniform', 'karate judo'],
-      ['⛳', 'golf', 'sport'],
-      ['⛸️', 'ice_skate', 'winter'],
-      ['🎿', 'ski', 'winter snow'],
-      ['🏋️', 'weight_lifter', 'gym workout', true],
-      ['🚴', 'bicyclist', 'cycling', true],
-      ['🧘', 'person_in_lotus_position', 'yoga calm', true],
+      ['🧳', 'luggage', 'trip'],
+      ['🚦', 'vertical_traffic_light', 'road'],
+      ['⛽', 'gas_pump', 'fuel'],
     ],
   },
   {
     id: 'objects',
-    label: 'Objects',
+    label: 'Objects & Finance',
     items: [
-      ['💰', 'moneybag', 'cash salary wealth money'],
-      ['💵', 'dollar', 'money cash bill'],
-      ['💴', 'yen', 'money currency'],
-      ['💶', 'euro', 'money currency'],
-      ['💷', 'pound', 'money currency'],
-      ['💸', 'money_with_wings', 'expense spend'],
-      ['💳', 'credit_card', 'payment card'],
-      ['🧾', 'receipt', 'bill invoice expense'],
+      ['💰', 'moneybag', 'cash salary rich'],
+      ['💵', 'dollar', 'cash bill'],
+      ['💴', 'yen', 'currency'],
+      ['💶', 'euro', 'currency'],
+      ['💷', 'pound', 'currency'],
+      ['💸', 'money_with_wings', 'spend expense'],
+      ['💳', 'credit_card', 'payment'],
+      ['🧾', 'receipt', 'bill invoice'],
       ['📊', 'bar_chart', 'analytics report'],
-
       ['📈', 'chart_with_upwards_trend', 'growth profit'],
       ['📉', 'chart_with_downwards_trend', 'loss drop'],
+      ['🧮', 'abacus', 'calculate math'],
       ['💼', 'briefcase', 'work job'],
-      ['📅', 'date', 'calendar schedule'],
-      ['📆', 'calendar', 'schedule'],
-      ['🗓️', 'spiral_calendar', 'plan'],
-      ['⏰', 'alarm_clock', 'timer reminder'],
-      ['⏱️', 'stopwatch', 'timer focus'],
-      ['⏳', 'hourglass_flowing_sand', 'time wait'],
-
-      ['⌚', 'watch', 'time'],
-      ['📱', 'iphone', 'mobile phone'],
-      ['📲', 'calling', 'phone'],
-      ['💻', 'computer', 'laptop work'],
-      ['⌨️', 'keyboard', 'type'],
-      ['🖥️', 'desktop_computer', 'monitor'],
-      ['🖨️', 'printer', 'print'],
-      ['🖱️', 'computer_mouse', 'click'],
-      ['💾', 'floppy_disk', 'save'],
-
-      ['💿', 'cd', 'disc'],
-      ['📀', 'dvd', 'disc'],
-      ['📷', 'camera', 'photo'],
-      ['📸', 'camera_flash', 'photo'],
-      ['📹', 'video_camera', 'record'],
-      ['🎥', 'movie_camera', 'film'],
-      ['📞', 'telephone_receiver', 'call'],
-      ['☎️', 'phone', 'call'],
-      ['📺', 'tv', 'watch'],
-
-      ['💡', 'bulb', 'idea light tip'],
-      ['🔦', 'flashlight', 'light'],
-      ['🕯️', 'candle', 'light'],
-      ['🔋', 'battery', 'power charge'],
-      ['🔌', 'electric_plug', 'power'],
-      ['🧲', 'magnet', 'attract'],
-      ['🔧', 'wrench', 'fix tool'],
-      ['🔨', 'hammer', 'build tool'],
-      ['🛠️', 'hammer_and_wrench', 'tools fix'],
-
-      ['⚙️', 'gear', 'settings config'],
-      ['⛓️', 'chains', 'link'],
-      ['🔗', 'link', 'url'],
-      ['📎', 'paperclip', 'attach file'],
-      ['🖇️', 'linked_paperclips', 'attach'],
-      ['📌', 'pushpin', 'pin important'],
-      ['📍', 'round_pushpin', 'location pin'],
-      ['✂️', 'scissors', 'cut'],
-      ['📏', 'straight_ruler', 'measure'],
-
-      ['📝', 'memo', 'note edit'],
-      ['✏️', 'pencil2', 'write edit'],
-      ['🖊️', 'pen', 'write sign'],
       ['📁', 'file_folder', 'files'],
-      ['📂', 'open_file_folder', 'files'],
-      ['🗂️', 'card_index_dividers', 'organize'],
+      ['📅', 'date', 'calendar schedule'],
+      ['📌', 'pushpin', 'pin note'],
+      ['📎', 'paperclip', 'attach'],
+      ['✏️', 'pencil2', 'edit write'],
+      ['📝', 'memo', 'note write'],
       ['📚', 'books', 'study read'],
-      ['📖', 'book', 'read'],
-      ['🔖', 'bookmark', 'save'],
-
-      ['🔑', 'key', 'password access'],
-      ['🗝️', 'old_key', 'unlock'],
-      ['🔒', 'lock', 'private secure'],
-      ['🔓', 'unlock', 'open'],
+      ['💻', 'computer', 'laptop work'],
+      ['📱', 'iphone', 'phone mobile'],
+      ['⌨️', 'keyboard', 'type'],
+      ['🖥️', 'desktop_computer', 'screen'],
+      ['📧', 'e_mail', 'mail inbox'],
       ['🔔', 'bell', 'notification alert'],
-      ['🔕', 'no_bell', 'mute silent'],
-      ['📣', 'mega', 'announce'],
-      ['📢', 'loudspeaker', 'broadcast'],
+      ['🔕', 'no_bell', 'mute'],
+      ['🔑', 'key', 'access login'],
+      ['🔒', 'lock', 'secure private'],
+      ['🔓', 'unlock', 'open'],
+      ['💡', 'bulb', 'idea tip'],
+      ['🛠️', 'hammer_and_wrench', 'fix settings'],
+      ['⚙️', 'gear', 'settings config'],
       ['📦', 'package', 'delivery box'],
-
-      ['✉️', 'envelope', 'email mail'],
-      ['📧', 'e-mail', 'mail'],
-      ['📨', 'incoming_envelope', 'mail'],
-      ['📩', 'envelope_with_arrow', 'send'],
-      ['📤', 'outbox_tray', 'upload'],
-      ['📥', 'inbox_tray', 'download'],
-      ['🏷️', 'label', 'tag price'],
+      ['🛒', 'shopping_cart', 'buy store'],
+      ['⏰', 'alarm_clock', 'time reminder'],
+      ['⏳', 'hourglass_flowing_sand', 'wait loading'],
       ['🗑️', 'wastebasket', 'delete trash'],
-      ['🛒', 'shopping_cart', 'shop buy'],
     ],
   },
   {
@@ -642,189 +317,119 @@ const CATEGORIES = [
       ['💜', 'purple_heart', 'love'],
       ['🖤', 'black_heart', 'love'],
       ['🤍', 'white_heart', 'love'],
-      ['🤎', 'brown_heart', 'love'],
-
       ['💔', 'broken_heart', 'sad'],
-      ['❣️', 'heavy_heart_exclamation', 'love'],
-      ['💕', 'two_hearts', 'love'],
-      ['💞', 'revolving_hearts', 'love'],
-      ['💓', 'heartbeat', 'love'],
-      ['💗', 'heartpulse', 'love'],
-      ['💖', 'sparkling_heart', 'love'],
-      ['💘', 'cupid', 'love arrow'],
-      ['💝', 'gift_heart', 'love'],
-
       ['💯', '100', 'perfect score'],
-      ['💢', 'anger', 'mad comic'],
-      ['💥', 'boom', 'explosion impact'],
-      ['💫', 'dizzy', 'star'],
-      ['💦', 'sweat_drops', 'water'],
-      ['💨', 'dash', 'fast wind'],
-      ['💬', 'speech_balloon', 'chat message'],
-      ['💭', 'thought_balloon', 'think'],
-      ['💤', 'zzz', 'sleep'],
-
-      ['✅', 'white_check_mark', 'done check ok'],
-      ['☑️', 'ballot_box_with_check', 'check task'],
-      ['✔️', 'heavy_check_mark', 'check'],
-      ['❌', 'x', 'no cancel error'],
-      ['❎', 'negative_squared_cross_mark', 'no'],
-      ['➕', 'heavy_plus_sign', 'add plus'],
-      ['➖', 'heavy_minus_sign', 'minus remove'],
-      ['✖️', 'heavy_multiplication_x', 'multiply'],
-      ['➗', 'heavy_division_sign', 'divide'],
-
+      ['✅', 'white_check_mark', 'done yes check'],
+      ['☑️', 'ballot_box_with_check', 'check'],
+      ['❌', 'x', 'no cancel wrong'],
       ['⚠️', 'warning', 'alert caution'],
-      ['🚫', 'no_entry_sign', 'ban block'],
-      ['⛔', 'no_entry', 'stop'],
-      ['📛', 'name_badge', 'id'],
-      ['❗', 'exclamation', 'urgent important'],
+      ['❗', 'exclamation', 'important'],
       ['❓', 'question', 'help'],
-      ['‼️', 'bangbang', 'urgent'],
-      ['⁉️', 'interrobang', 'what'],
-      ['♻️', 'recycle', 'green eco'],
-
-      ['🔄', 'arrows_counterclockwise', 'refresh sync'],
-      ['🔃', 'arrows_clockwise', 'reload'],
-      ['🔀', 'twisted_rightwards_arrows', 'shuffle'],
-      ['🔁', 'repeat', 'loop'],
-      ['🔂', 'repeat_one', 'loop'],
-      ['▶️', 'arrow_forward', 'play'],
-      ['⏸️', 'pause_button', 'pause'],
-      ['⏹️', 'stop_button', 'stop'],
-      ['⏺️', 'record_button', 'record'],
-
-      ['⬆️', 'arrow_up', 'up'],
-      ['↗️', 'arrow_upper_right', 'growth'],
+      ['➕', 'heavy_plus_sign', 'add'],
+      ['➖', 'heavy_minus_sign', 'subtract'],
+      ['🔄', 'arrows_counterclockwise', 'sync refresh'],
       ['➡️', 'arrow_right', 'next'],
-      ['↘️', 'arrow_lower_right', 'down'],
+      ['⬆️', 'arrow_up', 'up'],
       ['⬇️', 'arrow_down', 'down'],
-      ['↙️', 'arrow_lower_left', 'down'],
-      ['⬅️', 'arrow_left', 'back'],
-      ['↖️', 'arrow_upper_left', 'up'],
-      ['↕️', 'arrow_up_down', 'sort'],
-
       ['🔴', 'red_circle', 'dot'],
-      ['🟠', 'orange_circle', 'dot'],
-      ['🟡', 'large_yellow_circle', 'dot'],
-      ['🟢', 'large_green_circle', 'online dot'],
-      ['🔵', 'large_blue_circle', 'dot'],
-      ['🟣', 'purple_circle', 'dot'],
-      ['⚫', 'black_circle', 'dot'],
-      ['⚪', 'white_circle', 'dot'],
-      ['🟤', 'brown_circle', 'dot'],
-
-      ['🔺', 'small_red_triangle', 'up'],
-      ['🔻', 'small_red_triangle_down', 'down'],
-      ['🔹', 'small_blue_diamond', 'bullet'],
-      ['🔸', 'small_orange_diamond', 'bullet'],
-      ['🔷', 'large_blue_diamond', 'shape'],
-      ['🔶', 'large_orange_diamond', 'shape'],
-      ['☮️', 'peace_symbol', 'peace'],
-      ['♾️', 'infinity', 'forever'],
-      ['©️', 'copyright', 'legal'],
+      ['🟢', 'green_circle', 'online dot'],
+      ['🔵', 'blue_circle', 'dot'],
+      ['🟡', 'yellow_circle', 'dot'],
+      ['ℹ️', 'information_source', 'info'],
+      ['🆕', 'new', 'fresh'],
+      ['🆙', 'up', 'level'],
+      ['🆗', 'ok', 'good'],
     ],
   },
   {
     id: 'flags',
     label: 'Flags',
     items: [
-      ['🇵🇭', 'flag_ph', 'philippines ph manila davao'],
-      ['🇺🇸', 'flag_us', 'united states usa america'],
+      ['🇵🇭', 'flag_ph', 'philippines'],
+      ['🇺🇸', 'flag_us', 'usa united states america'],
       ['🇬🇧', 'flag_gb', 'uk united kingdom britain'],
-      ['🇪🇺', 'flag_eu', 'europe eu'],
-      ['🇸🇬', 'flag_sg', 'singapore sg'],
-      ['🇦🇺', 'flag_au', 'australia au'],
-      ['🇨🇦', 'flag_ca', 'canada ca'],
-      ['🇯🇵', 'flag_jp', 'japan jp'],
-      ['🇰🇷', 'flag_kr', 'south korea kr'],
-
-      ['🇩🇪', 'flag_de', 'germany de'],
-      ['🇫🇷', 'flag_fr', 'france fr'],
-      ['🇮🇹', 'flag_it', 'italy it'],
-      ['🇪🇸', 'flag_es', 'spain es'],
-      ['🇮🇳', 'flag_in', 'india in'],
-      ['🇧🇷', 'flag_br', 'brazil br'],
-      ['🇲🇽', 'flag_mx', 'mexico mx'],
-      ['🇨🇳', 'flag_cn', 'china cn'],
-      ['🇹🇼', 'flag_tw', 'taiwan tw'],
-
-      ['🇭🇰', 'flag_hk', 'hong kong hk'],
-      ['🇹🇭', 'flag_th', 'thailand th'],
-      ['🇻🇳', 'flag_vn', 'vietnam vn'],
-      ['🇮🇩', 'flag_id', 'indonesia id'],
-      ['🇲🇾', 'flag_my', 'malaysia my'],
-      ['🇳🇿', 'flag_nz', 'new zealand nz'],
-      ['🇳🇱', 'flag_nl', 'netherlands nl'],
-      ['🇸🇪', 'flag_se', 'sweden se'],
-      ['🇨🇭', 'flag_ch', 'switzerland ch'],
-
+      ['🇨🇦', 'flag_ca', 'canada'],
+      ['🇦🇺', 'flag_au', 'australia'],
+      ['🇯🇵', 'flag_jp', 'japan'],
+      ['🇰🇷', 'flag_kr', 'south korea'],
+      ['🇸🇬', 'flag_sg', 'singapore'],
+      ['🇩🇪', 'flag_de', 'germany'],
+      ['🇫🇷', 'flag_fr', 'france'],
+      ['🇪🇸', 'flag_es', 'spain'],
+      ['🇮🇹', 'flag_it', 'italy'],
+      ['🇧🇷', 'flag_br', 'brazil'],
+      ['🇲🇽', 'flag_mx', 'mexico'],
+      ['🇮🇳', 'flag_in', 'india'],
       ['🇦🇪', 'flag_ae', 'uae dubai'],
-      ['🇸🇦', 'flag_sa', 'saudi arabia'],
-      ['🇿🇦', 'flag_za', 'south africa'],
-      ['🇳🇬', 'flag_ng', 'nigeria'],
+      ['🇳🇿', 'flag_nz', 'new zealand'],
+      ['🇪🇺', 'flag_eu', 'europe'],
       ['🏁', 'checkered_flag', 'finish race'],
-      ['🚩', 'triangular_flag_on_post', 'flag alert red'],
-      ['🎌', 'crossed_flags', 'celebrate'],
-      ['🏴', 'black_flag', 'flag'],
-      ['🏳️', 'white_flag', 'surrender truce'],
+      ['🚩', 'triangular_flag_on_post', 'red flag'],
     ],
   },
 ];
 
-const DEFAULT_FREQUENT = [
-  { char: '👍', shortcode: 'thumbsup' },
-  { char: '❤️', shortcode: 'heart' },
-  { char: '😂', shortcode: 'joy' },
-  { char: '🔥', shortcode: 'fire' },
-  { char: '✅', shortcode: 'white_check_mark' },
-  { char: '🎉', shortcode: 'tada' },
-  { char: '🙏', shortcode: 'pray' },
-  { char: '💰', shortcode: 'moneybag' },
-  { char: '👀', shortcode: 'eyes' },
+// Clean outline SVG icons for the 9 category tabs (Slack-style)
+const TAB_ICONS = {
+  recent: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  smileys: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.4 2.2 2 3.5 2s2.5-.6 3.5-2"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/>',
+  nature: '<path d="M12 20V11"/><path d="M12 11c0-4 3-7 7-7 0 4-3 7-7 7z"/><path d="M12 14c0-3.5-2.8-6-6.5-6 0 3.5 2.8 6 6.5 6z"/>',
+  food: '<path d="M4 11h16a6 6 0 01-6 6h-4a6 6 0 01-6-6z"/><path d="M6 11c0-3 2.7-5 6-5s6 2 6 5"/><path d="M4 14h16"/>',
+  activity: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18M3 12h18M5.6 5.6c2.5 2 2.5 10.8 0 12.8M18.4 5.6c-2.5 2-2.5 10.8 0 12.8"/>',
+  travel: '<path d="M5 14l1.5-5A2 2 0 018.4 7.5h7.2a2 2 0 011.9 1.5L19 14"/><rect x="3" y="13" width="18" height="5" rx="2"/><circle cx="7" cy="18.5" r="1.2"/><circle cx="17" cy="18.5" r="1.2"/>',
+  objects: '<path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.7.5 1 1.3 1 2.1h5c0-.8.3-1.6 1-2.1A6 6 0 0012 3z"/>',
+  symbols: '<path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/>',
+  flags: '<path d="M5 21V4"/><path d="M5 5h12l-2.5 4L17 13H5"/>',
+};
+
+const TABS = [
+  { id: 'recent', label: 'Frequently Used' },
+  ...CATEGORIES.map((c) => ({ id: c.id, label: c.label })),
 ];
 
 let activePopover = null;
 let activeCleanup = null;
 
+function flagCodePoints(str) {
+  return Array.from(str)
+    .map((ch) => ch.codePointAt(0).toString(16))
+    .join('-');
+}
+
+function isFlagEmoji(char) {
+  const pts = Array.from(char).map((ch) => ch.codePointAt(0));
+  return pts.length === 2 && pts.every((cp) => cp >= 0x1f1e6 && cp <= 0x1f1ff);
+}
+
+function renderGlyphHtml(char) {
+  if (isFlagEmoji(char)) {
+    const hex = flagCodePoints(char);
+    const url = `https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/${hex}.svg`;
+    return `<img class="cl-ep-flag-img" src="${url}" alt="${escapeHtml(char)}" loading="lazy" decoding="async" />`;
+  }
+  return escapeHtml(char);
+}
+
 function readRecent() {
   try {
     const raw = JSON.parse(localStorage.getItem(RECENT_KEY) || 'null');
     if (Array.isArray(raw) && raw.length) return raw.slice(0, MAX_RECENT);
-  } catch { /* storage blocked */ }
-  return DEFAULT_FREQUENT.slice();
+  } catch { /* ignore */ }
+  return DEFAULT_RECENT.slice();
 }
 
-function pushRecent(entry) {
+function saveRecent(char, shortcode) {
+  const list = readRecent().filter((item) => item.char !== char);
+  list.unshift({ char, shortcode });
   try {
-    const base = readRecent().filter((item) => item.char !== entry.char);
-    base.unshift({ char: entry.char, shortcode: entry.shortcode });
-    localStorage.setItem(RECENT_KEY, JSON.stringify(base.slice(0, MAX_RECENT)));
-  } catch { /* storage blocked */ }
-}
-
-function readTone() {
-  try {
-    const t = localStorage.getItem(TONE_KEY) || '';
-    return SKIN_TONES.some((s) => s.id === t) ? t : '';
-  } catch {
-    return '';
-  }
-}
-
-function saveTone(tone) {
-  try { localStorage.setItem(TONE_KEY, tone); } catch { /* storage blocked */ }
-}
-
-function applyTone(char, supportsTone, tone) {
-  if (!supportsTone || !tone) return char;
-  return char.replace(/\uFE0F/g, '') + tone;
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, MAX_RECENT)));
+  } catch { /* ignore */ }
 }
 
 function positionPopover(popover, anchor) {
   const rect = anchor.getBoundingClientRect();
   const popW = popover.offsetWidth || 352;
-  const popH = popover.offsetHeight || 414;
+  const popH = popover.offsetHeight || 412;
   const margin = 10;
 
   let top = rect.top - popH - 10;
@@ -841,21 +446,6 @@ function positionPopover(popover, anchor) {
 
   popover.style.top = `${Math.round(top)}px`;
   popover.style.left = `${Math.round(left)}px`;
-}
-
-export function insertAtCursor(inputEl, text) {
-  if (!inputEl) return;
-  const start = inputEl.selectionStart ?? inputEl.value.length;
-  const end = inputEl.selectionEnd ?? inputEl.value.length;
-  if (typeof inputEl.setRangeText === 'function') {
-    inputEl.setRangeText(text, start, end, 'end');
-  } else {
-    inputEl.value = inputEl.value.slice(0, start) + text + inputEl.value.slice(end);
-    const caret = start + text.length;
-    try { inputEl.setSelectionRange(caret, caret); } catch { /* ignore */ }
-  }
-  inputEl.focus();
-  inputEl.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 export function isEmojiPickerOpen() {
@@ -882,8 +472,7 @@ export function openEmojiPicker({ anchor, onSelect, onClose } = {}) {
   }
   closeEmojiPicker();
 
-  let currentTone = readTone();
-  let toneOpen = false;
+  let activeTab = 'recent';
   let searchQuery = '';
 
   const popover = document.createElement('div');
@@ -894,25 +483,19 @@ export function openEmojiPicker({ anchor, onSelect, onClose } = {}) {
 
   popover.innerHTML = `
     <div class="cl-ep-tabs" role="tablist" aria-label="Emoji categories">
-      <button type="button" class="cl-ep-tab is-active" data-cat="recent" role="tab" aria-selected="true" title="Frequently Used" aria-label="Frequently Used">${tabSvg('recent')}</button>
-      ${CATEGORIES.map((c) => `
-        <button type="button" class="cl-ep-tab" data-cat="${c.id}" role="tab" aria-selected="false" title="${escapeHtml(c.label)}" aria-label="${escapeHtml(c.label)}">${tabSvg(c.id)}</button>
-      `).join('')}
+      ${TABS.map((t) => `
+        <button type="button" class="cl-ep-tab${t.id === activeTab ? ' is-active' : ''}" data-tab="${t.id}" role="tab" aria-selected="${t.id === activeTab}" title="${escapeHtml(t.label)}" aria-label="${escapeHtml(t.label)}">
+          <svg class="cl-ep-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TAB_ICONS[t.id]}</svg>
+        </button>`).join('')}
     </div>
     <div class="cl-ep-search-wrap">
-      <input type="search" class="cl-ep-search" placeholder="Search 600+ emoji" aria-label="Search all emoji" autocomplete="off" />
+      <input type="search" class="cl-ep-search" placeholder="Search" aria-label="Search emoji" autocomplete="off" />
     </div>
     <div class="cl-ep-body" tabindex="-1"></div>
     <div class="cl-ep-footer">
       <div class="cl-ep-preview">
-        <span class="cl-ep-preview-glyph">😀</span>
-        <span class="cl-ep-preview-code">:grinning:</span>
-      </div>
-      <div class="cl-ep-tone-wrap">
-        <button type="button" class="cl-ep-tone-btn" aria-haspopup="true" aria-expanded="false" title="Choose skin tone" aria-label="Choose skin tone"></button>
-        <div class="cl-ep-tone-menu" hidden role="menu" aria-label="Skin tone options">
-          ${SKIN_TONES.map((t) => `<button type="button" class="cl-ep-tone-opt" role="menuitem" data-tone="${t.id}" title="${escapeHtml(t.label)}" aria-label="${escapeHtml(t.label)}">${t.swatch}</button>`).join('')}
-        </div>
+        <span class="cl-ep-preview-glyph">☝️</span>
+        <span class="cl-ep-preview-code">Pick an emoji</span>
       </div>
     </div>
   `;
@@ -924,26 +507,15 @@ export function openEmojiPicker({ anchor, onSelect, onClose } = {}) {
   const searchEl = popover.querySelector('.cl-ep-search');
   const previewGlyph = popover.querySelector('.cl-ep-preview-glyph');
   const previewCode = popover.querySelector('.cl-ep-preview-code');
-  const toneBtn = popover.querySelector('.cl-ep-tone-btn');
-  const toneMenu = popover.querySelector('.cl-ep-tone-menu');
-  const tabs = Array.from(popover.querySelectorAll('.cl-ep-tab'));
+  const tabBtns = Array.from(popover.querySelectorAll('.cl-ep-tab'));
 
-  function setActiveTab(catId) {
-    tabs.forEach((t) => {
-      const on = t.dataset.cat === catId;
-      t.classList.toggle('is-active', on);
-      t.setAttribute('aria-selected', String(on));
+  function setActiveTabUI(id) {
+    activeTab = id;
+    tabBtns.forEach((btn) => {
+      const on = btn.dataset.tab === id;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-selected', String(on));
     });
-  }
-
-  function updateToneButton() {
-    const found = SKIN_TONES.find((t) => t.id === currentTone) || SKIN_TONES[0];
-    toneBtn.textContent = found.swatch;
-  }
-
-  function setPreview(char, shortcode) {
-    previewGlyph.innerHTML = renderGlyphHtml(char);
-    previewCode.textContent = `:${shortcode}:`;
   }
 
   function renderGrid() {
@@ -953,9 +525,9 @@ export function openEmojiPicker({ anchor, onSelect, onClose } = {}) {
     if (q) {
       const matches = [];
       for (const cat of CATEGORIES) {
-        for (const [base, shortcode, kw, supportsTone] of cat.items) {
+        for (const [base, shortcode, kw] of cat.items) {
           if (shortcode.includes(q) || kw.includes(q) || base === q) {
-            matches.push({ char: applyTone(base, supportsTone, currentTone), shortcode });
+            matches.push({ char: base, shortcode });
           }
         }
       }
@@ -973,10 +545,7 @@ export function openEmojiPicker({ anchor, onSelect, onClose } = {}) {
         sections.push({
           id: cat.id,
           label: cat.label,
-          items: cat.items.map(([base, shortcode, , supportsTone]) => ({
-            char: applyTone(base, supportsTone, currentTone),
-            shortcode,
-          })),
+          items: cat.items.map(([base, shortcode]) => ({ char: base, shortcode })),
         });
       }
     }
@@ -992,85 +561,57 @@ export function openEmojiPicker({ anchor, onSelect, onClose } = {}) {
       </section>`).join('');
   }
 
-  updateToneButton();
   renderGrid();
   positionPopover(popover, anchor);
   searchEl.focus({ preventScroll: true });
 
-  let scrollRaf = 0;
-  bodyEl.addEventListener('scroll', () => {
-    if (searchQuery.trim() || scrollRaf) return;
-    scrollRaf = requestAnimationFrame(() => {
-      scrollRaf = 0;
-      const scrollTop = bodyEl.scrollTop + 26;
-      const secs = bodyEl.querySelectorAll('.cl-ep-section');
-      let currentId = 'recent';
-      for (const sec of secs) {
-        if (sec.offsetTop <= scrollTop) currentId = sec.dataset.section;
-        else break;
+  popover.addEventListener('click', (e) => {
+    const tabBtn = e.target.closest('.cl-ep-tab');
+    if (tabBtn) {
+      const id = tabBtn.dataset.tab;
+      if (searchQuery) {
+        searchQuery = '';
+        searchEl.value = '';
+        renderGrid();
       }
-      setActiveTab(currentId);
-    });
+      setActiveTabUI(id);
+      const sec = bodyEl.querySelector(`[data-section="${id}"]`);
+      if (sec) sec.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      return;
+    }
+
+    const emojiBtn = e.target.closest('.cl-ep-item');
+    if (emojiBtn) {
+      const char = emojiBtn.dataset.char;
+      const code = emojiBtn.dataset.code;
+      saveRecent(char, code);
+      onSelect?.(char, code);
+      closeEmojiPicker();
+    }
   });
+
+  bodyEl.addEventListener('pointerover', (e) => {
+    const btn = e.target.closest('.cl-ep-item');
+    if (!btn) return;
+    previewGlyph.innerHTML = renderGlyphHtml(btn.dataset.char);
+    previewCode.textContent = `:${btn.dataset.code}:`;
+  });
+
+  bodyEl.addEventListener('scroll', () => {
+    if (searchQuery) return;
+    const sections = Array.from(bodyEl.querySelectorAll('.cl-ep-section'));
+    let current = sections[0]?.dataset.section || 'recent';
+    const scrollTop = bodyEl.scrollTop + 28;
+    for (const sec of sections) {
+      if (sec.offsetTop <= scrollTop) current = sec.dataset.section;
+    }
+    if (current !== activeTab) setActiveTabUI(current);
+  }, { passive: true });
 
   searchEl.addEventListener('input', () => {
     searchQuery = searchEl.value;
-    setActiveTab('recent');
     renderGrid();
     bodyEl.scrollTop = 0;
-  });
-
-  popover.addEventListener('click', (e) => {
-    const tab = e.target.closest('.cl-ep-tab');
-    if (tab) {
-      const catId = tab.dataset.cat;
-      setActiveTab(catId);
-      if (searchEl.value) {
-        searchEl.value = '';
-        searchQuery = '';
-        renderGrid();
-      }
-      const targetSec = bodyEl.querySelector(`[data-section="${catId}"]`);
-      if (targetSec) targetSec.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      return;
-    }
-
-    const itemBtn = e.target.closest('.cl-ep-item');
-    if (itemBtn) {
-      const char = itemBtn.dataset.char;
-      const shortcode = itemBtn.dataset.code;
-      pushRecent({ char, shortcode });
-      onSelect?.(char, { shortcode });
-      closeEmojiPicker();
-      return;
-    }
-
-    if (e.target.closest('.cl-ep-tone-btn')) {
-      toneOpen = !toneOpen;
-      toneMenu.hidden = !toneOpen;
-      toneBtn.setAttribute('aria-expanded', String(toneOpen));
-      return;
-    }
-
-    const toneOpt = e.target.closest('.cl-ep-tone-opt');
-    if (toneOpt) {
-      currentTone = toneOpt.dataset.tone || '';
-      saveTone(currentTone);
-      toneOpen = false;
-      toneMenu.hidden = true;
-      toneBtn.setAttribute('aria-expanded', 'false');
-      updateToneButton();
-      renderGrid();
-    }
-  });
-
-  bodyEl.addEventListener('mouseover', (e) => {
-    const btn = e.target.closest('.cl-ep-item');
-    if (btn) setPreview(btn.dataset.char, btn.dataset.code);
-  });
-  bodyEl.addEventListener('focusin', (e) => {
-    const btn = e.target.closest('.cl-ep-item');
-    if (btn) setPreview(btn.dataset.char, btn.dataset.code);
   });
 
   const onOutside = (e) => {
@@ -1102,7 +643,6 @@ export function openEmojiPicker({ anchor, onSelect, onClose } = {}) {
   window.addEventListener('scroll', onReposition, true);
 
   activeCleanup = () => {
-    if (scrollRaf) cancelAnimationFrame(scrollRaf);
     document.removeEventListener('pointerdown', onOutside, true);
     document.removeEventListener('keydown', onKeyDown, true);
     window.removeEventListener('resize', onReposition);
@@ -1111,4 +651,14 @@ export function openEmojiPicker({ anchor, onSelect, onClose } = {}) {
   };
 
   return true;
+}
+
+export function insertAtCursor(input, text) {
+  if (!input) return;
+  const start = input.selectionStart ?? input.value.length;
+  const end = input.selectionEnd ?? input.value.length;
+  input.value = input.value.slice(0, start) + text + input.value.slice(end);
+  const pos = start + text.length;
+  input.focus();
+  try { input.setSelectionRange(pos, pos); } catch { /* ignore */ }
 }
