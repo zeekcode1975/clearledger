@@ -3,7 +3,7 @@
 // Upgraded messenger engine (Phases 1–4):
 //   - Race-safe polling & AbortController message loading
 //   - Theme-matched skeleton loaders, error retry cards & zero stale-list flash
-//   - Fullscreen accessible image lightbox (zoom, download, focus trap)
+//   - Fullscreen accessible image lightbox (zoom, edit, download, focus trap)
 //   - Drag-and-drop uploads, live image previews & auto <canvas> compression
 //   - Safe URL linkification, Copy action, click-to-jump quotes, in-chat search
 //   - Floating "Jump to latest" pill, custom confirm dialog, targeted DOM updates
@@ -14,6 +14,7 @@ import { showUnreadMessages, showFriendRequests } from './notifications.js';
 import { avatarSVG } from './avatars.js';
 import { openEmojiPicker, closeEmojiPicker, isEmojiPickerOpen, insertAtCursor } from './emoji-picker.js';
 import { openGifPicker, closeGifPicker, isGifPickerOpen } from './gif-picker.js';
+import { openImageViewer, closeImageViewer } from './image-viewer.js';
 
 // ----------------------------------------------------------------------------
 // 1. SETTINGS & DATA
@@ -472,6 +473,7 @@ export function createChat(root, user, opts = {}) {
     editingId: null,
     editSaving: false,
     stick: true,
+    lastScrollTop: 0,
     timer: null,
   };
 
@@ -485,6 +487,7 @@ export function createChat(root, user, opts = {}) {
   let searchTimer = null;
   let pendingSeq = 0;
   let dragDepth = 0;
+  let restoringScroll = false; // true while the log is being put back after the page was away
   let autoOpenedId = null; // set while the open conversation was chosen automatically (the latest one)
 
   const isMounted = () => !closed && root.isConnected && frame !== null && $('#chat-root') === frame;
@@ -1393,9 +1396,32 @@ export function createChat(root, user, opts = {}) {
     chat.loadingMessages = !saved;
     chat.unreadBelow = 0;
     chat.stick = true;
+    chat.lastScrollTop = 0;
     renderMessages();
     const log = $('#chat-log');
     if (log) log.scrollTop = log.scrollHeight;
+  }
+
+  // When you leave Ledger Chat the page is detached from the document, and the browser forgets
+  // where the message list was scrolled to (it snaps back to the top). Coming back, put the
+  // list where it belongs: the latest message, or the spot you had scrolled up to.
+  function restoreScroll() {
+    const log = $('#chat-log');
+    if (!log || !isMounted()) return;
+    restoringScroll = true;
+    const apply = () => {
+      if (!log.isConnected) return;
+      log.scrollTop = chat.stick || !chat.partner ? log.scrollHeight : chat.lastScrollTop;
+    };
+    apply();
+    requestAnimationFrame(() => {
+      apply();
+      requestAnimationFrame(() => {
+        apply();
+        restoringScroll = false;
+        updateJumpPill();
+      });
+    });
   }
 
   // ---- Actions -------------------------------------------------------------
@@ -1416,6 +1442,7 @@ export function createChat(root, user, opts = {}) {
       editSaving: false,
       headMenu: false,
       unreadBelow: 0,
+      lastScrollTop: 0,
     });
     setConvoSearchOpen(false);
     $('#chat-results').classList.add('hidden');
@@ -1798,80 +1825,7 @@ export function createChat(root, user, opts = {}) {
     return new File([blob], `screenshot-${stamp}.${ext}`, { type: blob.type });
   }
 
-  // ---- Fullscreen Image Lightbox (with Zoom, Download & Focus Trap) --------
-  let viewer = null;
-  let viewerOpener = null;
-  const onViewerKey = (e) => {
-    if (!viewer) return;
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      closeImageViewer();
-      return;
-    }
-    if (e.key === 'Tab') {
-      const focusables = Array.from(viewer.querySelectorAll('button, a[href]'));
-      if (!focusables.length) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    }
-  };
-
-  function closeImageViewer() {
-    if (!viewer) return;
-    document.removeEventListener('keydown', onViewerKey, true);
-    viewer.remove();
-    viewer = null;
-    if (viewerOpener && viewerOpener.isConnected) viewerOpener.focus({ preventScroll: true });
-    viewerOpener = null;
-  }
-
-  function openImageViewer(url, name, opener) {
-    closeImageViewer();
-    viewerOpener = opener || null;
-    const safeUrl = escapeHtml(url);
-    const safeName = escapeHtml(name || 'Image');
-    viewer = document.createElement('div');
-    viewer.className = 'chat-viewer';
-    viewer.setAttribute('role', 'dialog');
-    viewer.setAttribute('aria-modal', 'true');
-    viewer.setAttribute('aria-label', `Image preview: ${name || 'Image'}`);
-    viewer.innerHTML = `
-      <div class="chat-viewer-bar">
-        <span class="chat-viewer-title">${safeName}</span>
-        <div class="chat-viewer-actions">
-          <button type="button" class="chat-viewer-btn chat-viewer-zoom" title="Toggle zoom" aria-label="Toggle zoom">${icon('zoom')}</button>
-          <a class="chat-viewer-btn" href="${safeUrl}" download="${safeName}" target="_blank" rel="noopener" title="Download image" aria-label="Download image">${icon('download')}</a>
-          <button type="button" class="chat-viewer-btn chat-viewer-close" title="Close preview" aria-label="Close preview">${icon('close')}</button>
-        </div>
-      </div>
-      <div class="chat-viewer-stage">
-        <img class="chat-viewer-img" src="${safeUrl}" alt="${safeName}" />
-      </div>`;
-
-    viewer.addEventListener('click', (e) => {
-      if (e.target.closest('.chat-viewer-close')) {
-        closeImageViewer();
-        return;
-      }
-      if (e.target.closest('.chat-viewer-zoom') || e.target.closest('.chat-viewer-img')) {
-        viewer.classList.toggle('is-zoomed');
-        return;
-      }
-      if (!e.target.closest('.chat-viewer-bar')) closeImageViewer();
-    });
-
-    document.addEventListener('keydown', onViewerKey, true);
-    document.body.appendChild(viewer);
-    viewer.querySelector('.chat-viewer-close')?.focus({ preventScroll: true });
-  }
+  // The fullscreen image viewer (zoom, edit, save) lives in ./image-viewer.js
 
   // ---- Events --------------------------------------------------------------
   function bindEvents() {
@@ -1881,7 +1835,10 @@ export function createChat(root, user, opts = {}) {
     const fail = (err) => notify(err?.message || 'Something went wrong.');
 
     log.addEventListener('scroll', () => {
+      // A detached / hidden log reports scrollTop 0; that must never count as "scrolled to the top".
+      if (restoringScroll || !log.isConnected || log.clientHeight === 0) return;
       chat.stick = log.scrollHeight - log.scrollTop - log.clientHeight < 90;
+      chat.lastScrollTop = log.scrollTop;
       if (chat.stick) chat.unreadBelow = 0;
       updateJumpPill();
     });
@@ -2385,6 +2342,7 @@ export function createChat(root, user, opts = {}) {
       if (closed) return;
       paused = false;
       if (!chat.timer) startPolling();
+      restoreScroll();
       refreshNow();
     },
     destroy() {
