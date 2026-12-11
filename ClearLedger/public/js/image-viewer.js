@@ -9,7 +9,8 @@
 //   • Undo (Ctrl/Cmd+Z), Revert to original
 //   • Save / download (original, or the edited copy as PNG / JPG / WebP)
 //   • Copy image to clipboard
-// Edits never touch the original message; they only affect what you save.
+//   • Send edited image directly to chat after finishing edits
+// Edits never touch the original message; they only affect what you save/send.
 // Styles live in /css/image-viewer.css.
 // ============================================================================
 import { escapeHtml } from './api.js';
@@ -25,12 +26,13 @@ const ICONS = {
   crop: '<path d="M6 2v14a2 2 0 002 2h14" /><path d="M18 22V8a2 2 0 00-2-2H2" />',
   sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3" /><path d="M1 14h6M9 8h6M17 16h6" />',
   pen: '<path d="M3 21l3.5-1 11-11a2.1 2.1 0 00-3-3l-11 11L3 21z" /><path d="M13.5 7.5l3 3" />',
-  highlighter: '<path d="M9 11l-6 6v3h9l3-3" /><path d="M22 12l-4.6 4.6a2 2 0 01-2.8 0l-5.2-5.2a2 2 0 010-2.8L14 4" />',
+  highlighter: '<path d="M9 11l-6 6v3h9l3-3" /><path d="M22 12l-4.6 4.6a2.1 2.1 0 01-2.8 0l-5.2-5.2a2.1 2.1 0 010-2.8L14 4" />',
   rect: '<rect x="4" y="5" width="16" height="14" rx="1.5" />',
   arrow: '<path d="M5 19L19 5M9 5h10v10" />',
   undo: '<path d="M3 7v6h6" /><path d="M21 17a9 9 0 00-15-6.7L3 13" />',
   copy: '<rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a1 1 0 01-1-1V4a1 1 0 011-1h10a1 1 0 011 1v1" />',
   download: '<path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" />',
+  send: '<line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" />',
   close: '<path d="M6 6l12 12M18 6L6 18" />',
   check: '<polyline points="20 6 9 17 4 12" />',
 };
@@ -57,8 +59,12 @@ export function closeImageViewer(force = false) {
   return true;
 }
 
-export function openImageViewer(url, name, opener) {
+export function openImageViewer(url, name, opener, options = {}) {
   closeImageViewer(true);
+  const opts = (opener && !(opener instanceof Element) && typeof opener === 'object') ? opener : (options || {});
+  const openerEl = opener instanceof Element ? opener : null;
+  const onSend = typeof opts.onSend === 'function' ? opts.onSend : null;
+
   const title = name || 'Image';
   const safeTitle = escapeHtml(title);
   const baseName = title.replace(/\.[a-z0-9]{2,5}$/i, '') || 'image';
@@ -146,20 +152,23 @@ export function openImageViewer(url, name, opener) {
           <option value="orig">Original format</option><option value="image/png">PNG</option>
           <option value="image/jpeg">JPG</option><option value="image/webp">WebP</option>
         </select>
-        <button type="button" class="iv-pill iv-pill-primary" data-act="download">${svg('download')}<span>Save</span></button>
-        <button type="button" class="iv-pill" data-act="edit-done">Done</button>
+        <button type="button" class="iv-pill iv-pill-primary" data-act="edit-done">${svg('check')}<span>Done</span></button>
       </div>
+    </div>
+    <div class="iv-send-bar" hidden>
+      <button type="button" class="iv-pill iv-pill-primary iv-send-btn" data-act="send">${svg('send')}<span>Send</span></button>
     </div>
     <div class="iv-toast" role="status" aria-live="polite"></div>`;
 
-  const $ = (sel) => root.querySelector(sel);
-  const $$ = (sel) => Array.from(root.querySelectorAll(sel));
+  const $ = (sel) => root.querySelector(sel); const $$ = (sel) => Array.from(root.querySelectorAll(sel));
   const stage = $('.iv-stage');
   const world = $('.iv-world');
   const imgEl = $('.iv-img');
   const canvas = $('.iv-canvas');
   const cropEl = $('.iv-crop');
   const tools = $('.iv-tools');
+  const sendBar = $('.iv-send-bar');
+  const sendBtn = $('.iv-send-btn');
   const zoomLabel = $('.iv-zoom-label');
   const undoBtn = $('[data-act="undo"]');
   const revertBtn = $('[data-act="revert"]');
@@ -185,6 +194,7 @@ export function openImageViewer(url, name, opener) {
   let originalCanvas = null;
   const history = [];
   let edited = false;
+  let sending = false;
   const pointers = new Map();
   let gesture = null;
 
@@ -271,136 +281,8 @@ export function openImageViewer(url, name, opener) {
     }
     if (!viewer || viewer !== root) return;
     root.classList.toggle('no-edit', !canEdit);
-    $$('[data-act="rotate-left"], [data-act="rotate-right"], [data-act="flip"], [data-act="edit"]').forEach((b) => { b.disabled = !canEdit; });
-    // Static images switch to a canvas straight away (invisible change); animated GIFs stay an <img> until edited.
-    if (canEdit && mime !== 'image/gif') {
-      const ok = await imgEl.decode().then(() => true).catch(() => imgEl.complete && imgEl.naturalWidth > 0);
-      if (ok && viewer === root) switchToCanvas(false);
-    }
-  })();
-
-  function switchToCanvas(announce = true) {
-    if (usingCanvas) return true;
-    if (!imgEl.naturalWidth) return false;
-    try {
-      canvas.width = imgEl.naturalWidth;
-      canvas.height = imgEl.naturalHeight;
-      ctx2d().drawImage(imgEl, 0, 0);
-      canvas.getContext('2d').getImageData(0, 0, 1, 1); // throws if the canvas is tainted
-    } catch {
-      canEdit = false;
-      toast('This image can’t be edited.');
-      return false;
-    }
-    usingCanvas = true;
-    originalCanvas = cloneCanvas(canvas);
-    imgEl.hidden = true;
-    canvas.hidden = false;
-    if (announce && mime === 'image/gif') toast('Animated GIFs are saved as a still image once edited.');
-    return true;
-  }
-
-  function cloneCanvas(src) {
-    const c = document.createElement('canvas');
-    c.width = src.width;
-    c.height = src.height;
-    c.getContext('2d').drawImage(src, 0, 0);
-    return c;
-  }
-
-  // -------------------------------------------------------------- History
-  function syncHistoryUi() {
-    undoBtn.disabled = history.length === 0;
-    revertBtn.disabled = !edited;
-    editBtn.classList.toggle('is-dirty', edited);
-  }
-
-  function pushHistory() {
-    history.push(cloneCanvas(canvas));
-    if (history.length > HISTORY_MAX) history.shift();
-    edited = true;
-    syncHistoryUi();
-  }
-
-  function replaceCanvas(src, refit) {
-    const sizeChanged = canvas.width !== src.width || canvas.height !== src.height;
-    canvas.width = src.width;
-    canvas.height = src.height;
-    ctx2d().clearRect(0, 0, canvas.width, canvas.height);
-    ctx2d().drawImage(src, 0, 0);
-    if (sizeChanged) {
-      setWorldSize(canvas.width, canvas.height);
-      if (refit) fitView();
-    }
-  }
-
-  function undo() {
-    if (!history.length) return;
-    discardAdjust();
-    const prev = history.pop();
-    replaceCanvas(prev, true);
-    edited = history.length > 0;
-    syncHistoryUi();
-    if (tab === 'crop') resetCropBox();
-  }
-
-  function revert() {
-    if (!originalCanvas || !edited) return;
-    discardAdjust();
-    replaceCanvas(originalCanvas, true);
-    history.length = 0;
-    edited = false;
-    syncHistoryUi();
-    if (tab === 'crop') resetCropBox();
-    toast('Reverted to the original.');
-  }
-
-  // --------------------------------------------------- Transforms (rotate/flip)
-  function prepareEdit() {
-    if (!canEdit) return false;
-    if (!switchToCanvas()) return false;
-    commitAdjust();
-    return true;
-  }
-
-  function rotate(dir) {
-    if (!prepareEdit()) return;
-    pushHistory();
-    const src = cloneCanvas(canvas);
-    const out = document.createElement('canvas');
-    out.width = src.height;
-    out.height = src.width;
-    const c = out.getContext('2d');
-    c.translate(out.width / 2, out.height / 2);
-    c.rotate((dir * Math.PI) / 2);
-    c.drawImage(src, -src.width / 2, -src.height / 2);
-    replaceCanvas(out, true);
-    if (tab === 'crop') resetCropBox();
-  }
-
-  function flip() {
-    if (!prepareEdit()) return;
-    pushHistory();
-    const src = cloneCanvas(canvas);
-    const c = ctx2d();
-    c.save();
-    c.clearRect(0, 0, canvas.width, canvas.height);
-    c.translate(canvas.width, 0);
-    c.scale(-1, 1);
-    c.drawImage(src, 0, 0);
-    c.restore();
-  }
-
-  // ---------------------------------------------------------------- Adjust
-  const adjActive = () => adj.b !== 100 || adj.c !== 100 || adj.s !== 100;
-
-  function previewAdjust() {
-    canvas.style.filter = adjActive() ? `brightness(${adj.b}%) contrast(${adj.c}%) saturate(${adj.s}%)` : '';
-  }
-
-  function resetAdjustUi() {
-    adj = { b: 100, c: 100, s: 100 };
-    $$('[data-adj]').forEach((i) => { i.value = '100'; });
+    $$('[data-act="rotate-left"], [data-act="rotate-right"], [data-act="flip"], [data-act="edit"]').forEach((b) => { b.disabled = !canEdit; }); if (canEdit && mime !== 'image/gif') { const ok = await imgEl.decode().then(() => true).catch(() => imgEl.complete && imgEl.naturalWidth > 0); if (ok && viewer === root) switchToCanvas(false); } })();    function switchToCanvas(announce = true) { if (usingCanvas) return true; if (!imgEl.naturalWidth) return false; try { canvas.width = imgEl.naturalWidth; canvas.height = imgEl.naturalHeight; ctx2d().drawImage(imgEl, 0, 0); canvas.getContext('2d').getImageData(0, 0, 1, 1); } catch { canEdit = false; toast('This image can’t be edited.'); return false; } usingCanvas = true; originalCanvas = cloneCanvas(canvas); imgEl.hidden = true; canvas.hidden = false; if (announce && mime === 'image/gif') toast('Animated GIFs are saved as a still image once edited.'); return true; }    function cloneCanvas(src) { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); return c; }    // -------------------------------------------------------------- History function syncSendUi() { const show = edited && tools.hidden; sendBar.hidden = !show; root.classList.toggle('has-send', show); }    function syncHistoryUi() { undoBtn.disabled = history.length === 0; revertBtn.disabled = !edited; editBtn.classList.toggle('is-dirty', edited); syncSendUi(); }    function pushHistory() { history.push(cloneCanvas(canvas)); if (history.length > HISTORY_MAX) history.shift(); edited = true; syncHistoryUi(); }    function replaceCanvas(src, refit) { const sizeChanged = canvas.width !== src.width \vert{}\vert{} canvas.height !== src.height; canvas.width = src.width; canvas.height = src.height; ctx2d().clearRect(0, 0, canvas.width, canvas.height); ctx2d().drawImage(src, 0, 0); if (sizeChanged) { setWorldSize(canvas.width, canvas.height); if (refit) fitView(); } }    function undo() { if (!history.length) return; discardAdjust(); const prev = history.pop(); replaceCanvas(prev, true); edited = history.length > 0; syncHistoryUi(); if (tab === 'crop') resetCropBox(); }    function revert() { if (!originalCanvas \vert{}\vert{} !edited) return; discardAdjust(); replaceCanvas(originalCanvas, true); history.length = 0; edited = false; syncHistoryUi(); if (tab === 'crop') resetCropBox(); toast('Reverted to the original.'); }    // --------------------------------------------------- Transforms (rotate/flip) function prepareEdit() { if (!canEdit) return false; if (!switchToCanvas()) return false; commitAdjust(); return true; }    function rotate(dir) { if (!prepareEdit()) return; pushHistory(); const src = cloneCanvas(canvas); const out = document.createElement('canvas'); out.width = src.height; out.height = src.width; const c = out.getContext('2d'); c.translate(out.width / 2, out.height / 2); c.rotate((dir * Math.PI) / 2); c.drawImage(src, -src.width / 2, -src.height / 2); replaceCanvas(out, true); if (tab === 'crop') resetCropBox(); }    function flip() { if (!prepareEdit()) return; pushHistory(); const src = cloneCanvas(canvas); const c = ctx2d(); c.save(); c.clearRect(0, 0, canvas.width, canvas.height); c.translate(canvas.width, 0); c.scale(-1, 1); c.drawImage(src, 0, 0); c.restore(); }    // ---------------------------------------------------------------- Adjust const adjActive = () => adj.b !== 100 \vert{}\vert{} adj.c !== 100 \vert{}\vert{} adj.s !== 100;    function previewAdjust() { canvas.style.filter = adjActive() ? `brightness(${adj.b}\%) contrast(${adj.c}\%) saturate(${adj.s}\%)` : ''; }    function resetAdjustUi() { adj = { b: 100, c: 100, s: 100 }; $$
+('[data-adj]').forEach((i) => { i.value = '100'; });
     previewAdjust();
   }
 
@@ -422,7 +304,6 @@ export function openImageViewer(url, name, opener) {
       c.drawImage(tmp, 0, 0);
       return out;
     }
-    // Fallback for browsers without canvas filters (older Safari).
     const data = c.getImageData(0, 0, out.width, out.height);
     const d = data.data;
     const b = a.b / 100;
@@ -480,453 +361,3 @@ export function openImageViewer(url, name, opener) {
     const w = Math.max(1, Math.round(crop.w));
     const h = Math.max(1, Math.round(crop.h));
     if (w >= canvas.width && h >= canvas.height) { toast('Move the crop handles first.'); return; }
-    pushHistory();
-    const out = document.createElement('canvas');
-    out.width = w;
-    out.height = h;
-    out.getContext('2d').drawImage(canvas, x, y, w, h, 0, 0, w, h);
-    replaceCanvas(out, true);
-    resetCropBox();
-    toast('Cropped.');
-  }
-
-  function startCropDrag(e, handle) {
-    e.preventDefault();
-    e.stopPropagation();
-    const rect = canvas.getBoundingClientRect();
-    const scale = canvas.width / rect.width;
-    gesture = { type: 'crop', handle, sx: e.clientX, sy: e.clientY, start: { ...crop }, scale, id: e.pointerId };
-    cropEl.setPointerCapture(e.pointerId);
-  }
-
-  function moveCropDrag(e) {
-    const g = gesture;
-    const W = canvas.width;
-    const H = canvas.height;
-    const dx = (e.clientX - g.sx) * g.scale;
-    const dy = (e.clientY - g.sy) * g.scale;
-    const s = g.start;
-    const hd = g.handle;
-    if (hd === 'move') {
-      crop = { ...s, x: clamp(s.x + dx, 0, W - s.w), y: clamp(s.y + dy, 0, H - s.h) };
-      drawCropBox();
-      return;
-    }
-    let L = s.x; let T = s.y; let R = s.x + s.w; let B = s.y + s.h;
-    if (hd.includes('w')) L = clamp(s.x + dx, 0, R - MIN_CROP);
-    if (hd.includes('e')) R = clamp(s.x + s.w + dx, L + MIN_CROP, W);
-    if (hd.includes('n')) T = clamp(s.y + dy, 0, B - MIN_CROP);
-    if (hd.includes('s')) B = clamp(s.y + s.h + dy, T + MIN_CROP, H);
-    const r = ratioValue();
-    if (r) {
-      const hasX = /[we]/.test(hd);
-      let w = R - L;
-      let h = B - T;
-      if (hasX) h = w / r; else w = h * r;
-      // Anchor the side opposite the dragged handle (centre for pure edge handles).
-      let nx = hd.includes('w') ? R - w : L;
-      let ny = hd.includes('n') ? B - h : T;
-      if (hd === 'e' || hd === 'w') ny = s.y + (s.h - h) / 2;
-      if (hd === 'n' || hd === 's') nx = s.x + (s.w - w) / 2;
-      if (nx < 0 || ny < 0 || nx + w > W || ny + h > H || w < MIN_CROP || h < MIN_CROP) return;
-      crop = { x: nx, y: ny, w, h };
-    } else {
-      crop = { x: L, y: T, w: R - L, h: B - T };
-    }
-    drawCropBox();
-  }
-
-  cropEl.addEventListener('pointerdown', (e) => {
-    if (tab !== 'crop' || (e.button !== undefined && e.button > 0)) return;
-    const h = e.target.closest('.iv-h');
-    startCropDrag(e, h ? h.dataset.h : 'move');
-  });
-
-  // ------------------------------------------------------------------ Draw
-  let stroke = null;
-
-  function canvasPoint(e) {
-    const rect = canvas.getBoundingClientRect();
-    return {
-      x: ((e.clientX - rect.left) / rect.width) * canvas.width,
-      y: ((e.clientY - rect.top) / rect.height) * canvas.height,
-    };
-  }
-
-  const brushPx = () => brush * Math.max(1, Math.max(canvas.width, canvas.height) / 800);
-
-  function paintStroke(c, st) {
-    const pts = st.points;
-    c.save();
-    c.lineCap = 'round';
-    c.lineJoin = 'round';
-    c.strokeStyle = color;
-    c.fillStyle = color;
-    const lw = brushPx();
-    if (st.tool === 'pen') {
-      c.lineWidth = lw;
-      c.beginPath();
-      c.moveTo(pts[0].x, pts[0].y);
-      if (pts.length === 1) c.lineTo(pts[0].x + 0.01, pts[0].y);
-      for (let i = 1; i < pts.length; i += 1) c.lineTo(pts[i].x, pts[i].y);
-      c.stroke();
-    } else if (st.tool === 'highlighter') {
-      c.globalAlpha = 0.4;
-      c.lineCap = 'butt';
-      c.lineWidth = lw * 3;
-      c.beginPath();
-      c.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length; i += 1) c.lineTo(pts[i].x, pts[i].y);
-      c.stroke();
-    } else {
-      const a = pts[0];
-      const b = pts[pts.length - 1];
-      c.lineWidth = lw;
-      if (st.tool === 'rect') {
-        c.lineJoin = 'miter';
-        c.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
-      } else {
-        const ang = Math.atan2(b.y - a.y, b.x - a.x);
-        const head = Math.max(lw * 4, 14);
-        c.beginPath();
-        c.moveTo(a.x, a.y);
-        c.lineTo(b.x, b.y);
-        c.stroke();
-        c.beginPath();
-        c.moveTo(b.x, b.y);
-        c.lineTo(b.x - head * Math.cos(ang - Math.PI / 6), b.y - head * Math.sin(ang - Math.PI / 6));
-        c.lineTo(b.x - head * Math.cos(ang + Math.PI / 6), b.y - head * Math.sin(ang + Math.PI / 6));
-        c.closePath();
-        c.fill();
-      }
-    }
-    c.restore();
-  }
-
-  function startStroke(e) {
-    commitAdjust();
-    pushHistory();
-    const p = canvasPoint(e);
-    stroke = { tool: drawTool, points: [p], snap: drawTool === 'pen' ? null : cloneCanvas(canvas), id: e.pointerId };
-    canvas.setPointerCapture(e.pointerId);
-    paintStroke(ctx2d(), stroke);
-  }
-
-  function moveStroke(e) {
-    const p = canvasPoint(e);
-    const c = ctx2d();
-    if (stroke.tool === 'pen') {
-      const last = stroke.points[stroke.points.length - 1];
-      stroke.points.push(p);
-      c.save();
-      c.lineCap = 'round';
-      c.lineJoin = 'round';
-      c.strokeStyle = color;
-      c.lineWidth = brushPx();
-      c.beginPath();
-      c.moveTo(last.x, last.y);
-      c.lineTo(p.x, p.y);
-      c.stroke();
-      c.restore();
-      return;
-    }
-    if (stroke.tool === 'highlighter') stroke.points.push(p);
-    else stroke.points[1] = p;
-    c.clearRect(0, 0, canvas.width, canvas.height);
-    c.drawImage(stroke.snap, 0, 0);
-    paintStroke(c, stroke);
-  }
-
-  // ------------------------------------------------- Stage pointer / wheel
-  stage.addEventListener('pointerdown', (e) => {
-    if (e.button !== undefined && e.button > 0) return;
-    if (e.target.closest('.iv-crop')) return;
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pointers.size === 2) {
-      // A second finger turns any stroke / pan into a pinch.
-      if (stroke) { undoLastStrokeSilently(); }
-      const [a, b] = Array.from(pointers.values());
-      gesture = { type: 'pinch', dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: view.s };
-      return;
-    }
-    if (tab === 'draw' && usingCanvas && e.target === canvas) {
-      startStroke(e);
-      gesture = { type: 'draw' };
-      return;
-    }
-    gesture = { type: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y, moved: false, onEmpty: e.target === stage };
-    stage.setPointerCapture(e.pointerId);
-    stage.classList.add('is-panning');
-  });
-
-  function undoLastStrokeSilently() {
-    stroke = null;
-    const prev = history.pop();
-    if (prev) replaceCanvas(prev, false);
-    edited = history.length > 0;
-    syncHistoryUi();
-  }
-
-  stage.addEventListener('pointermove', (e) => {
-    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (!gesture) return;
-    if (gesture.type === 'crop') { moveCropDrag(e); return; }
-    if (gesture.type === 'draw' && stroke) { moveStroke(e); return; }
-    if (gesture.type === 'pinch' && pointers.size >= 2) {
-      const [a, b] = Array.from(pointers.values());
-      const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
-      setZoomTo(gesture.s * (dist / gesture.dist), (a.x + b.x) / 2, (a.y + b.y) / 2);
-      return;
-    }
-    if (gesture.type === 'pan') {
-      const dx = e.clientX - gesture.sx;
-      const dy = e.clientY - gesture.sy;
-      if (!gesture.moved && Math.hypot(dx, dy) < 4) return;
-      gesture.moved = true;
-      view.x = gesture.vx + dx;
-      view.y = gesture.vy + dy;
-      applyView();
-    }
-  });
-
-  function endPointer(e) {
-    pointers.delete(e.pointerId);
-    const g = gesture;
-    if (!g) return;
-    if (g.type === 'crop') { gesture = null; return; }
-    if (g.type === 'draw') { stroke = null; gesture = null; return; }
-    if (g.type === 'pinch') { if (pointers.size < 2) gesture = null; return; }
-    stage.classList.remove('is-panning');
-    gesture = null;
-    // A plain click on the empty backdrop closes the preview (when nothing is being edited).
-    if (g.type === 'pan' && !g.moved && g.onEmpty && !tab) requestClose();
-  }
-  stage.addEventListener('pointerup', endPointer);
-  stage.addEventListener('pointercancel', endPointer);
-
-  stage.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018));
-    zoomAt(factor, e.clientX, e.clientY);
-  }, { passive: false });
-
-  stage.addEventListener('dblclick', (e) => {
-    if (tab === 'draw' || tab === 'crop') return;
-    if (view.s > fitScale() * 1.05) fitView();
-    else setZoomTo(Math.max(1, fitScale() * 2.5), e.clientX, e.clientY);
-  });
-
-  // ------------------------------------------------------------ Tabs / panels
-  function setTab(next) {
-    if (tab === 'adjust' && next !== 'adjust') commitAdjust();
-    tab = next;
-    root.classList.toggle('is-editing', !!next);
-    $$('.iv-tab').forEach((b) => { b.setAttribute('aria-selected', String(b.dataset.tab === next)); b.classList.toggle('is-on', b.dataset.tab === next); });
-    $$('.iv-panel').forEach((p) => { p.hidden = p.dataset.panel !== next; });
-    root.dataset.tool = next || '';
-    cropEl.hidden = next !== 'crop' || !usingCanvas;
-    if (next === 'crop') resetCropBox();
-    requestAnimationFrame(() => { if (!gesture) applyView(); });
-  }
-
-  function openEditor() {
-    if (!prepareEdit()) return;
-    tools.hidden = false;
-    editBtn.setAttribute('aria-pressed', 'true');
-    root.classList.add('has-tools');
-    setTab(tab || 'adjust');
-    $$('.iv-seg-btn').forEach((b) => b.classList.toggle('is-on', b.dataset.draw === drawTool));
-    fitView();
-  }
-
-  function closeEditor() {
-    commitAdjust();
-    tools.hidden = true;
-    editBtn.setAttribute('aria-pressed', 'false');
-    root.classList.remove('has-tools');
-    setTab(null);
-    requestAnimationFrame(fitView);
-  }
-
-  // -------------------------------------------------------------- Save / copy
-  const extFor = (type) => ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }[type] || 'png');
-
-  function canvasBlob(type, quality) {
-    return new Promise((resolve) => {
-      let src = canvas;
-      if (type === 'image/jpeg') {
-        src = document.createElement('canvas');
-        src.width = canvas.width;
-        src.height = canvas.height;
-        const c = src.getContext('2d');
-        c.fillStyle = '#fff';
-        c.fillRect(0, 0, src.width, src.height);
-        c.drawImage(canvas, 0, 0);
-      }
-      src.toBlob((b) => resolve(b), type, quality);
-    });
-  }
-
-  function saveBlob(b, filename) {
-    const href = URL.createObjectURL(b);
-    const a = document.createElement('a');
-    a.href = href;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(href), 4000);
-  }
-
-  async function download() {
-    commitAdjust();
-    if (!edited && blob) {
-      const hasExt = /\.[a-z0-9]{2,5}$/i.test(title);
-      saveBlob(blob, hasExt ? title : `${baseName}.${extFor(mime)}`);
-      toast('Image saved.');
-      return;
-    }
-    if (!edited || !usingCanvas) {
-      // Fallback: the file could not be read into memory, so let the browser fetch it.
-      const a = document.createElement('a');
-      a.href = url; a.download = title; a.rel = 'noopener';
-      document.body.appendChild(a); a.click(); a.remove();
-      return;
-    }
-    const pick = $('[data-format]').value;
-    let type = pick === 'orig' ? mime : pick;
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(type)) type = 'image/png';
-    const out = await canvasBlob(type, 0.92);
-    if (!out) { toast('Could not save the edited image.'); return; }
-    saveBlob(out, `${baseName}-edited.${extFor(type)}`);
-    toast('Edited image saved.');
-  }
-
-  async function copyImage() {
-    try {
-      commitAdjust();
-      let png;
-      if (usingCanvas) png = await canvasBlob('image/png');
-      else if (blob) png = blob.type === 'image/png' ? blob : null;
-      if (!png) throw new Error('unsupported');
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
-      toast('Image copied.');
-    } catch {
-      toast('Copy isn’t available for this image in your browser.');
-    }
-  }
-
-  // ------------------------------------------------------------------ Events
-  function requestClose() {
-    closeImageViewer(false);
-    if (opener && opener.isConnected) opener.focus({ preventScroll: true });
-  }
-
-  root.addEventListener('click', (e) => {
-    const act = e.target.closest('[data-act]');
-    if (act) {
-      switch (act.dataset.act) {
-        case 'close': requestClose(); break;
-        case 'zoom-in': zoomAt(1.25); break;
-        case 'zoom-out': zoomAt(1 / 1.25); break;
-        case 'zoom-fit': case 'fit': fitView(); break;
-        case 'zoom-actual': setZoomTo(1); break;
-        case 'rotate-left': rotate(-1); break;
-        case 'rotate-right': rotate(1); break;
-        case 'flip': flip(); break;
-        case 'edit': if (tools.hidden) openEditor(); else closeEditor(); break;
-        case 'edit-done': closeEditor(); break;
-        case 'copy': copyImage(); break;
-        case 'download': download(); break;
-        case 'undo': undo(); break;
-        case 'revert': revert(); break;
-        case 'adjust-reset': resetAdjustUi(); break;
-        case 'adjust-apply': commitAdjust(); toast('Applied.'); break;
-        case 'crop-reset': resetCropBox(); break;
-        case 'crop-apply': applyCrop(); break;
-        default: break;
-      }
-      return;
-    }
-    const tabBtn = e.target.closest('.iv-tab');
-    if (tabBtn) { setTab(tabBtn.dataset.tab); return; }
-    const drawBtn = e.target.closest('[data-draw]');
-    if (drawBtn) {
-      drawTool = drawBtn.dataset.draw;
-      $$('.iv-seg-btn').forEach((b) => b.classList.toggle('is-on', b === drawBtn));
-      return;
-    }
-    const sw = e.target.closest('[data-color]');
-    if (sw) {
-      color = sw.dataset.color;
-      $$('.iv-swatch').forEach((b) => b.classList.toggle('is-on', b === sw));
-    }
-  });
-
-  root.addEventListener('input', (e) => {
-    const t = e.target;
-    if (t.matches('[data-adj]')) {
-      adj[t.dataset.adj] = Number(t.value);
-      if (usingCanvas) previewAdjust();
-    } else if (t.matches('[data-color-input]')) {
-      color = t.value;
-      $$('.iv-swatch').forEach((b) => b.classList.remove('is-on'));
-    } else if (t.matches('[data-draw-size]')) {
-      brush = Number(t.value);
-    }
-  });
-
-  root.addEventListener('change', (e) => {
-    if (e.target.matches('[data-crop-ratio]')) {
-      cropRatio = e.target.value;
-      resetCropBox();
-    }
-  });
-
-  const onKey = (e) => {
-    if (!viewer || viewer !== root) return;
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      requestClose();
-      return;
-    }
-    if (e.key === 'Tab') {
-      const focusables = Array.from(root.querySelectorAll('button:not([disabled]), a[href], input, select')).filter((n) => n.offsetParent !== null);
-      if (!focusables.length) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-      return;
-    }
-    const typing = e.target instanceof Element && e.target.closest('input[type="text"], textarea, select');
-    if (typing) return;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-      e.preventDefault();
-      undo();
-      return;
-    }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomAt(1.25); }
-    else if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomAt(1 / 1.25); }
-    else if (e.key === '0') { e.preventDefault(); fitView(); }
-    else if (e.key === '1') { e.preventDefault(); setZoomTo(1); }
-    else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); rotate(e.shiftKey ? -1 : 1); }
-  };
-
-  const onResize = () => applyView();
-  document.addEventListener('keydown', onKey, true);
-  window.addEventListener('resize', onResize);
-
-  teardown = () => {
-    document.removeEventListener('keydown', onKey, true);
-    window.removeEventListener('resize', onResize);
-    clearTimeout(toastTimer);
-    if (objUrl) URL.revokeObjectURL(objUrl);
-  };
-
-  viewer = root;
-  document.body.appendChild(root);
-  root.querySelector('.chat-viewer-close')?.focus({ preventScroll: true });
-}
