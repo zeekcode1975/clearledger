@@ -165,9 +165,10 @@
   });
 
   // ------------------------------------------------ Panel position (open state)
-  // The button never moves when the panel is dragged. The open panel can be parked
-  // in any of the four screen corners; closing flies it back into the button.
-  let panelPos = null;              // { h: 'left'|'right', v: 'top'|'bottom' } or null (at the button)
+  // The button never moves when the panel is dragged. The open panel can be dragged
+  // anywhere on screen and stays exactly where it is dropped; closing flies it back
+  // into the button.
+  let panelPos = null;              // null = panel sits at the button, true = dragged somewhere
   let panelOff = { x: 0, y: 0 };    // translate applied to the open card
   let panelDrag = null;
 
@@ -185,20 +186,13 @@
     return { left: corner === 'left' ? c.left : c.right - w, top: c.bottom - h, w, h };
   }
 
-  function cornerTarget(pos) {
-    const b = panelBase();
-    const qc = quickChatState();
-    // Keep clear of the Quick Chat button when parking in its bottom corner.
-    const bottomInset = MARGIN + (qc && qc.corner === pos.h ? FAB + GAP : 0);
-    const left = pos.h === 'left' ? MARGIN : window.innerWidth - MARGIN - b.w;
-    const top = pos.v === 'top' ? MARGIN : Math.max(EDGE, window.innerHeight - bottomInset - b.h);
-    return { x: left - b.left, y: top - b.top };
-  }
-
+  // Keeps the dragged panel fully on screen (used after a drop, on resize and on layout changes).
   function applyPanelTarget() {
     if (!isOpen || !panelPos) return;
-    const t = cornerTarget(panelPos);
-    setPanelOffset(t.x, t.y);
+    const b = panelBase();
+    const left = Math.min(Math.max(b.left + panelOff.x, 0), Math.max(0, window.innerWidth - b.w));
+    const top = Math.min(Math.max(b.top + panelOff.y, 0), Math.max(0, window.innerHeight - b.h));
+    setPanelOffset(left - b.left, top - b.top);
   }
 
   // True when Quick Chat's open panel would sit on top of the parked calculator.
@@ -245,13 +239,8 @@
     panelDrag = null;
     if (!moved) return;
     el.classList.remove('panel-dragging');
-    const b = panelBase();
-    const cx = b.left + panelOff.x + b.w / 2;
-    const cy = b.top + panelOff.y + b.h / 2;
-    panelPos = {
-      h: cx < window.innerWidth / 2 ? 'left' : 'right',
-      v: cy < window.innerHeight / 2 ? 'top' : 'bottom',
-    };
+    // No corner snapping: the panel stays exactly where it was dropped.
+    panelPos = true;
     applyPanelTarget();
   }
 
