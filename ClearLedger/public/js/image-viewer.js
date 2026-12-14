@@ -159,12 +159,12 @@ export function openImageViewer(url, name, opener, opts = {}) {
       <div class="iv-tools-end">
         <button type="button" class="iv-pill" data-act="undo" title="Undo (Ctrl+Z)" disabled>${svg('undo')}<span>Undo</span></button>
         <button type="button" class="iv-pill" data-act="revert" disabled>Revert</button>
-        <select data-format aria-label="Save format">
-          <option value="orig">Original format</option><option value="image/png">PNG</option>
-          <option value="image/jpeg">JPG</option><option value="image/webp">WebP</option>
-        </select>
         <button type="button" class="iv-pill" data-act="edit-done">Done</button>
       </div>
+    </div>
+    <div class="iv-sending" hidden role="status" aria-live="polite">
+      <i class="iv-sending-bar" aria-hidden="true"></i>
+      <div class="iv-sending-pill"><span class="cl-btn-spin" aria-hidden="true"></span><span>Sending image…</span></div>
     </div>
     <div class="iv-toast" role="status" aria-live="polite"></div>`;
 
@@ -821,8 +821,7 @@ export function openImageViewer(url, name, opener, opts = {}) {
       document.body.appendChild(a); a.click(); a.remove();
       return;
     }
-    const pick = $('[data-format]').value;
-    let type = pick === 'orig' ? mime : pick;
+    let type = mime;
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(type)) type = 'image/png';
     const out = await canvasBlob(type, 0.92);
     if (!out) { toast('Could not save the edited image.'); return; }
@@ -844,6 +843,15 @@ export function openImageViewer(url, name, opener, opts = {}) {
     }
   }
 
+  // While an edited image is sending, everything is locked except the X button.
+  function lockForSend(on) {
+    root.classList.toggle('is-sending', on);
+    const sendingEl = $('.iv-sending');
+    if (sendingEl) sendingEl.hidden = !on;
+    $$('.iv-stage, .iv-tools, .iv-actions .iv-group').forEach((el) => { el.inert = on; });
+    if (on) root.querySelector('.chat-viewer-close')?.focus({ preventScroll: true });
+  }
+
   async function sendEdited() {
     if (sending) return;
     commitAdjust();
@@ -853,24 +861,28 @@ export function openImageViewer(url, name, opener, opts = {}) {
     }
     sending = true;
     syncSendUi();
+    lockForSend(true);
     const restoreSend = setBusy(sendBtn, 'Sending...');
     try {
-      const pick = $('[data-format]').value;
-      let type = pick === 'orig' ? mime : pick;
+      let type = mime;
       if (!['image/png', 'image/jpeg', 'image/webp'].includes(type)) type = 'image/png';
       const out = await canvasBlob(type, 0.92);
       if (!out) throw new Error('Could not export the edited image.');
       const fileObj = new File([out], `${baseName}-edited.${extFor(type)}`, { type });
       if (typeof opts.onSend === 'function') {
         await opts.onSend(fileObj);
-        closeImageViewer(true);
-        if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+        // The person may have pressed X while it sent; never close a different viewer.
+        if (viewer === root) {
+          closeImageViewer(true);
+          if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+        }
         return;
       }
       throw new Error('Could not send edited image to chat.');
     } catch (err) {
       sending = false;
       restoreSend();
+      lockForSend(false);
       syncSendUi();
       toast(err?.message || 'Could not send edited image.');
     }
@@ -878,6 +890,11 @@ export function openImageViewer(url, name, opener, opts = {}) {
 
   // ------------------------------------------------------------------ Events
   function requestClose() {
+    if (sending) {
+      closeImageViewer(true);
+      if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+      return;
+    }
     if (viewer && viewer._dirty && viewer._dirty()) {
       confirmDialog({
         title: 'Discard your edits?',
@@ -977,6 +994,7 @@ export function openImageViewer(url, name, opener, opts = {}) {
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       return;
     }
+    if (sending) { e.preventDefault(); return; }
     const typing = e.target instanceof Element && e.target.closest('input[type="text"], textarea, select');
     if (typing) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {

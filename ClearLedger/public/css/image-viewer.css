@@ -191,3 +191,31 @@
 @media (prefers-reduced-motion: reduce) {
   .chat-viewer.iv, .iv .iv-toast { animation: none; transition: none; }
 }
+
+/* ---------- Sending lock: only the X stays usable ---------- */
+.iv .iv-sending { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.iv .iv-sending[hidden] { display: none; }
+.iv .iv-sending-bar {
+  position: absolute; top: 0; left: 0; right: 0; height: 3px; overflow: hidden;
+  background: rgba(255, 255, 255, .12);
+}
+.iv .iv-sending-bar::after {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 38%;
+  background: #34d399; border-radius: 3px;
+  animation: ivSendSlide 1.15s ease-in-out infinite;
+}
+@keyframes ivSendSlide { 0% { left: -38%; } 100% { left: 100%; } }
+.iv .iv-sending-pill {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 11px 18px; border-radius: 999px;
+  background: rgba(15, 20, 32, .92); border: 1px solid rgba(255, 255, 255, .14);
+  font-size: 13.5px; font-weight: 600; color: #fff;
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, .6);
+}
+.iv.is-sending .iv-tools,
+.iv.is-sending .iv-actions .iv-group { opacity: .55; }
+.iv.is-sending .iv-stage { cursor: progress; }
+@media (prefers-reduced-motion: reduce) {
+  .iv .iv-sending-bar::after { animation-duration: 2.8s; }
+}
