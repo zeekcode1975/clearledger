@@ -978,19 +978,19 @@ function renderDashboardView() {
       () => refreshAllData(),
       {
         preset: 'dashboard',
-        mode: 'refresh',
-        minMs: 180,
+        mode: 'skeleton',
+        minMs: 220,
         renderError: false,
-        reveal: false,
+        reveal: true,
         onError: (err) => {
           if (state.selectedMonth === nextMonth) state.selectedMonth = prevMonth;
           toast(err?.message || 'Could not switch month.', 'error');
         },
       },
     );
-    if (res.ok && res.value && state.activeView === 'dashboard') {
-      renderDashboardView();
-    }
+    if (state.activeView !== 'dashboard') return;
+    // Success paints the new month; a failed switch puts the previous month back on screen.
+    if ((res.ok && res.value) || (!res.ok && res.applied)) renderDashboardView();
   }
 
   const mpTrigger = document.getElementById('dash-month-trigger');
@@ -1896,22 +1896,18 @@ function renderExpensesView() {
       () => refreshAllData(),
       {
         preset: 'expenses',
-        mode: 'refresh',
-        minMs: 180,
+        mode: 'skeleton',
+        minMs: 220,
         renderError: false,
-        reveal: false,
+        reveal: true,
         onError: (err) => {
-          if (state.selectedMonth === nextMonth) {
-            state.selectedMonth = prevMonth;
-            e.target.value = prevMonth;
-          }
+          if (state.selectedMonth === nextMonth) state.selectedMonth = prevMonth;
           toast(err?.message || 'Could not switch month.', 'error');
         },
       },
     );
-    if (res.ok && res.value && state.activeView === 'expenses') {
-      renderExpensesView();
-    }
+    if (state.activeView !== 'expenses') return;
+    if ((res.ok && res.value) || (!res.ok && res.applied)) renderExpensesView();
   });
 
   // Only re-render the ledger table on search/filter so the search input never loses focus
