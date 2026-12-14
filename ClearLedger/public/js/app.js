@@ -20,6 +20,7 @@ import { syncQuickChat } from './quickchat.js';
 import { syncNotifications } from './notifications.js';
 import { initCustomPickers, enhancePickers, closeActivePicker } from './pickers.js';
 import { AppLoader } from './loader.js';
+import { withBusy } from './busy.js';
 
 // ============================================================================
 // 1. CONFIGURATION & CONSTANTS
@@ -350,18 +351,8 @@ function toast(msg, type = 'success', label = '') {
   run();
 }
 
-async function withBusyButton(btn, busyText, task) {
-  if (!btn) return task();
-  if (btn.disabled) return;
-  const original = btn.textContent;
-  btn.disabled = true;
-  btn.textContent = busyText;
-  try {
-    return await task();
-  } finally {
-    btn.disabled = false;
-    btn.textContent = original;
-  }
+function withBusyButton(btn, busyText, task) {
+  return withBusy(btn, busyText, task);
 }
 
 let modalCloseTimer = null;
@@ -1643,8 +1634,8 @@ function openSalaryModal(existing = null, { ignoreSaved = false } = {}) {
           });
           toast('Salary record added');
         }
-        closeModal();
         await refreshAllData();
+        closeModal();
         renderCurrentView();
       } catch (err) {
         toast(err.message, 'error');
@@ -2020,8 +2011,8 @@ function openExpenseModal(existing = null, { ignoreSaved = false } = {}) {
           });
           toast('Expense logged');
         }
-        closeModal();
         await refreshAllData();
+        closeModal();
         renderCurrentView();
       } catch (err) {
         toast(err.message, 'error');
@@ -2781,12 +2772,15 @@ function bindEvents() {
 
   // Sign Out (resets saved last inputs for this account)
   document.getElementById('logout-btn').addEventListener('click', async () => {
+    const logoutBtn = document.getElementById('logout-btn');
+    await withBusy(logoutBtn, 'Signing out...', async () => {
+      try {
+        await apiRequest('/api/auth/logout', { method: 'POST' });
+      } catch {
+        // Clear local UI state even if network request fails
+      }
+    });
     closeTopbarMenus();
-    try {
-      await apiRequest('/api/auth/logout', { method: 'POST' });
-    } catch {
-      // Clear local UI state even if network request fails
-    }
     clearAllLastInputs();
     state.user = null;
     showAuth();

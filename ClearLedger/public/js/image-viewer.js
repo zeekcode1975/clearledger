@@ -14,6 +14,7 @@
 // ============================================================================
 import { escapeHtml } from './api.js';
 import { confirmDialog } from './dialog.js';
+import { setBusy } from './busy.js';
 
 const ICONS = {
   zoomIn: '<circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3M11 8v6M8 11h6" />',
@@ -852,6 +853,7 @@ export function openImageViewer(url, name, opener, opts = {}) {
     }
     sending = true;
     syncSendUi();
+    const restoreSend = setBusy(sendBtn, 'Sending...');
     try {
       const pick = $('[data-format]').value;
       let type = pick === 'orig' ? mime : pick;
@@ -868,6 +870,7 @@ export function openImageViewer(url, name, opener, opts = {}) {
       throw new Error('Could not send edited image to chat.');
     } catch (err) {
       sending = false;
+      restoreSend();
       syncSendUi();
       toast(err?.message || 'Could not send edited image.');
     }

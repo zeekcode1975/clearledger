@@ -5,6 +5,7 @@
 // ============================================================================
 import { apiRequest, escapeHtml } from './api.js';
 import { confirmDialog } from './dialog.js';
+import { setBusy } from './busy.js';
 import { AppLoader } from './loader.js';
 
 const PRESETS = [5, 15, 25, 45, 60];
@@ -336,8 +337,7 @@ async function onHistoryActionClick(e) {
 async function copySelected(btn) {
   const rows = ui.items.filter((s) => ui.selected.has(String(s.id)));
   if (!rows.length) return;
-  btn.disabled = true;
-  btn.textContent = 'Copying…';
+  const restore = setBusy(btn, 'Copying…');
   try {
     for (const s of rows) {
       await apiRequest('/api/timer/sessions/manual', {
@@ -357,6 +357,7 @@ async function copySelected(btn) {
     await load(false, true);
   } catch (err) {
     ui.notify(err?.message || 'Could not copy the selected sessions.');
+    restore();
     renderHistory();
   }
 }
@@ -364,23 +365,24 @@ async function copySelected(btn) {
 async function deleteSelected(btn) {
   const ids = Array.from(ui.selected);
   if (!ids.length) return;
-  const ok = await confirmDialog({
-    title: `Delete ${ids.length} selected ${ids.length === 1 ? 'session' : 'sessions'}?`,
-    message: 'The saved time will be removed from your history and totals.',
-    confirmText: 'Delete',
-    danger: true,
-  });
-  if (!ok) return;
-  btn.disabled = true;
-  btn.textContent = 'Deleting…';
+  const noun = ids.length === 1 ? 'session' : 'sessions';
   try {
-    for (const id of ids) {
-      await apiRequest(`/api/timer/sessions/${id}`, { method: 'DELETE' });
-    }
-    ui.notify(`Deleted ${ids.length} ${ids.length === 1 ? 'session' : 'sessions'}`, 'success');
-    ui.bulkMode = null;
-    ui.selected.clear();
-    await load(false, true);
+    await confirmDialog({
+      title: `Delete ${ids.length} selected ${noun}?`,
+      message: 'The saved time will be removed from your history and totals.',
+      confirmText: 'Delete',
+      danger: true,
+      busyText: 'Deleting…',
+      onConfirm: async () => {
+        for (const id of ids) {
+          await apiRequest(`/api/timer/sessions/${id}`, { method: 'DELETE' });
+        }
+        ui.notify(`Deleted ${ids.length} ${noun}`, 'success');
+        ui.bulkMode = null;
+        ui.selected.clear();
+        await load(false, true);
+      },
+    });
   } catch (err) {
     ui.notify(err?.message || 'Could not delete the selected sessions.');
     renderHistory();
@@ -388,38 +390,34 @@ async function deleteSelected(btn) {
 }
 
 async function logSession() {
-  const payload = await openSessionDialog(null);
-  if (!payload || !ui) return;
-  try {
+  await openSessionDialog(null, async (payload) => {
     await apiRequest('/api/timer/sessions/manual', { method: 'POST', body: payload });
+    if (!ui) return;
     ui.notify('Session added', 'success');
     await load(false, true);
-  } catch (err) {
-    ui.notify(err?.message || 'Could not add the session.');
-  }
+  });
 }
 
 async function editSession(id) {
   const me = ui;
   const session = me ? me.items.find((s) => String(s.id) === String(id)) : null;
   if (!session) return;
-  const payload = await openSessionDialog(session);
-  if (!payload || !ui) return;
-  try {
+  await openSessionDialog(session, async (payload) => {
     await apiRequest(`/api/timer/sessions/${id}`, {
       method: 'PATCH',
       body: { label: payload.label, durationSeconds: payload.durationSeconds, laps: payload.laps },
     });
+    if (!ui) return;
     ui.notify('Session updated', 'success');
     await load(false, true);
-  } catch (err) {
-    ui.notify(err?.message || 'Could not update the session.');
-  }
+  });
 }
 
 // Edit an existing session or log a finished one. Resolves with an API payload
 // ({ label, mode, durationSeconds, plannedSeconds, laps }) or null on cancel.
-function openSessionDialog(session) {
+// With onSubmit(payload), Save keeps the dialog open with a spinner until it
+// finishes; if it throws, the message shows inside the dialog and nothing is lost.
+function openSessionDialog(session, onSubmit = null) {
   const isNew = !session;
   return new Promise((resolve) => {
     const previousFocus = document.activeElement;
@@ -515,15 +513,17 @@ function openSessionDialog(session) {
       resolve(value);
     };
 
+    let working = false;
     const onKey = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        finish(null);
+        if (!working) finish(null);
       }
     };
 
-    saveBtn.addEventListener('click', () => {
+    saveBtn.addEventListener('click', async () => {
+      if (working) return;
       const minutes = Math.max(0, Math.floor(Number(minEl.value) || 0));
       const secs = Math.max(0, Math.floor(Number(secEl.value) || 0));
       const durationSeconds = minutes * 60 + secs;
@@ -539,16 +539,35 @@ function openSessionDialog(session) {
         return;
       }
       const mode = modeEl.value === 'stopwatch' ? 'stopwatch' : 'timer';
-      finish({
+      const payload = {
         label: labelEl.value.trim() || 'Focus session',
         mode,
         durationSeconds,
         plannedSeconds: mode === 'timer' ? durationSeconds : undefined,
         laps: mode === 'stopwatch' ? readLaps() : [],
-      });
+      };
+      if (typeof onSubmit !== 'function') {
+        finish(payload);
+        return;
+      }
+      working = true;
+      errorEl.hidden = true;
+      const cancelBtn = overlay.querySelector('[data-cancel]');
+      if (cancelBtn) cancelBtn.disabled = true;
+      const restore = setBusy(saveBtn, 'Saving…');
+      try {
+        await onSubmit(payload);
+        finish(payload);
+      } catch (err) {
+        restore();
+        if (cancelBtn) cancelBtn.disabled = false;
+        working = false;
+        errorEl.hidden = false;
+        errorEl.textContent = err?.message || 'Could not save the session.';
+      }
     });
-    overlay.querySelector('[data-cancel]').addEventListener('click', () => finish(null));
-    overlay.querySelector('[data-backdrop]').addEventListener('click', () => finish(null));
+    overlay.querySelector('[data-cancel]').addEventListener('click', () => { if (!working) finish(null); });
+    overlay.querySelector('[data-backdrop]').addEventListener('click', () => { if (!working) finish(null); });
     document.addEventListener('keydown', onKey, true);
     document.body.appendChild(overlay);
     labelEl.focus({ preventScroll: true });
@@ -723,7 +742,16 @@ function renderControls() {
   const c = ui.container;
   const r = ui.running;
   const main = c.querySelector('[data-action="main"]');
-  main.textContent = ui.busy ? 'Loading…' : !r ? 'Start' : r.resumed_at ? 'Pause' : 'Resume';
+  if (ui.busy) {
+    const spin = document.createElement('span');
+    spin.className = 'cl-btn-spin';
+    spin.setAttribute('aria-hidden', 'true');
+    main.replaceChildren(spin, 'Loading…');
+    main.dataset.clBusy = '1';
+  } else {
+    delete main.dataset.clBusy;
+    main.textContent = !r ? 'Start' : r.resumed_at ? 'Pause' : 'Resume';
+  }
   main.disabled = ui.busy || !ui.loaded;
   c.querySelector('[data-action="complete"]').disabled = ui.busy || !ui.loaded || !r;
   c.querySelector('[data-action="cancel"]').disabled = ui.busy || !ui.loaded || !r;

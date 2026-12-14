@@ -6,6 +6,10 @@
 // Usage:
 //   const ok = await confirmDialog({ title, message, confirmText, danger });
 //
+// Optional: pass onConfirm (async) + busyText to keep the dialog open with a
+// spinner on the confirm button while the work runs. The dialog closes when it
+// finishes; if it throws, the dialog closes and the promise rejects.
+//
 // The dialog is appended to <body> and sits above the image viewer (z-index),
 // traps Tab, closes on Esc / backdrop click, and restores focus to the element
 // that opened it.
@@ -13,17 +17,21 @@
 
 let active = null;
 
+import { setBusy } from './busy.js';
+
 export function confirmDialog({
   title = 'Are you sure?',
   message = '',
   confirmText = 'OK',
   cancelText = 'Cancel',
   danger = false,
+  onConfirm = null,
+  busyText = 'Working...',
 } = {}) {
   // Only one dialog at a time: dismiss the previous one as "Cancel".
   if (active) active.cancel();
 
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const previousFocus = document.activeElement;
     const overlay = document.createElement('div');
     overlay.className = 'cl-confirm';
@@ -52,6 +60,7 @@ export function confirmDialog({
     okBtn.textContent = confirmText;
 
     let settled = false;
+    let working = false;
     const finish = (value) => {
       if (settled) return;
       settled = true;
@@ -69,10 +78,10 @@ export function confirmDialog({
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        finish(false);
+        if (!working) finish(false);
       } else if (e.key === 'Tab') {
         // Keep focus inside the dialog (two buttons only).
-        const order = [cancelBtn, okBtn];
+        const order = working ? [okBtn] : [cancelBtn, okBtn];
         const index = order.indexOf(document.activeElement);
         e.preventDefault();
         const next = (index + (e.shiftKey ? order.length - 1 : 1)) % order.length;
@@ -80,9 +89,28 @@ export function confirmDialog({
       }
     };
 
-    overlay.querySelector('[data-cl-backdrop]').addEventListener('click', () => finish(false));
+    overlay.querySelector('[data-cl-backdrop]').addEventListener('click', () => { if (!working) finish(false); });
     cancelBtn.addEventListener('click', () => finish(false));
-    okBtn.addEventListener('click', () => finish(true));
+    okBtn.addEventListener('click', async () => {
+      if (typeof onConfirm !== 'function') {
+        finish(true);
+        return;
+      }
+      if (working) return;
+      working = true;
+      cancelBtn.disabled = true;
+      const restore = setBusy(okBtn, busyText);
+      try {
+        await onConfirm();
+        finish(true);
+      } catch (err) {
+        restore();
+        cancelBtn.disabled = false;
+        working = false;
+        finish(false);
+        reject(err);
+      }
+    });
     document.addEventListener('keydown', onKey, true);
 
     active = { overlay, cancel: () => finish(false) };

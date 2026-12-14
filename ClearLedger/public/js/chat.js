@@ -10,6 +10,7 @@
 //   - Customizable 5-slot quick reactions + full emoji picker (+)
 // ============================================================================
 import { apiRequest, escapeHtml, formatMoney, formatDate, todayStr } from './api.js';
+import { setBusy, withBusy } from './busy.js';
 import { showUnreadMessages, showFriendRequests } from './notifications.js';
 import { avatarSVG } from './avatars.js';
 import { openEmojiPicker, closeEmojiPicker, isEmojiPickerOpen, insertAtCursor } from './emoji-picker.js';
@@ -318,8 +319,8 @@ function messagesSkeletonHTML() {
 // ----------------------------------------------------------------------------
 // 5. SHARED ACCESSIBLE CONFIRMATION DIALOG (replaces window.confirm)
 // ----------------------------------------------------------------------------
-function openConfirmDialog({ title, message, confirmText = 'Confirm', danger = false, opener = null }) {
-  return new Promise((resolve) => {
+function openConfirmDialog({ title, message, confirmText = 'Confirm', danger = false, opener = null, onConfirm = null, busyText = 'Working...' }) {
+  return new Promise((resolve, reject) => {
     const existing = document.querySelector('.chat-confirm-overlay');
     if (existing) existing.remove();
 
@@ -338,6 +339,7 @@ function openConfirmDialog({ title, message, confirmText = 'Confirm', danger = f
         </div>
       </div>`;
 
+    let working = false;
     const focusables = () => Array.from(overlay.querySelectorAll('button:not([disabled])'));
     const close = (result) => {
       document.removeEventListener('keydown', onKey, true);
@@ -349,7 +351,7 @@ function openConfirmDialog({ title, message, confirmText = 'Confirm', danger = f
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        close(false);
+        if (!working) close(false);
         return;
       }
       if (e.key === 'Tab') {
@@ -368,9 +370,22 @@ function openConfirmDialog({ title, message, confirmText = 'Confirm', danger = f
     };
 
     overlay.addEventListener('click', (e) => {
+      if (working) return;
       const choice = e.target.closest('[data-confirm-choice]');
       if (choice) {
-        close(choice.dataset.confirmChoice === 'ok');
+        const isOk = choice.dataset.confirmChoice === 'ok';
+        if (!isOk || typeof onConfirm !== 'function') {
+          close(isOk);
+          return;
+        }
+        working = true;
+        const cancelBtn = overlay.querySelector('[data-confirm-choice="cancel"]');
+        if (cancelBtn) cancelBtn.disabled = true;
+        setBusy(choice, busyText);
+        Promise.resolve()
+          .then(onConfirm)
+          .then(() => close(true))
+          .catch((err) => { close(false); reject(err); });
         return;
       }
       if (e.target === overlay) close(false);
@@ -1626,10 +1641,13 @@ export function createChat(root, user, opts = {}) {
       confirmText: 'Unsend',
       danger: true,
       opener,
+      busyText: 'Unsending...',
+      onConfirm: async () => {
+        await apiRequest('/api/chat/delete', { method: 'POST', body: { id } });
+        await loadMessages(false);
+      },
     });
     if (!ok) return;
-    await apiRequest('/api/chat/delete', { method: 'POST', body: { id } });
-    await loadMessages(false);
     renderMessages();
     loadThreads().catch(() => {});
   }
@@ -1642,9 +1660,10 @@ export function createChat(root, user, opts = {}) {
       confirmText: 'Remove friend',
       danger: true,
       opener,
+      busyText: 'Removing...',
+      onConfirm: () => apiRequest('/api/chat/friend-remove', { method: 'POST', body: { friend_id: friendId } }),
     });
     if (!ok) return;
-    await apiRequest('/api/chat/friend-remove', { method: 'POST', body: { friend_id: friendId } });
     delete chat.drafts[friendId];
     memory.conversations.delete(friendId);
     chat.pending = chat.pending.filter((p) => {
@@ -2008,34 +2027,41 @@ export function createChat(root, user, opts = {}) {
         if (searchAction) {
           const person = chat.results.find((x) => x.id === Number(searchAction.dataset.id));
           if (!person) return;
-          if (searchAction.dataset.searchAction === 'add') {
-            await apiRequest('/api/chat/friend-request', { method: 'POST', body: { to: person.id } });
-          } else {
-            const request = chat.incoming.find((x) => x.id === person.id);
-            if (request) await apiRequest('/api/chat/friend-request/respond', { method: 'POST', body: { request_id: request.request_id, action: 'accept' } });
-            else await apiRequest('/api/chat/friend-request', { method: 'POST', body: { to: person.id } });
-          }
-          await Promise.all([loadFriendsAndRequests(), loadSearchAgain()]);
+          const isAdd = searchAction.dataset.searchAction === 'add';
+          await withBusy(searchAction, isAdd ? 'Adding...' : 'Working...', async () => {
+            if (isAdd) {
+              await apiRequest('/api/chat/friend-request', { method: 'POST', body: { to: person.id } });
+            } else {
+              const request = chat.incoming.find((x) => x.id === person.id);
+              if (request) await apiRequest('/api/chat/friend-request/respond', { method: 'POST', body: { request_id: request.request_id, action: 'accept' } });
+              else await apiRequest('/api/chat/friend-request', { method: 'POST', body: { to: person.id } });
+            }
+            await Promise.all([loadFriendsAndRequests(), loadSearchAgain()]);
+          });
           return;
         }
 
         const requestButton = t.closest('[data-request-action]');
         if (requestButton) {
-          await apiRequest('/api/chat/friend-request/respond', {
-            method: 'POST',
-            body: { request_id: Number(requestButton.dataset.requestId), action: requestButton.dataset.requestAction },
+          await withBusy(requestButton, '', async () => {
+            await apiRequest('/api/chat/friend-request/respond', {
+              method: 'POST',
+              body: { request_id: Number(requestButton.dataset.requestId), action: requestButton.dataset.requestAction },
+            });
+            await Promise.all([loadFriendsAndRequests(), loadThreads()]);
           });
-          await Promise.all([loadFriendsAndRequests(), loadThreads()]);
           return;
         }
 
         const cancelButton = t.closest('[data-cancel-request]');
         if (cancelButton) {
-          await apiRequest('/api/chat/friend-request/cancel', {
-            method: 'POST',
-            body: { request_id: Number(cancelButton.dataset.cancelRequest) },
+          await withBusy(cancelButton, '', async () => {
+            await apiRequest('/api/chat/friend-request/cancel', {
+              method: 'POST',
+              body: { request_id: Number(cancelButton.dataset.cancelRequest) },
+            });
+            await loadFriendsAndRequests();
           });
-          await loadFriendsAndRequests();
           return;
         }
 

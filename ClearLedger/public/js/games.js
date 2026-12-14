@@ -76,10 +76,12 @@ async function play(me) {
   me.loading = true;
   me.hub.classList.add('hidden');
   me.stage.classList.remove('hidden');
+  me.stage.innerHTML = '<div class="cg-root"><div class="cg-overlay"><div class="cg-card" role="status"><div class="cg-spinner" aria-hidden="true"></div><p class="cg-title">Loading game…</p></div></div></div>';
   try {
     // Lazy: the 3D code (and Three.js behind it) is fetched here, never on app boot.
     const mod = await import('./games/coin-stack.js');
     if (me.disposed) return;                       // user left the Games page while it was loading
+    me.stage.innerHTML = '';                       // drop the loading placeholder before the game mounts
     me.controller = mod.mountCoinStack(me.stage, { bestKey: BEST_KEY, onExit: () => backToHub(me) });
   } catch (err) {
     console.warn('[games] could not start Coin Stack', err);

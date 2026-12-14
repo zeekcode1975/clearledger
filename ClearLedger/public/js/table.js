@@ -1,5 +1,6 @@
 import { apiRequest, formatDate, escapeHtml } from './api.js';
 import { confirmDialog } from './dialog.js';
+import { setBusy } from './busy.js';
 
 // ============================================================================
 // 1. SORTABLE TABLE ENGINE (TRACKED BY HEADER LABEL — SAFE IN BULK MODE)
@@ -232,10 +233,7 @@ export function createBulkController({ state, container, onRender, onRefresh, on
       return;
     }
     const pasteBtn = document.getElementById(`paste-${tab}-btn`);
-    if (pasteBtn) {
-      pasteBtn.disabled = true;
-      pasteBtn.textContent = 'Pasting...';
-    }
+    const restorePaste = setBusy(pasteBtn, 'Pasting...');
     try {
       const cfg = BULK_CONFIG[tab];
       for (const item of state.clipboard.items) {
@@ -246,6 +244,7 @@ export function createBulkController({ state, container, onRender, onRefresh, on
       onRender();
     } catch (err) {
       onToast(err.message || 'Paste failed', 'error');
+      restorePaste();
       onRender();
     }
   }
@@ -331,25 +330,24 @@ export function createBulkController({ state, container, onRender, onRefresh, on
         if (!ids.length) return;
         const cfg = BULK_CONFIG[tab];
         const label = ids.length === 1 ? cfg.singular : cfg.plural;
-        const ok = await confirmDialog({
-          title: `Delete ${ids.length} selected ${label}?`,
-          message: 'This cannot be undone.',
-          confirmText: 'Delete',
-          danger: true,
-        });
-        if (!ok) return;
-
-        confirmBtn.disabled = true;
-        confirmBtn.textContent = 'Deleting...';
         try {
-          for (const id of ids) {
-            await apiRequest(`${cfg.endpoint}/${id}`, { method: 'DELETE' });
-          }
-          state.bulkDelete.activeTab = null;
-          state.bulkDelete.selectedIds.clear();
-          onToast(`Deleted ${ids.length} ${label}`);
-          await onRefresh();
-          onRender();
+          await confirmDialog({
+            title: `Delete ${ids.length} selected ${label}?`,
+            message: 'This cannot be undone.',
+            confirmText: 'Delete',
+            danger: true,
+            busyText: 'Deleting...',
+            onConfirm: async () => {
+              for (const id of ids) {
+                await apiRequest(`${cfg.endpoint}/${id}`, { method: 'DELETE' });
+              }
+              state.bulkDelete.activeTab = null;
+              state.bulkDelete.selectedIds.clear();
+              onToast(`Deleted ${ids.length} ${label}`);
+              await onRefresh();
+              onRender();
+            },
+          });
         } catch (err) {
           onToast(err.message || 'Failed to delete selected items', 'error');
           onRender();
