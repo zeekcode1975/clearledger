@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="/css/image-viewer.css" />
   <link rel="stylesheet" href="/css/timer.css" />
     <link rel="stylesheet" href="/css/calculator.css">
+  <link rel="stylesheet" href="/css/games.css" />
 </head>
 <body>
   <!-- ==================== 1. AUTH SCREEN ==================== -->
@@ -568,6 +569,12 @@
           <span>Timer</span>
         </button>
 
+        <div class="nav-section-label">Play</div>
+        <button type="button" class="nav-item" data-view="games" data-tooltip="Games" aria-label="Games">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6h10a4 4 0 0 1 4 4l.8 5.6a2.4 2.4 0 0 1-4.2 1.4L16 15H8l-1.6 2a2.4 2.4 0 0 1-4.2-1.4L3 10a4 4 0 0 1 4-4z" /><path d="M8 9.5v3M6.5 11h3" /><circle cx="15.5" cy="10.5" r=".7" fill="currentColor" /><circle cx="17.5" cy="12.5" r=".7" fill="currentColor" /></svg>
+          <span>Games</span>
+        </button>
+
         <div class="nav-section-label">Connect</div>
         <button type="button" class="nav-item" data-view="chat" data-tooltip="Ledger Chat" aria-label="Ledger Chat">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9h8M8 12h5" /></svg>
@@ -655,6 +662,17 @@
   <!-- ==================== 4. TOAST NOTIFICATIONS ==================== -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
+  <!-- Import map for the lazy-loaded Games page. It is only a name -> URL lookup table and fetches NOTHING by itself;
+       Three.js / cannon-es are downloaded by dynamic import() when a game is opened. Must stay above the module script. -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+      "cannon-es": "https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"
+    }
+  }
+  </script>
   <script type="module" src="/js/app.js"></script>
     <script src="/js/calculator.js"></script>
 </body>

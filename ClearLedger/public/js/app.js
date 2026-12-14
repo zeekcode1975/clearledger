@@ -15,6 +15,7 @@ import { initTableSorting, createBulkController } from './table.js';
 import { DEFAULT_AVATARS, resolveAvatar, avatarSVG, pickOtherRandomAvatar } from './avatars.js';
 import * as chatView from './chat.js';
 import { renderTimerView, destroyTimerView } from './timer.js';
+import { renderGamesView, destroyGamesView } from './games.js';
 import { syncQuickChat } from './quickchat.js';
 import { syncNotifications } from './notifications.js';
 import { initCustomPickers, enhancePickers, closeActivePicker } from './pickers.js';
@@ -70,6 +71,7 @@ const VIEW_META = {
   expenses: ['Monthly Expenses', 'Cutoff Spending Ledger'],
   chat: ['Ledger Chat', 'Messages And Shared Records'],
   timer: ['Timer', 'Timed Work Sessions'],
+  games: ['Games', 'Take A Break'],
   profile: ['Profile', 'Account & Security'],
   settings: ['Settings', 'Preferences & Appearance'],
 };
@@ -698,7 +700,7 @@ function setView(view, { partnerId = null, skipLoader = false } = {}) {
   }); // Keep Quick Chat available outside the full Ledger Chat page.
   syncNotifications(state.user, view, toast); // Sidebar badge + "new message / friend request" toasts.
 
-  const selfManagedLoader = view === 'timer' || view === 'chat';
+  const selfManagedLoader = view === 'timer' || view === 'chat' || view === 'games';
   const sameView = prevView === view && Boolean(state.dashboard) && !els.mainContent.classList.contains('is-loading');
   if (skipLoader || selfManagedLoader || sameView) {
     renderCurrentView({ partnerId });
@@ -712,6 +714,7 @@ function setView(view, { partnerId = null, skipLoader = false } = {}) {
 
   // Unified AppLoader transition across Dashboard, Salary, Expenses, Profile & Settings
   if (view !== 'timer') destroyTimerView();
+  if (view !== 'games') destroyGamesView(); // release the 3D game (GPU, listeners) when leaving
   if (view !== 'chat') detachChatHost();
   const needsData = !state.dashboard;
   if (needsData) {
@@ -781,6 +784,7 @@ function toggleSidebarCollapse() {
 
 function renderCurrentView({ partnerId = null } = {}) {
   if (state.activeView !== 'timer') destroyTimerView(); // stop the timer view's clock when it is hidden
+  if (state.activeView !== 'games') destroyGamesView(); // fully unmount the 3D game when leaving Games
   if (state.activeView !== 'chat') detachChatHost();
   switch (state.activeView) {
     case 'dashboard': renderDashboardView(); break;
@@ -788,6 +792,7 @@ function renderCurrentView({ partnerId = null } = {}) {
     case 'expenses': renderExpensesView(); break;
     case 'chat': mountOrResumeChatView(partnerId); break;
     case 'timer': renderTimerView(els.mainContent, (msg, type = 'error') => toast(msg, type)); break;
+    case 'games': renderGamesView(els.mainContent, (msg, type = 'error') => toast(msg, type)); break;
     case 'profile': renderProfileView(); break;
     case 'settings': renderSettingsView(); break;
     default: renderDashboardView();
