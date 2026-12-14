@@ -1,10 +1,17 @@
 // ============================================================================
 // ClearLedger — Theme & 60-30-10 Color-Theory Appearance Engine
 // ============================================================================
-const THEME_KEY = 'cl_theme';
-const APPEARANCE_KEY = 'cl_appearance_v3';
+const THEME_KEY = 'cl_theme_v2';
+const APPEARANCE_KEY = 'cl_appearance_v4';
 
 export const APPEARANCE_PRESETS = [
+  {
+    id: 'obsidian',
+    name: 'Obsidian Studio',
+    harmony: 'Black + Spectrum Teal',
+    light: { canvas: '#f4f4f6', surface: '#ffffff', subtle: '#eeeef1', border: '#dcdce2', ink: '#0a0a0c', accent: '#0e9f88', accentHover: '#0b8673', accentSoft: '#e8f8f5', accentBorder: '#a6e6db' },
+    dark: { canvas: '#000000', surface: '#08080a', subtle: '#101013', border: '#26262b', ink: '#ffffff', accent: '#2dd4bb', accentHover: '#5eead4', accentSoft: 'rgba(45,212,187,0.12)', accentBorder: 'rgba(45,212,187,0.32)' },
+  },
   {
     id: 'mercury',
     name: 'Mercury Emerald',
@@ -97,7 +104,7 @@ const BLUR_MIN = 0;
 const BLUR_MAX = 28;
 
 const DEFAULT_APPEARANCE = {
-  preset: 'mercury',
+  preset: 'obsidian',
   showBackground: true,
   panelOpacity: 72,
   panelBlur: 16,
@@ -204,8 +211,8 @@ export function applyAppearance() {
     '--hover-border': dark ? '#525b6b' : '#98a2b3',
     '--brand-bg': dark ? pal.accent : pal.ink,
     '--primary': pal.ink,
-    '--primary-hover': dark ? '#d1d5db' : '#3f3f46',
-    '--primary-text': dark ? '#111827' : '#ffffff',
+    '--primary-hover': dark ? '#e4e4e7' : '#3f3f46',
+    '--primary-text': dark ? '#0a0a0c' : '#ffffff',
     '--accent': pal.accent,
     '--accent-hover': pal.accentHover,
     '--accent-soft': pal.accentSoft,
@@ -249,7 +256,7 @@ export function applyTheme(theme) {
 }
 
 export function initTheme() {
-  applyTheme(localStorage.getItem(THEME_KEY) || 'light');
+  applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
 }
 
 export function toggleTheme() {

@@ -1,260 +1,233 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="ClearLedger — Personal salary, payslip, and monthly expense ledger." />
-  <meta id="app-theme-color" name="theme-color" content="#0d0f12" />
+  <meta id="app-theme-color" name="theme-color" content="#000000" />
   <link id="app-favicon" rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <title>ClearLedger — Personal Finance</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@200;300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/styles.css" />
   <link rel="stylesheet" href="/css/chat.css" />
   <link rel="stylesheet" href="/css/image-viewer.css" />
   <link rel="stylesheet" href="/css/timer.css" />
     <link rel="stylesheet" href="/css/calculator.css">
   <link rel="stylesheet" href="/css/games.css" />
+  <link rel="stylesheet" href="/css/reboot.css" />
+  <link rel="stylesheet" href="/css/landing.css" />
 </head>
 <body>
-  <!-- ==================== 1. AUTH SCREEN ==================== -->
+  <!-- ==================== 1. AUTH SCREEN / LANDING ==================== -->
   <section id="auth-screen" class="auth-screen hidden">
-    <button type="button" id="auth-theme-toggle-btn" class="icon-btn auth-theme-btn" title="Toggle Light / Dark Theme" aria-label="Toggle theme">
-      <svg data-theme-sun width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="hidden"><circle cx="12" cy="12" r="5" /><line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" /><line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" /><line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" /><line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" /></svg>
+    <button type="button" id="auth-theme-toggle-btn" class="icon-btn auth-theme-btn" title="Toggle Light / Dark Theme" aria-label="Toggle theme" hidden>
+      <svg data-theme-sun width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="hidden"><circle cx="12" cy="12" r="5" /></svg>
       <svg data-theme-moon width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg>
     </button>
 
-    <div class="auth-hero">
-      <!-- Adaptive 3D ClearLedger Icon Sculpture Backdrop (Matches Light/Dark & Active Color Theme) -->
-      <div class="auth-hero-art" aria-hidden="true">
-        <svg viewBox="0 0 900 900" preserveAspectRatio="xMidYMid slice" fill="none">
-          <defs>
-            <radialGradient id="cl3dAura" cx="62%" cy="56%" r="48%">
-              <stop offset="0%" style="stop-color:var(--accent);stop-opacity:var(--hero-aura-opacity)" />
-              <stop offset="55%" style="stop-color:var(--accent);stop-opacity:0.04" />
-              <stop offset="100%" style="stop-color:var(--accent);stop-opacity:0" />
-            </radialGradient>
-            <radialGradient id="cl3dShadow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" style="stop-color:#000000;stop-opacity:var(--hero-shadow-opacity)" />
-              <stop offset="100%" style="stop-color:#000000;stop-opacity:0" />
-            </radialGradient>
-            <linearGradient id="cl3dSlabTop" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" style="stop-color:var(--hero-slab-top)" />
-              <stop offset="100%" style="stop-color:var(--hero-slab-mid)" />
-            </linearGradient>
-            <linearGradient id="cl3dSlabSide" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" style="stop-color:var(--hero-slab-side-a)" />
-              <stop offset="100%" style="stop-color:var(--hero-slab-side-b)" />
-            </linearGradient>
-            <linearGradient id="cl3dSlabShine" x1="0%" y1="0%" x2="80%" y2="80%">
-              <stop offset="0%" stop-color="#ffffff" style="stop-opacity:var(--hero-shine-opacity)" />
-              <stop offset="55%" stop-color="#ffffff" stop-opacity="0" />
-            </linearGradient>
-            <linearGradient id="cl3dBarLeft" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" style="stop-color:var(--hero-bar-left-top)" />
-              <stop offset="100%" style="stop-color:var(--hero-bar-left-bot)" />
-            </linearGradient>
-            <linearGradient id="cl3dBarRight" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" style="stop-color:var(--hero-bar-right-top)" />
-              <stop offset="100%" style="stop-color:var(--hero-bar-right-bot)" />
-            </linearGradient>
-            <linearGradient id="cl3dAccentLeft" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" style="stop-color:var(--accent)" />
-              <stop offset="100%" style="stop-color:var(--accent-hover)" />
-            </linearGradient>
-            <linearGradient id="cl3dAccentRight" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" style="stop-color:var(--accent-hover)" />
-              <stop offset="100%" style="stop-color:var(--hero-accent-deep)" />
-            </linearGradient>
-            <radialGradient id="cl3dGridFade" cx="58%" cy="58%" r="52%">
-              <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
-              <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
-            </radialGradient>
-            <mask id="cl3dGridMask">
-              <rect width="900" height="900" fill="url(#cl3dGridFade)" />
-            </mask>
-            <filter id="cl3dBlurLg" x="-30%" y="-30%" width="160%" height="160%">
-              <feGaussianBlur stdDeviation="24" />
-            </filter>
-            <filter id="cl3dBlurSm" x="-30%" y="-30%" width="160%" height="160%">
-              <feGaussianBlur stdDeviation="7" />
-            </filter>
-          </defs>
-
-          <!-- Soft Theme-Matched Studio Aura -->
-          <rect width="900" height="900" fill="url(#cl3dAura)" />
-
-          <!-- Subtle Isometric Perspective Floor Grid -->
-          <g mask="url(#cl3dGridMask)" style="stroke:var(--hero-grid);" stroke-width="1" opacity="0.7">
-            <path d="M50 560 L650 212 M130 606 L730 258 M210 652 L810 304 M290 698 L890 350 M370 744 L970 396 M450 790 L1050 442 M530 836 L1130 488" />
-            <path d="M250 320 L850 668 M170 366 L770 714 M90 412 L690 760 M10 458 L610 806 M-70 504 L530 852 M330 274 L930 622" />
-          </g>
-
-          <!-- Floating 3D ClearLedger Icon Sculpture -->
-          <g class="auth-3d-float">
-            <!-- Ground Drop Shadow -->
-            <ellipse cx="565" cy="700" rx="225" ry="102" fill="url(#cl3dShadow)" filter="url(#cl3dBlurLg)" />
-
-            <!-- 3D Extruded Rounded Squircle Base (Smooth Multi-Layer Bevel) -->
-            <g transform="translate(565, 624) scale(1, 0.58) rotate(-45)">
-              <rect x="-175" y="-175" width="350" height="350" rx="58" fill="url(#cl3dSlabSide)" />
-            </g>
-            <g transform="translate(565, 616) scale(1, 0.58) rotate(-45)">
-              <rect x="-175" y="-175" width="350" height="350" rx="58" fill="url(#cl3dSlabSide)" />
-            </g>
-            <g transform="translate(565, 608) scale(1, 0.58) rotate(-45)">
-              <rect x="-175" y="-175" width="350" height="350" rx="58" fill="url(#cl3dSlabSide)" />
-            </g>
-            <g transform="translate(565, 600) scale(1, 0.58) rotate(-45)">
-              <rect x="-175" y="-175" width="350" height="350" rx="58" fill="url(#cl3dSlabSide)" />
-            </g>
-            <g transform="translate(565, 592) scale(1, 0.58) rotate(-45)">
-              <rect x="-175" y="-175" width="350" height="350" rx="58" fill="url(#cl3dSlabSide)" />
-            </g>
-            <g transform="translate(565, 584) scale(1, 0.58) rotate(-45)">
-              <rect x="-175" y="-175" width="350" height="350" rx="58" fill="url(#cl3dSlabTop)" style="stroke:var(--hero-slab-rim);" stroke-width="2.5" />
-              <rect x="-173" y="-173" width="346" height="346" rx="56" fill="url(#cl3dSlabShine)" />
-              <!-- Recessed Inner Frame -->
-              <rect x="-132" y="-132" width="264" height="264" rx="34" fill="none" style="stroke:var(--hero-slab-inner);" stroke-width="1.5" />
-            </g>
-
-            <!-- Soft Accent Floor Glow Under Center Bar -->
-            <ellipse cx="565" cy="574" rx="76" ry="38" style="fill:var(--accent);" opacity="0.22" filter="url(#cl3dBlurSm)" />
-
-            <!-- BAR 3 (Right — Medium-Tall Frosted Crystal Pillar) -->
-            <g>
-              <polygon points="640,540 664,526 664,404 640,418" fill="url(#cl3dBarRight)" />
-              <polygon points="616,526 640,540 640,418 616,404" fill="url(#cl3dBarLeft)" />
-              <polygon points="640,418 664,404 640,390 616,404" style="fill:var(--hero-bar-top);" />
-              <polyline points="616,404 640,418 664,404" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.2" />
-            </g>
-
-            <!-- BAR 2 (Center — Tallest Glowing Accent Hero Pillar) -->
-            <g>
-              <polygon points="565,584 591,569 591,364 565,379" fill="url(#cl3dAccentRight)" />
-              <polygon points="539,569 565,584 565,379 539,364" fill="url(#cl3dAccentLeft)" />
-              <polygon points="565,379 591,364 565,349 539,364" style="fill:var(--hero-accent-cap);" />
-              <polyline points="539,364 565,379 591,364" fill="none" stroke="#ffffff" stroke-opacity="0.65" stroke-width="1.4" />
-            </g>
-
-            <!-- BAR 1 (Left — Foreground Short Frosted Crystal Pillar) -->
-            <g>
-              <polygon points="490,628 514,614 514,510 490,524" fill="url(#cl3dBarRight)" />
-              <polygon points="466,614 490,628 490,524 466,510" fill="url(#cl3dBarLeft)" />
-              <polygon points="490,524 514,510 490,496 466,510" style="fill:var(--hero-bar-top);" />
-              <polyline points="466,510 490,524 514,510" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.2" />
-            </g>
-
-            <!-- Subtle Floating Glass Cube Accents -->
-            <g opacity="0.55">
-              <polygon points="736,348 754,338 754,316 736,326" fill="url(#cl3dBarRight)" />
-              <polygon points="718,338 736,348 736,326 718,316" fill="url(#cl3dBarLeft)" />
-              <polygon points="736,326 754,316 736,306 718,316" style="fill:var(--hero-bar-top);" />
-            </g>
-            <g opacity="0.48">
-              <polygon points="354,734 368,726 368,708 354,716" fill="url(#cl3dAccentRight)" />
-              <polygon points="340,726 354,734 354,716 340,708" fill="url(#cl3dAccentLeft)" />
-              <polygon points="354,716 368,708 354,700 340,708" style="fill:var(--hero-accent-cap);" />
-            </g>
-          </g>
-        </svg>
-      </div>
-
-      <div class="auth-hero-inner">
-        <div class="brand-lockup">
-          <div class="brand-icon" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none">
-              <rect width="32" height="32" rx="8" fill="var(--brand-bg)" />
-              <path d="M10 22V15M16 22V10M22 22V13" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" />
-            </svg>
-          </div>
-          <div>
-            <span class="brand-name">ClearLedger</span>
-            <span class="brand-tag">Personal Finance</span>
-          </div>
+    <!-- Floating pill navigation -->
+    <header class="lp-nav-wrap">
+      <nav class="lp-nav" aria-label="Primary">
+        <a class="lp-brand" href="#lp-top" data-lp-scroll="#lp-top"><svg viewBox="0 0 32 32" width="26" height="26" fill="none" aria-hidden="true"><path d="M10 22V15M16 22V10M22 22V13" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>ClearLedger</span></a>
+        <div class="lp-links">
+          <a href="#lp-features" data-lp-scroll="#lp-features">Features</a>
+          <a href="#lp-usecases" data-lp-scroll="#lp-usecases">Use Cases</a>
+          <a href="#lp-how" data-lp-scroll="#lp-how">How it Works</a>
+          <a href="#lp-snapshot" data-lp-scroll="#lp-snapshot">Insights</a>
+          <a href="#get-started" data-lp-auth="register">Get Started</a>
         </div>
+        <button type="button" class="lp-pill lp-pill-white lp-pill-sm" data-lp-auth="login">Sign In</button>
+      </nav>
+    </header>
 
-        <h1 class="auth-headline">Clear, calm control over your salary and monthly spending.</h1>
-        <p class="auth-subcopy">
-          Track basic pay, attendance, deductions, bonuses, and semi-monthly expense cutoffs in one clean workspace.
-        </p>
-
-        <!-- Clean Live-Style Ledger Preview Card -->
-        <div class="auth-preview" aria-hidden="true">
-          <div class="auth-preview-top">
-            <div>
-              <span class="auth-preview-label">Monthly Cash Flow</span>
-              <strong class="auth-preview-total num">₱24,650.00</strong>
-            </div>
-            <span class="kpi-pill emerald">38% saved</span>
+    <!-- Hero -->
+    <section id="lp-top" class="lp-hero">
+      <div class="lp-hero-grid" aria-hidden="true"></div>
+      <div class="lp-container lp-hero-inner">
+        <div class="lp-hero-copy">
+          <h1 class="lp-h1"><span>Track Everything</span><br/><strong>in ClearLedger</strong></h1>
+          <p class="lp-lead">ClearLedger is your personal finance workspace for salary, payslips and semi-monthly expenses. See your real cash flow in minutes, not at month-end.</p>
+          <div class="lp-cta">
+            <button type="button" class="lp-pill lp-pill-white lp-pill-lg" data-lp-auth="register">Try Free</button>
+            <button type="button" class="lp-pill lp-pill-dark lp-pill-lg" data-lp-scroll="#lp-features">Explore Features</button>
           </div>
-
-          <div class="auth-preview-stats">
-            <div>
-              <span>Net Pay</span>
-              <strong class="num text-emerald">₱64,800.00</strong>
-            </div>
-            <div>
-              <span>Expenses</span>
-              <strong class="num text-crimson">-₱40,150.00</strong>
-            </div>
-          </div>
-
-          <div class="auth-preview-bars">
-            <div class="apb-col">
-              <div class="apb-pair"><span class="apb-in" style="height:76%"></span><span class="apb-out" style="height:52%"></span></div>
-              <small>Sep</small>
-            </div>
-            <div class="apb-col">
-              <div class="apb-pair"><span class="apb-in" style="height:82%"></span><span class="apb-out" style="height:58%"></span></div>
-              <small>Oct</small>
-            </div>
-            <div class="apb-col">
-              <div class="apb-pair"><span class="apb-in" style="height:79%"></span><span class="apb-out" style="height:49%"></span></div>
-              <small>Nov</small>
-            </div>
-            <div class="apb-col">
-              <div class="apb-pair"><span class="apb-in" style="height:92%"></span><span class="apb-out" style="height:56%"></span></div>
-              <small>Dec</small>
+          <div class="lp-backed">
+            <span>Sign in with</span>
+            <div class="lp-backed-row">
+              <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+              <span>Google</span>
             </div>
           </div>
         </div>
-
-        <ul class="auth-checklist">
-          <li>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg>
-            <span>Daily-rate payslips with attendance calendar &amp; deductions</span>
-          </li>
-          <li>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg>
-            <span>Cutoff-matched expense tracking (1st–15th &amp; 16th–End)</span>
-          </li>
-          <li>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg>
-            <span>One-click Excel (.xlsx) export &amp; isolated user accounts</span>
-          </li>
-        </ul>
+        <div class="lp-hero-art"><svg class="lp-hero-svg" viewBox="0 0 600 640" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><filter id="lpBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter></defs><g class="lp-float lp-f1"><defs><linearGradient id="hbL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3592"/><stop offset="1" stop-color="#4655c9"/></linearGradient><linearGradient id="hbR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a6cf0"/><stop offset="1" stop-color="#3f4fc0"/></linearGradient><linearGradient id="hbT" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8c9bff"/><stop offset="1" stop-color="#5668e8"/></linearGradient><radialGradient id="hbS" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#8a97ff"/><stop offset="0.55" stop-color="#4254d6"/><stop offset="1" stop-color="#232b82"/></radialGradient></defs>
+<polygon points="14.0,262 64,277 64,640 14.0,640" fill="url(#hbL)"/>
+<polygon points="64,277 114.0,262 114.0,640 64,640" fill="url(#hbR)"/>
+<polygon points="14.0,262 64,277 114.0,262 64,247" fill="url(#hbT)"/>
+<polyline points="14.0,262 64,277 114.0,262" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/>
+<ellipse cx="64" cy="243" rx="34" ry="8" fill="#000" opacity=".35" filter="url(#lpBlur)"/>
+<circle cx="64" cy="200" r="50" fill="url(#hbS)"/></g><g class="lp-float lp-f2"><defs><linearGradient id="htL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d8c78"/><stop offset="1" stop-color="#096556"/></linearGradient><linearGradient id="htR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22c9ac"/><stop offset="1" stop-color="#0f8f7b"/></linearGradient><linearGradient id="htT" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5be8cf"/><stop offset="1" stop-color="#1db79e"/></linearGradient><radialGradient id="htS" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#4fe3c8"/><stop offset="0.55" stop-color="#12a58d"/><stop offset="1" stop-color="#07594d"/></radialGradient></defs>
+<polygon points="162.0,150 212,165 212,640 162.0,640" fill="url(#htL)"/>
+<polygon points="212,165 262.0,150 262.0,640 212,640" fill="url(#htR)"/>
+<polygon points="162.0,150 212,165 262.0,150 212,135" fill="url(#htT)"/>
+<polyline points="162.0,150 212,165 262.0,150" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/>
+<ellipse cx="212" cy="131" rx="34" ry="8" fill="#000" opacity=".35" filter="url(#lpBlur)"/>
+<circle cx="212" cy="88" r="50" fill="url(#htS)"/></g><g class="lp-float lp-f3"><defs><linearGradient id="hoL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9482a"/><stop offset="1" stop-color="#c9633f"/></linearGradient><linearGradient id="hoR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2906a"/><stop offset="1" stop-color="#cd6a46"/></linearGradient><linearGradient id="hoT" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb18f"/><stop offset="1" stop-color="#ea8660"/></linearGradient><radialGradient id="hoS" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#ff9c70"/><stop offset="0.55" stop-color="#d4572f"/><stop offset="1" stop-color="#8e2f14"/></radialGradient></defs>
+<polygon points="310.0,318 360,333 360,640 310.0,640" fill="url(#hoL)"/>
+<polygon points="360,333 410.0,318 410.0,640 360,640" fill="url(#hoR)"/>
+<polygon points="310.0,318 360,333 410.0,318 360,303" fill="url(#hoT)"/>
+<polyline points="310.0,318 360,333 410.0,318" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/>
+<ellipse cx="360" cy="299" rx="34" ry="8" fill="#000" opacity=".35" filter="url(#lpBlur)"/>
+<circle cx="360" cy="256" r="50" fill="url(#hoS)"/></g><g class="lp-float lp-f4"><defs><linearGradient id="hpL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d22a3"/><stop offset="1" stop-color="#9a3fd2"/></linearGradient><linearGradient id="hpR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cf6ff7"/><stop offset="1" stop-color="#a443dc"/></linearGradient><linearGradient id="hpT" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e49cff"/><stop offset="1" stop-color="#bd5cf0"/></linearGradient><radialGradient id="hpS" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#d67cff"/><stop offset="0.55" stop-color="#a43fe0"/><stop offset="1" stop-color="#5e1a94"/></radialGradient></defs>
+<polygon points="458.0,236 508,251 508,640 458.0,640" fill="url(#hpL)"/>
+<polygon points="508,251 558.0,236 558.0,640 508,640" fill="url(#hpR)"/>
+<polygon points="458.0,236 508,251 558.0,236 508,221" fill="url(#hpT)"/>
+<polyline points="458.0,236 508,251 558.0,236" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/>
+<ellipse cx="508" cy="217" rx="34" ry="8" fill="#000" opacity=".35" filter="url(#lpBlur)"/>
+<circle cx="508" cy="174" r="50" fill="url(#hpS)"/></g></svg></div>
       </div>
-    </div>
+    </section>
 
-    <div class="auth-panel">
-      <div class="auth-mobile-brand">
-        <div class="brand-lockup">
-          <div class="brand-icon" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none">
-              <rect width="32" height="32" rx="8" fill="var(--brand-bg)" />
-              <path d="M10 22V15M16 22V10M22 22V13" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" />
-            </svg>
-          </div>
-          <div>
-            <span class="brand-name">ClearLedger</span>
-            <span class="brand-tag">Personal Finance</span>
+    <!-- Insights panel (ranked bars) -->
+    <section id="lp-usecases" class="lp-acc">
+      <div class="lp-acc-bg" aria-hidden="true"></div>
+      <div class="lp-container lp-acc-inner">
+        <h2 class="lp-h2">ClearLedger tracks <strong>2 cutoffs</strong> every month so you always know what is left to spend.</h2>
+        <p class="lp-kicker">Sample month: where a ₱64,800 net pay goes</p>
+        <div class="lp-bars" role="list">
+          <div class="lp-row lp-row-top"><i style="width:82%"></i><span><svg viewBox="0 0 32 32" width="22" height="22" fill="none"><path d="M10 22V15M16 22V10M22 22V13" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>Saved</span><b>38%</b></div>
+          <div class="lp-row"><i style="width:52%"></i><span>Rent & Utilities</span><b>24%</b></div>
+          <div class="lp-row"><i style="width:39%"></i><span>Food & Groceries</span><b>18%</b></div>
+          <div class="lp-row"><i style="width:24%"></i><span>Transport</span><b>11%</b></div>
+          <div class="lp-row"><i style="width:19%"></i><span>Subscriptions</span><b>9%</b></div>
+        </div>
+        <p class="lp-note">By using your real payslips and expense records to model every cutoff,<br/>ClearLedger turns scattered numbers into one clear picture of your money.</p>
+        <button type="button" class="lp-pill lp-pill-ghost" data-lp-demo>Explore Demo <span aria-hidden="true">↗</span></button>
+        <div class="lp-acc-art" aria-hidden="true"><svg class="lp-chrome" viewBox="0 0 260 280" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><filter id="lpBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter></defs><g class="lp-float lp-f4"><defs><linearGradient id="s1L" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7c7f86"/><stop offset="1" stop-color="#b4b7be"/></linearGradient><linearGradient id="s1R" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3f4f6"/><stop offset="1" stop-color="#a9adb5"/></linearGradient><linearGradient id="s1T" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d7d9de"/></linearGradient><radialGradient id="s1S" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#fff"/><stop offset="0.55" stop-color="#ddd"/><stop offset="1" stop-color="#999"/></radialGradient></defs>
+<polygon points="12.0,150 50,162 50,262 12.0,262" fill="url(#s1L)"/>
+<polygon points="50,162 88.0,150 88.0,262 50,262" fill="url(#s1R)"/>
+<polygon points="12.0,150 50,162 88.0,150 50,138" fill="url(#s1T)"/>
+<polyline points="12.0,150 50,162 88.0,150" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/><defs><linearGradient id="s2L" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7c7f86"/><stop offset="1" stop-color="#b4b7be"/></linearGradient><linearGradient id="s2R" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3f4f6"/><stop offset="1" stop-color="#a9adb5"/></linearGradient><linearGradient id="s2T" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d7d9de"/></linearGradient><radialGradient id="s2S" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#fff"/><stop offset="0.55" stop-color="#ddd"/><stop offset="1" stop-color="#999"/></radialGradient></defs>
+<polygon points="96.0,70 134,82 134,262 96.0,262" fill="url(#s2L)"/>
+<polygon points="134,82 172.0,70 172.0,262 134,262" fill="url(#s2R)"/>
+<polygon points="96.0,70 134,82 172.0,70 134,58" fill="url(#s2T)"/>
+<polyline points="96.0,70 134,82 172.0,70" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/><defs><linearGradient id="s3L" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7c7f86"/><stop offset="1" stop-color="#b4b7be"/></linearGradient><linearGradient id="s3R" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3f4f6"/><stop offset="1" stop-color="#a9adb5"/></linearGradient><linearGradient id="s3T" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d7d9de"/></linearGradient><radialGradient id="s3S" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#fff"/><stop offset="0.55" stop-color="#ddd"/><stop offset="1" stop-color="#999"/></radialGradient></defs>
+<polygon points="180.0,112 218,124 218,262 180.0,262" fill="url(#s3L)"/>
+<polygon points="218,124 256.0,112 256.0,262 218,262" fill="url(#s3R)"/>
+<polygon points="180.0,112 218,124 256.0,112 218,100" fill="url(#s3T)"/>
+<polyline points="180.0,112 218,124 256.0,112" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/></g></svg><svg class="lp-acc-svg" viewBox="0 0 420 520" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><filter id="lpBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter></defs><g class="lp-float lp-f2"><defs><linearGradient id="aoL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9482a"/><stop offset="1" stop-color="#c9633f"/></linearGradient><linearGradient id="aoR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2906a"/><stop offset="1" stop-color="#cd6a46"/></linearGradient><linearGradient id="aoT" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb18f"/><stop offset="1" stop-color="#ea8660"/></linearGradient><radialGradient id="aoS" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#ff9c70"/><stop offset="0.55" stop-color="#d4572f"/><stop offset="1" stop-color="#8e2f14"/></radialGradient></defs>
+<polygon points="40.0,396 88,411 88,520 40.0,520" fill="url(#aoL)"/>
+<polygon points="88,411 136.0,396 136.0,520 88,520" fill="url(#aoR)"/>
+<polygon points="40.0,396 88,411 136.0,396 88,381" fill="url(#aoT)"/>
+<polyline points="40.0,396 88,411 136.0,396" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/></g><g class="lp-float lp-f3"><defs><linearGradient id="abL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3592"/><stop offset="1" stop-color="#4655c9"/></linearGradient><linearGradient id="abR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a6cf0"/><stop offset="1" stop-color="#3f4fc0"/></linearGradient><linearGradient id="abT" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8c9bff"/><stop offset="1" stop-color="#5668e8"/></linearGradient><radialGradient id="abS" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#8a97ff"/><stop offset="0.55" stop-color="#4254d6"/><stop offset="1" stop-color="#232b82"/></radialGradient></defs>
+<polygon points="142.0,360 190,375 190,520 142.0,520" fill="url(#abL)"/>
+<polygon points="190,375 238.0,360 238.0,520 190,520" fill="url(#abR)"/>
+<polygon points="142.0,360 190,375 238.0,360 190,345" fill="url(#abT)"/>
+<polyline points="142.0,360 190,375 238.0,360" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/></g><g class="lp-float lp-f1"><defs><linearGradient id="atL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d8c78"/><stop offset="1" stop-color="#096556"/></linearGradient><linearGradient id="atR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22c9ac"/><stop offset="1" stop-color="#0f8f7b"/></linearGradient><linearGradient id="atT" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5be8cf"/><stop offset="1" stop-color="#1db79e"/></linearGradient><radialGradient id="atS" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#4fe3c8"/><stop offset="0.55" stop-color="#12a58d"/><stop offset="1" stop-color="#07594d"/></radialGradient></defs>
+<polygon points="248.0,270 312,285 312,520 248.0,520" fill="url(#atL)"/>
+<polygon points="312,285 376.0,270 376.0,520 312,520" fill="url(#atR)"/>
+<polygon points="248.0,270 312,285 376.0,270 312,255" fill="url(#atT)"/>
+<polyline points="248.0,270 312,285 376.0,270" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/></g></svg></div>
+      </div>
+    </section>
+
+    <!-- Features carousel -->
+    <section id="lp-features" class="lp-feat">
+      <div class="lp-container">
+        <div class="lp-tagwrap"><span class="lp-tag">Features</span></div>
+        <h2 class="lp-h2 lp-center">Everything you need to run your money, in one clean workspace</h2>
+        <div class="lp-track" id="lp-track" tabindex="0" aria-label="Feature highlights">
+        <article class="lp-fcard">
+          <p>Imagine knowing what is left before payday ends. The Financial Snapshot shows remaining cash flow, an income runway against your savings goal, a 6-month chart and ranked categories.</p>
+          <footer><span class="lp-ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span><div><strong>Dashboard</strong><small>Cash flow overview</small></div></footer>
+        </article>
+        <article class="lp-fcard">
+          <p>Semi-monthly, monthly or bi-weekly payslips with an interactive attendance calendar, automatic gross, deductions and net pay, and a printable payslip preview.</p>
+          <footer><span class="lp-ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg></span><div><strong>Salary & Basic Pay</strong><small>Payslips & attendance</small></div></footer>
+        </article>
+        <article class="lp-fcard">
+          <p>Match every expense to its cutoff, 1st to 15th and 16th to end, against net pay. Search, filter, tag recurring bills and sort any column.</p>
+          <footer><span class="lp-ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span><div><strong>Monthly Expenses</strong><small>Cutoff-matched tracking</small></div></footer>
+        </article>
+        <article class="lp-fcard">
+          <p>One-click 3-sheet Excel export and a full JSON backup, plus bulk copy, paste and delete on every table. Eight currencies supported.</p>
+          <footer><span class="lp-ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></span><div><strong>Export & Backup</strong><small>.xlsx · .json</small></div></footer>
+        </article>
+        <article class="lp-fcard">
+          <p>A focus timer with laps and saved sessions, and a built-in calculator, so quick math never leaves your ledger.</p>
+          <footer><span class="lp-ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><line x1="10" y1="2" x2="14" y2="2"/><line x1="12" y1="14" x2="15" y2="11"/><circle cx="12" cy="14" r="8"/></svg></span><div><strong>Timer & Calculator</strong><small>Stay focused</small></div></footer>
+        </article>
+        <article class="lp-fcard">
+          <p>Message friends inside your workspace with emoji, GIFs and images, with notifications for new messages and friend requests.</p>
+          <footer><span class="lp-ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg></span><div><strong>Ledger Chat</strong><small>Connect</small></div></footer>
+        </article>
+        <article class="lp-fcard">
+          <p>Take a break with Coin Stack, a 3D physics stacking game that loads only when you open it.</p>
+          <footer><span class="lp-ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M7 6h10a4 4 0 0 1 4 4l.8 5.6a2.4 2.4 0 0 1-4.2 1.4L16 15H8l-1.6 2a2.4 2.4 0 0 1-4.2-1.4L3 10a4 4 0 0 1 4-4z"/><path d="M8 9.5v3M6.5 11h3"/></svg></span><div><strong>Games</strong><small>Play</small></div></footer>
+        </article>
+        <article class="lp-fcard">
+          <p>Light and Dark mode, 13 curated color themes, and live Panel Opacity and Glass Blur sliders to make the workspace yours.</p>
+          <footer><span class="lp-ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></span><div><strong>Appearance</strong><small>Themes & glass</small></div></footer>
+        </article>
+        <article class="lp-fcard">
+          <p>Email and password with hashed credentials and HttpOnly sessions, Continue with Google, and Sign Out Other Devices. Every account is isolated.</p>
+          <footer><span class="lp-ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span><div><strong>Secure Accounts</strong><small>Private by design</small></div></footer>
+        </article>
+        </div>
+        <div class="lp-arrows">
+          <button type="button" class="lp-circle" id="lp-prev" aria-label="Previous"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg></button>
+          <button type="button" class="lp-circle" id="lp-next" aria-label="Next"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section id="lp-how" class="lp-how">
+      <div class="lp-container">
+        <div class="lp-tagwrap"><span class="lp-tag">How it Works</span></div>
+        <h2 class="lp-h2 lp-center">From payslip to clarity in three steps</h2>
+        <div class="lp-steps">
+          <div><b>01</b><h3>Log your pay</h3><p>Add a payslip with basic pay, attendance, deductions and bonuses. Net pay is calculated for you.</p></div>
+          <div><b>02</b><h3>Track every cutoff</h3><p>Record expenses against the 1st to 15th and 16th to end cutoffs and compare them to net pay.</p></div>
+          <div><b>03</b><h3>See what is left</h3><p>Your dashboard shows remaining cash flow, savings runway and ranked category spending.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Product mockup -->
+    <section id="lp-snapshot" class="lp-show">
+      <div class="lp-container">
+        <h2 class="lp-h2 lp-center">Imagine seeing your month<br/>before it ends</h2>
+        <div class="lp-browser" aria-hidden="true">
+          <div class="lp-chrome-bar"><i></i><i></i><i></i><span class="lp-url">app.clearledger</span></div>
+          <div class="lp-browser-body">
+            <aside>
+              <div class="lp-m-logo"><svg viewBox="0 0 32 32" width="26" height="26" fill="none" aria-hidden="true"><path d="M10 22V15M16 22V10M22 22V13" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></div>
+              <div class="lp-m-item"><span>Dashboard</span></div>
+              <div class="lp-m-item"><span>Salary &amp; Basic Pay</span></div>
+              <div class="lp-m-item"><span>Monthly Expenses</span></div>
+              <div class="lp-m-date">Dec 2026 | Cutoff 16–31</div>
+            </aside>
+            <div class="lp-m-main">
+              <div class="lp-m-chips"><em class="c1">Net Pay</em><em class="c2">Expenses</em><em class="c3">Saved</em><em class="c4">Bonus</em><em class="c5">Remaining</em></div>
+              <div class="lp-m-grid">
+                <div class="lp-m-chart"><div class="lp-mbar"><div><u style="height:70%"></u><s style="height:48%"></s></div><small>Jul</small></div><div class="lp-mbar"><div><u style="height:76%"></u><s style="height:52%"></s></div><small>Aug</small></div><div class="lp-mbar"><div><u style="height:74%"></u><s style="height:46%"></s></div><small>Sep</small></div><div class="lp-mbar"><div><u style="height:82%"></u><s style="height:58%"></s></div><small>Oct</small></div><div class="lp-mbar"><div><u style="height:79%"></u><s style="height:49%"></s></div><small>Nov</small></div><div class="lp-mbar"><div><u style="height:92%"></u><s style="height:56%"></s></div><small>Dec</small></div></div>
+                <div class="lp-m-card"><small>Remaining Cash Flow</small><strong>₱24,650</strong><div class="lp-m-meter"><u></u><u></u><u></u><u></u><u></u></div></div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
+    </section>
 
-      <div class="auth-card">
+    <!-- Get started (real auth forms; IDs & handlers untouched) -->
+    <section id="get-started" class="lp-start">
+      <div class="lp-container">
+        <div class="lp-tagwrap"><span class="lp-tag">Get Started</span></div>
+        <h2 class="lp-h2 lp-center">Join ClearLedger and see your cash flow clearly</h2>
+        <div class="auth-panel">
+<div class="auth-card">
         <div class="auth-card-head">
           <h2 id="auth-card-title">Welcome back</h2>
           <p id="auth-card-subtitle">Sign in to manage your salary and monthly expenses.</p>
@@ -401,8 +374,17 @@
             <button type="button" class="btn-inline-link" data-switch-auth="login">Sign in</button>
           </p>
         </form>
+</div>
+        </div>
       </div>
-    </div>
+    </section>
+
+    <footer class="lp-footer">
+      <div class="lp-container lp-footer-in">
+        <a class="lp-brand" href="#lp-top" data-lp-scroll="#lp-top"><svg viewBox="0 0 32 32" width="26" height="26" fill="none" aria-hidden="true"><path d="M10 22V15M16 22V10M22 22V13" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>ClearLedger</span></a>
+        <span>Personal salary, payslip and expense ledger.</span>
+      </div>
+    </footer>
   </section>
 
   <!-- ==================== 2. MAIN APP SHELL ==================== -->
@@ -675,5 +657,6 @@
   </script>
   <script type="module" src="/js/app.js"></script>
     <script src="/js/calculator.js"></script>
+  <script src="/js/landing.js"></script>
 </body>
 </html>

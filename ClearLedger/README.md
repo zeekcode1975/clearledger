@@ -6,6 +6,14 @@ A fast, zero-dependency personal finance web application for tracking **Salary &
 
 ---
 
+## Design Reboot — "Obsidian Studio"
+- **New landing page** replacing the split auth screen: floating pill nav, 3D pillar hero, ranked-bar insights panel, feature carousel, how-it-works, dashboard mockup, then the real Sign In / Create Account forms (all IDs and handlers unchanged).
+- **App reskin** via `public/css/reboot.css` (loaded last): true-black canvas, hairline borders, Manrope light typography, pill buttons, floating pill topbar, grid + horizon-glow backdrop.
+- **Theme engine**: new default `Obsidian Studio` preset (dark by default). The 12 existing themes, Light/Dark toggle, opacity/blur sliders and every feature are untouched.
+- New files: `public/css/landing.css`, `public/css/reboot.css`, `public/js/landing.js`.
+
+---
+
 ## Changelog: v2.0.0 vs. v1.0.0
 
 ### v2.0.0 — Build 2 (Current Release)
