@@ -273,7 +273,11 @@ function fileHTML(file) {
   if (!file) return '';
   const url = escapeHtml(file.url);
   if (file.type && file.type.startsWith('image/')) {
-    return `<a class="chat-img-link" href="${url}" target="_blank" rel="noopener"><img class="chat-img" src="${url}" alt="${escapeHtml(file.name)}" loading="lazy" onerror="this.style.display='none'; this.parentElement.innerHTML='<div class=\'chat-media-fallback\'>Image unavailable</div>';" /></a>`;
+    const editable = file.type !== 'image/svg+xml';
+    const editBtn = editable
+      ? `<button type="button" class="chat-img-edit" data-edit-image title="Edit image" aria-label="Edit image">${icon('edit')}</button>`
+      : '';
+    return `<span class="chat-img-wrap"><a class="chat-img-link" href="${url}" target="_blank" rel="noopener"><img class="chat-img" src="${url}" alt="${escapeHtml(file.name)}" loading="lazy" onerror="this.closest('.chat-img-wrap')?.querySelector('[data-edit-image]')?.remove(); this.style.display='none'; this.parentElement.innerHTML='<div class=\\'chat-media-fallback\\'>Image unavailable</div>';" /></a>${editBtn}</span>`;
   }
   return `<a class="chat-file" href="${url}" target="_blank" rel="noopener" download="${escapeHtml(file.name)}">${fileInnerHTML(file, 'Download')}</a>`;
 }
@@ -496,6 +500,8 @@ export function createChat(root, user, opts = {}) {
   let frame = null;
   let closed = false;
   let paused = false;
+  // Messages whose reaction is mid-flight: background polls must not overwrite the instant update.
+  const reactLocks = new Map();
   let msgSeq = 0;
   let msgAbort = null;
   let searchSeq = 0;
@@ -971,7 +977,11 @@ export function createChat(root, user, opts = {}) {
     const quote = p.replyTo
       ? `<div class="msg-quote"><b>${escapeHtml(nameOf(p.replyTo))}</b><span>${escapeHtml(preview(p.replyTo))}</span></div>` : '';
     const record = p.record ? recordCardHTML(p.record) : '';
-    const file = p.file ? `<div class="chat-file">${fileInnerHTML(p.file)}</div>` : '';
+    // An image that is still sending shows as the image itself, like it will once delivered.
+    const isImage = p.file && p.file.previewUrl && String(p.file.type || '').startsWith('image/');
+    const file = !p.file ? ''
+      : isImage ? `<img class="chat-img" src="${escapeHtml(p.file.previewUrl)}" alt="${escapeHtml(p.file.name)}" />`
+      : `<div class="chat-file">${fileInnerHTML(p.file)}</div>`;
     const bare = !p.body && !quote && (p.record || p.file);
 
     if (p.failed) {
@@ -1358,7 +1368,7 @@ export function createChat(root, user, opts = {}) {
     for (const update of updates) {
       const m = chat.messages.find((x) => x.id === update.id);
       if (!m) continue;
-      m.reactions = update.reactions;
+      if (!reactLocks.has(m.id)) m.reactions = update.reactions;
       if (update.deleted && !m.deleted) {
         Object.assign(m, { deleted: 1, body: '', attachment: '', file: null, edited_at: null });
         if (chat.editingId === m.id) {
@@ -1629,9 +1639,33 @@ export function createChat(root, user, opts = {}) {
 
   async function react(id, emoji) {
     setReactionPicker(null);
-    await apiRequest('/api/chat/react', { method: 'POST', body: { id, emoji } });
-    await loadMessages(false);
+    const m = chat.messages.find((x) => x.id === id);
+    if (!m) {
+      await apiRequest('/api/chat/react', { method: 'POST', body: { id, emoji } });
+      return;
+    }
+
+    // Show the result immediately: same emoji again removes mine, a different one replaces it.
+    const before = Array.isArray(m.reactions) ? m.reactions.slice() : [];
+    const mineNow = before.find((r) => r.user_id === user.id);
+    const others = before.filter((r) => r.user_id !== user.id);
+    m.reactions = mineNow && mineNow.emoji === emoji ? others : [...others, { user_id: user.id, emoji }];
+    reactLocks.set(id, (reactLocks.get(id) || 0) + 1);
     renderMessages();
+
+    try {
+      await apiRequest('/api/chat/react', { method: 'POST', body: { id, emoji } });
+    } catch (err) {
+      m.reactions = before;
+      throw err;
+    } finally {
+      const left = (reactLocks.get(id) || 1) - 1;
+      if (left <= 0) reactLocks.delete(id);
+      else reactLocks.set(id, left);
+      renderMessages();
+    }
+    // Quiet sync with the server (no waiting, no flicker if nothing changed).
+    if (!reactLocks.has(id)) loadMessages(false).then(() => renderMessages()).catch(() => {});
   }
 
   async function unsend(id, opener) {
@@ -1956,6 +1990,20 @@ export function createChat(root, user, opts = {}) {
         }
         if (chat.pickerId != null && !t.closest('.msg-picker') && !t.closest('[data-act="react"]') && !t.closest('.cl-emoji-popover')) {
           setReactionPicker(null);
+        }
+
+        const editImageBtn = t.closest('[data-edit-image]');
+        if (editImageBtn) {
+          e.preventDefault();
+          const link = editImageBtn.closest('.chat-img-wrap')?.querySelector('.chat-img-link');
+          const linkImg = link?.querySelector('img');
+          if (link) {
+            openImageViewer(link.getAttribute('href'), linkImg ? linkImg.alt : '', editImageBtn, {
+              startInEdit: true,
+              onSend: (file) => sendEditedImage(file),
+            });
+          }
+          return;
         }
 
         const imageLink = t.closest('.chat-img-link');

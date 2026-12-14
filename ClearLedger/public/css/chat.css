@@ -1403,3 +1403,25 @@ body:has(.sidebar.open) .qc.qcx { display: none; }
   min-width: 200px;
   min-height: 100px;
 }
+
+/* --- Hover edit button on chat images --- */
+.chat-img-wrap { position: relative; display: block; width: fit-content; max-width: 100%; }
+.chat-img-edit {
+  position: absolute; top: 8px; right: 8px;
+  display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  border-radius: 50%; border: 1px solid rgba(255, 255, 255, .18);
+  background: rgba(12, 16, 24, .72); color: #fff; cursor: pointer;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  opacity: 0; transform: translateY(-2px);
+  transition: opacity .15s ease, transform .15s ease, background .15s ease;
+}
+.chat-img-edit .chat-icon { width: 16px; height: 16px; }
+.chat-img-wrap:hover .chat-img-edit,
+.chat-img-edit:focus-visible { opacity: 1; transform: none; }
+.chat-img-edit:hover { background: rgba(12, 16, 24, .92); }
+@media (hover: none) {
+  .chat-img-edit { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-img-edit { transition: none; }
+}

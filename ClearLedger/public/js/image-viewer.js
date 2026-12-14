@@ -78,6 +78,8 @@ export function openImageViewer(url, name, opener, opts = {}) {
   const title = name || 'Image';
   const safeTitle = escapeHtml(title);
   const baseName = title.replace(/\.[a-z0-9]{2,5}$/i, '') || 'image';
+  // Re-editing an already edited image must not stack "-edited-edited" onto the name.
+  const editedBase = baseName.replace(/(-edited)+$/i, '') || 'image';
 
   const root = document.createElement('div');
   root.className = 'chat-viewer iv';
@@ -301,6 +303,8 @@ export function openImageViewer(url, name, opener, opts = {}) {
       const ok = await imgEl.decode().then(() => true).catch(() => imgEl.complete && imgEl.naturalWidth > 0);
       if (ok && viewer === root) switchToCanvas(false);
     }
+    // Opened from the hover edit button: go straight into edit mode.
+    if (opts.startInEdit && canEdit && viewer === root) openEditor();
   })();
 
   function switchToCanvas(announce = true) {
@@ -825,7 +829,7 @@ export function openImageViewer(url, name, opener, opts = {}) {
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(type)) type = 'image/png';
     const out = await canvasBlob(type, 0.92);
     if (!out) { toast('Could not save the edited image.'); return; }
-    saveBlob(out, `${baseName}-edited.${extFor(type)}`);
+    saveBlob(out, `${editedBase}-edited.${extFor(type)}`);
     toast('Edited image saved.');
   }
 
@@ -868,7 +872,7 @@ export function openImageViewer(url, name, opener, opts = {}) {
       if (!['image/png', 'image/jpeg', 'image/webp'].includes(type)) type = 'image/png';
       const out = await canvasBlob(type, 0.92);
       if (!out) throw new Error('Could not export the edited image.');
-      const fileObj = new File([out], `${baseName}-edited.${extFor(type)}`, { type });
+      const fileObj = new File([out], `${editedBase}-edited.${extFor(type)}`, { type });
       if (typeof opts.onSend === 'function') {
         await opts.onSend(fileObj);
         // The person may have pressed X while it sent; never close a different viewer.
