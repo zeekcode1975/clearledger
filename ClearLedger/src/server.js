@@ -464,6 +464,8 @@ function serveStatic(req, res, pathname) {
     res.writeHead(200, {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
       ...SECURITY_HEADERS,
+      // Embedded games are framed by our own Games page; everything else stays un-frameable.
+      ...(resolved.startsWith(path.join(PUBLIC_DIR, 'games') + path.sep) ? { 'X-Frame-Options': 'SAMEORIGIN' } : {}),
     });
     res.end(content);
   });

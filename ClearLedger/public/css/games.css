@@ -100,3 +100,7 @@
 @media (prefers-reduced-motion: reduce) {
   .cg-spinner { animation-duration: 2.4s; }
 }
+
+/* ---------- Embedded games (Neon 4) ---------- */
+.games-frame-bar { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.games-frame { display: block; width: 100%; height: clamp(440px, 76vh, 840px); border: 0; border-radius: var(--radius-lg, 12px); background: #04141b; }
