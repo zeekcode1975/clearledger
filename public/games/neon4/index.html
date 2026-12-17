@@ -1,0 +1,302 @@
+<!--
+HOW TO RUN:
+1. Extract `neon4_circuit_v9.zip`.
+2. Start a local HTTP server in the `neon4_circuit` folder:
+   - VS Code Live Server: Right-click `index.html` -> "Open with Live Server"
+   - Node.js: `npx serve .`  OR  Python 3: `python -m http.server 8080`
+3. Open `http://localhost:8080` in a WebGL2-enabled browser.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="NEON 4: Neon Circuit Kart Edition — High-speed 3D WebGL2 cyber-cycle arcade racer with drift mini-turbos, power-up items, and procedural tracks." />
+  <meta name="theme-color" content="#04050d" />
+  <title>NEON 4 // NEON CIRCUIT KART EDITION</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%2304050d'/><circle cx='32' cy='32' r='22' fill='none' stroke='%2300f5ff' stroke-width='5'/><circle cx='32' cy='32' r='10' fill='%23ff00aa'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;700&display=swap" />
+  <link rel="stylesheet" href="./css/styles.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+
+  <canvas id="game-canvas" aria-label="NEON 4 3D Cyber-Cycle Race Viewport"></canvas>
+  <div id="speed-lines" aria-hidden="true"></div>
+  <div id="countdown-banner" aria-live="assertive">3</div>
+  <div id="status-pill" class="tone-lime" aria-live="polite">SLIPSTREAM CHARGING</div>
+  <div id="incoming-warning" aria-live="assertive">WARNING // SEEKER LOCK</div>
+  <div id="wrong-way-pill" aria-live="polite">REVERSE HEADING</div>
+
+  <!-- LOADING SCREEN -->
+  <section id="screen-loading" class="screen active" aria-label="Loading Neon Circuit" aria-busy="true">
+    <div class="loading-backdrop" aria-hidden="true"></div>
+    <div class="panel loading-panel">
+      <div class="loader-core" aria-hidden="true">
+        <div class="loader-ring outer"></div>
+        <div class="loader-ring inner"></div>
+        <div class="loader-dot"></div>
+      </div>
+      <div class="loading-brand">NEON 4</div>
+      <div class="loading-sub">NEON CIRCUIT // KART OVERDRIVE</div>
+
+      <div class="loading-progress-meta">
+        <span id="loading-stage">BOOTING WEBGL2 RENDER PIPELINE...</span>
+        <span id="loading-percent">0%</span>
+      </div>
+      <div class="loading-bar-track" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="loading-progressbar">
+        <div id="loading-bar-fill"></div>
+      </div>
+      <div class="loading-tip" id="loading-tip">
+        TIP: SMASH HOLOGRAPHIC ITEM CUBES AND PRESS [E] TO UNLEASH POWER-UPS
+      </div>
+    </div>
+  </section>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div id="hud-top-left" class="hud-card">
+      <div>
+        <div class="pos-sub">POSITION</div>
+        <div class="pos-box" id="hud-pos">1<span class="pos-denom">/6</span></div>
+      </div>
+      <div class="hud-divider" aria-hidden="true"></div>
+      <div>
+        <div class="pos-sub">LAP</div>
+        <div class="pos-box lap-accent" id="hud-lap">1<span class="pos-denom">/3</span></div>
+      </div>
+      <div class="hud-divider" aria-hidden="true"></div>
+      <div>
+        <div class="pos-sub">COINS</div>
+        <div class="pos-box coin-accent" id="hud-coins">0<span class="pos-denom">/10</span></div>
+      </div>
+    </div>
+
+    <!-- MARIO KART ITEM ROULETTE SLOT -->
+    <div id="hud-item-wrap">
+      <div id="hud-item-box" class="empty" aria-label="Held Power-Up Item">
+        <div id="hud-item-icon">?</div>
+        <div id="hud-item-count" class="hidden">x3</div>
+      </div>
+      <div id="hud-item-name">NO ITEM</div>
+      <div id="hud-item-key">[E] USE ITEM</div>
+    </div>
+
+    <div id="hud-top-right-group">
+      <button id="pause-btn-mobile" class="neon-btn secondary" type="button" aria-label="Pause race">PAUSE</button>
+      <div id="hud-top-right" class="hud-card">
+        <div class="time-label">CURRENT LAP</div>
+        <div class="time-val" id="hud-lap-time">00:00.00</div>
+        <div class="time-label best-accent">BEST LAP</div>
+        <div class="time-val best-val" id="hud-best-time">--:--.--</div>
+      </div>
+    </div>
+
+    <div id="minimap-wrap" aria-label="Circuit minimap">
+      <canvas id="minimap-canvas" width="200" height="200"></canvas>
+    </div>
+
+    <div id="hud-bottom-right" class="hud-card">
+      <div class="hud-air-row" id="hud-air-row" aria-hidden="true">
+        <span class="air-tag" id="hud-air-tag">AIRTIME</span>
+        <span class="air-val" id="hud-airtime">0.00s</span>
+      </div>
+      <div class="speed-readout" id="hud-speed">0</div>
+      <div class="speed-unit" id="hud-speed-unit">KM/H // BOOST</div>
+      <div class="boost-track" role="progressbar" aria-label="Boost energy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="boost-progressbar">
+        <div id="boost-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Touch Controls -->
+  <div id="touch-controls">
+    <div id="joystick-zone" aria-label="Steering joystick">
+      <div id="joystick-knob"></div>
+    </div>
+    <div class="touch-btns">
+      <button class="touch-btn item" id="btn-touch-item" type="button" aria-label="Use Item">ITEM</button>
+      <button class="touch-btn" id="btn-touch-drift" type="button" aria-label="Drift">DRIFT</button>
+      <button class="touch-btn boost" id="btn-touch-boost" type="button" aria-label="Boost">BOOST</button>
+    </div>
+  </div>
+
+  <!-- MAIN MENU -->
+  <main id="screen-menu" class="screen" inert>
+    <div class="panel">
+      <h1 class="title">NEON 4</h1>
+      <div class="subtitle">NEON CIRCUIT // KART EDITION</div>
+      <div class="seed-row">
+        <label for="seed-input">CIRCUIT SEED</label>
+        <input id="seed-input" type="number" value="4049" min="1" max="999999" inputmode="numeric" />
+        <button id="btn-random-seed" class="neon-btn secondary" type="button">NEW</button>
+      </div>
+      <div class="seed-row">
+        <label for="menu-difficulty">CLASS</label>
+        <select id="menu-difficulty" class="menu-select">
+          <option value="chill">100CC // ROOKIE</option>
+          <option value="standard" selected>150CC // STANDARD</option>
+          <option value="ace">200CC // ACE</option>
+        </select>
+      </div>
+      <div class="btn-group">
+        <button id="btn-start" class="neon-btn" type="button">LAUNCH RACE</button>
+        <button id="btn-settings" class="neon-btn secondary" type="button">SYSTEM SETTINGS</button>
+      </div>
+      <p class="controls-hint">
+        WASD / ARROWS: DRIVE &bull; SPACE: HOP / DRIFT MINI-TURBO &bull; E: USE ITEM &bull; SHIFT: BOOST &bull; C: CAMERA
+      </p>
+    </div>
+  </main>
+
+  <!-- SETTINGS -->
+  <section id="screen-settings" class="screen" aria-label="System Settings" inert>
+    <div class="panel">
+      <h2 class="panel-heading cyan">SYSTEM SETTINGS</h2>
+      <div class="setting-row">
+        <label for="opt-difficulty">RIVAL CLASS</label>
+        <select id="opt-difficulty">
+          <option value="chill">100CC (ROOKIE)</option>
+          <option value="standard" selected>150CC (STANDARD)</option>
+          <option value="ace">200CC (ACE)</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label for="opt-quality">GRAPHICS QUALITY</label>
+        <select id="opt-quality">
+          <option value="auto" selected>ADAPTIVE (AUTO)</option>
+          <option value="high">ULTRA NEON</option>
+          <option value="medium">BALANCED</option>
+          <option value="low">PERFORMANCE</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label for="opt-volume">MASTER AUDIO</label>
+        <input id="opt-volume" type="range" min="0" max="1" step="0.05" value="0.65" />
+      </div>
+      <div class="setting-row">
+        <label for="opt-fov">CAMERA FOV</label>
+        <select id="opt-fov">
+          <option value="68">CLOSE-UP (68&deg;)</option>
+          <option value="74" selected>STANDARD (74&deg;)</option>
+          <option value="82">WIDE (82&deg;)</option>
+        </select>
+      </div>
+      <div class="btn-group mt-lg">
+        <button id="btn-settings-back" class="neon-btn" type="button">APPLY &amp; RETURN</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAUSE -->
+  <section id="screen-pause" class="screen" aria-label="Simulation Paused" inert>
+    <div class="panel">
+      <h2 class="panel-heading magenta">SIMULATION PAUSED</h2>
+      <div class="btn-group">
+        <button id="btn-resume" class="neon-btn" type="button">RESUME RACE</button>
+        <button id="btn-restart-pause" class="neon-btn secondary" type="button">RESTART CIRCUIT</button>
+        <button id="btn-quit-menu" class="neon-btn secondary" type="button">ABORT TO MENU</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="screen-results" class="screen" aria-label="Race Results" inert>
+    <div class="panel panel-wide">
+      <h2 id="results-headline" class="results-title">CIRCUIT COMPLETE</h2>
+      <div id="results-sub" class="results-sub">FINAL TELEMETRY</div>
+      <div class="table-scroll">
+        <table class="results-table">
+          <thead>
+            <tr>
+              <th>POS</th>
+              <th>RIDER</th>
+              <th>TOTAL TIME</th>
+              <th>BEST LAP</th>
+            </tr>
+          </thead>
+          <tbody id="results-tbody"></tbody>
+        </table>
+      </div>
+      <div class="btn-group btn-row">
+        <button id="btn-race-again" class="neon-btn" type="button">RACE AGAIN</button>
+        <button id="btn-new-circuit" class="neon-btn secondary" type="button">NEW SEED</button>
+        <button id="btn-results-menu" class="neon-btn secondary" type="button">MENU</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ERROR FALLBACK -->
+  <section id="screen-error" class="screen" role="alert" inert>
+    <div class="panel">
+      <h2 class="panel-heading magenta">SYSTEM INITIALIZATION FAILED</h2>
+      <p id="error-message" class="error-text">
+        Unable to initialize WebGL2 or load game modules. Please run this project from a local web server (e.g. <code>npx serve .</code> or <code>python -m http.server 8080</code>) with hardware acceleration enabled.
+      </p>
+    </div>
+  </section>
+
+  <script>
+    window.showBootError = function (msg) {
+      const loading = document.getElementById('screen-loading');
+      const menu = document.getElementById('screen-menu');
+      const err = document.getElementById('screen-error');
+      const errMsg = document.getElementById('error-message');
+      if (loading) {
+        loading.classList.remove('active');
+        loading.setAttribute('inert', '');
+      }
+      if (menu) {
+        menu.classList.remove('active');
+        menu.setAttribute('inert', '');
+      }
+      if (err) {
+        err.classList.add('active');
+        err.removeAttribute('inert');
+      }
+      if (msg && errMsg) {
+        errMsg.textContent = msg;
+      }
+    };
+
+    if (window.location.protocol === 'file:') {
+      window.showBootError(
+        'Cannot load ES modules over file:// protocol. Start a local server (e.g., npx serve . or python -m http.server 8080) and open http://localhost:8080.'
+      );
+    }
+
+    const screenObserver = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        if (m.type === 'attributes' && m.attributeName === 'class') {
+          const el = m.target;
+          if (el.classList.contains('active')) {
+            el.removeAttribute('inert');
+          } else {
+            el.setAttribute('inert', '');
+          }
+        }
+      }
+    });
+    document.querySelectorAll('.screen').forEach((screen) => {
+      screenObserver.observe(screen, { attributes: true });
+    });
+  </script>
+  <script type="module">
+    import('./js/main.js').catch((err) => {
+      console.error('Module load failure:', err);
+      window.showBootError(
+        'Failed to load 3D engine modules. Check your internet connection (Three.js CDN) or local server path, then reload.'
+      );
+    });
+  </script>
+</body>
+</html>
