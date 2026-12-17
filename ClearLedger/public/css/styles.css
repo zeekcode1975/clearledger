@@ -51,14 +51,14 @@
   --primary-border: #d0d5dd;
 
   /* 10% Crisp Emerald Accent & Semantic Colors */
-  --accent: #059669;
-  --accent-hover: #047857;
-  --accent-soft: #ecfdf5;
-  --accent-border: #a7f3d0;
+  --accent: hsl(calc(161 + var(--theme-shift, 0)) 94% 30%);
+  --accent-hover: hsl(calc(163 + var(--theme-shift, 0)) 94% 24%);
+  --accent-soft: hsl(calc(152 + var(--theme-shift, 0)) 81% 96%);
+  --accent-border: hsl(calc(152 + var(--theme-shift, 0)) 76% 80%);
 
-  --emerald: #059669;
-  --emerald-soft: #ecfdf5;
-  --emerald-border: #a7f3d0;
+  --emerald: hsl(calc(161 + var(--theme-shift, 0)) 94% 30%);
+  --emerald-soft: hsl(calc(152 + var(--theme-shift, 0)) 81% 96%);
+  --emerald-border: hsl(calc(152 + var(--theme-shift, 0)) 76% 80%);
 
   --crimson: #dc2626;
   --crimson-soft: #fef2f2;
@@ -88,8 +88,8 @@
   --hero-bar-right-top: #cfd8e3;
   --hero-bar-right-bot: #b1becc;
   --hero-bar-top: #ffffff;
-  --hero-accent-cap: #6ee7b7;
-  --hero-accent-deep: #065f46;
+  --hero-accent-cap: hsl(calc(156 + var(--theme-shift, 0)) 72% 67%);
+  --hero-accent-deep: hsl(calc(163 + var(--theme-shift, 0)) 88% 20%);
 
   /* Workspace Frosted Glass & Architectural Backdrop (Light Mode) */
   --sidebar-glass: rgba(255, 255, 255, 0.64);
@@ -141,7 +141,7 @@
   --text-secondary: #c2c8d2;
   --text-muted: #8b94a3;
 
-  --brand-bg: #10b981;
+  --brand-bg: hsl(calc(160 + var(--theme-shift, 0)) 84% 39%);
   --navy-900: #1b1f26;
   --primary: #f4f5f7;
   --primary-hover: #d1d5db;
@@ -149,14 +149,14 @@
   --primary-soft: rgba(255, 255, 255, 0.07);
   --primary-border: #343c4a;
 
-  --accent: #10b981;
-  --accent-hover: #34d399;
-  --accent-soft: rgba(16, 185, 129, 0.14);
-  --accent-border: rgba(16, 185, 129, 0.3);
+  --accent: hsl(calc(160 + var(--theme-shift, 0)) 84% 39%);
+  --accent-hover: hsl(calc(158 + var(--theme-shift, 0)) 64% 52%);
+  --accent-soft: hsl(calc(160 + var(--theme-shift, 0)) 84% 39% / 0.14);
+  --accent-border: hsl(calc(160 + var(--theme-shift, 0)) 84% 39% / 0.3);
 
-  --emerald: #10b981;
-  --emerald-soft: rgba(16, 185, 129, 0.14);
-  --emerald-border: rgba(16, 185, 129, 0.3);
+  --emerald: hsl(calc(160 + var(--theme-shift, 0)) 84% 39%);
+  --emerald-soft: hsl(calc(160 + var(--theme-shift, 0)) 84% 39% / 0.14);
+  --emerald-border: hsl(calc(160 + var(--theme-shift, 0)) 84% 39% / 0.3);
 
   --crimson: #f87171;
   --crimson-soft: rgba(248, 113, 113, 0.14);
@@ -182,8 +182,8 @@
   --hero-bar-right-top: #64748b;
   --hero-bar-right-bot: #334155;
   --hero-bar-top: #f8fafc;
-  --hero-accent-cap: #a7f3d0;
-  --hero-accent-deep: #064e3b;
+  --hero-accent-cap: hsl(calc(152 + var(--theme-shift, 0)) 76% 80%);
+  --hero-accent-deep: hsl(calc(164 + var(--theme-shift, 0)) 86% 16%);
 
   /* Workspace Frosted Glass & Architectural Backdrop (Dark Mode) */
   --sidebar-glass: rgba(20, 23, 28, 0.58);
@@ -2365,7 +2365,7 @@ html[data-workspace="ready"] body:has(.calc.calcx.left):has(.qc.qcx.left:not(.hi
   --tone: var(--accent);
   --tone-soft: var(--accent-soft);
   --tone-border: var(--accent-border);
-  --tone-glow: rgba(5, 150, 105, 0.18);
+  --tone-glow: hsl(calc(161 + var(--theme-shift, 0)) 94% 30% / 0.18);
   position: relative;
   pointer-events: auto;
   width: fit-content;

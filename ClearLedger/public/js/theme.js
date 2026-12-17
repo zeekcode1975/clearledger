@@ -98,6 +98,42 @@ export const APPEARANCE_PRESETS = [
   },
 ];
 
+// Ten hue-based themes. Each uses a 60-30-10 split: tinted neutrals, ink, one accent.
+function hslHex(h, s, l) {
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  const channel = (n) => {
+    const k = (n + h / 30) % 12;
+    const v = l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(v * 255).toString(16).padStart(2, '0');
+  };
+  return `#${channel(0)}${channel(8)}${channel(4)}`;
+}
+
+function hueTheme(id, name, harmony, hue) {
+  const shade = (s, l) => hslHex(hue, s, l);
+  return {
+    id,
+    name,
+    harmony,
+    hueShift: hue - 152, // 152 is the green the design was drawn in
+    light: { canvas: shade(25, 96), surface: '#ffffff', subtle: shade(22, 93), border: shade(18, 86), ink: shade(30, 10), accent: shade(72, 34), accentHover: shade(75, 27), accentSoft: shade(70, 94), accentBorder: shade(65, 80) },
+    dark: { canvas: shade(30, 4), surface: shade(24, 7), subtle: shade(20, 10), border: shade(18, 18), ink: shade(25, 96), accent: shade(80, 62), accentHover: shade(85, 74), accentSoft: `hsla(${hue}, 80%, 62%, 0.13)`, accentBorder: `hsla(${hue}, 80%, 62%, 0.34)` },
+  };
+}
+
+APPEARANCE_PRESETS.push(
+  hueTheme('h-ocean', 'Deep Ocean', 'Analogous Blue', 210),
+  hueTheme('h-royal', 'Royal Blue', 'Cool Monochrome', 228),
+  hueTheme('h-violet', 'Violet Dusk', 'Analogous Violet', 262),
+  hueTheme('h-orchid', 'Orchid', 'Split-Complementary', 292),
+  hueTheme('h-rose', 'Rose Quartz', 'Warm Analogous', 335),
+  hueTheme('h-crimson', 'Crimson', 'Complement of Teal', 355),
+  hueTheme('h-tangerine', 'Tangerine', 'Triadic Warm', 24),
+  hueTheme('h-gold', 'Golden Hour', 'Triadic Gold', 44),
+  hueTheme('h-lime', 'Fresh Lime', 'Analogous Yellow-Green', 88),
+  hueTheme('h-cyan', 'Arctic Cyan', 'Cool Analogous', 190),
+);
+
 const OPACITY_MIN = 20;
 const OPACITY_MAX = 100;
 const BLUR_MIN = 0;
@@ -177,6 +213,7 @@ export function applyAppearance() {
   const menuAlpha = solid ? 1 : Math.max(0.86, ratio);
   const satPct = solid || blurPx <= 0 ? 100 : Math.round(115 + (blurPx / BLUR_MAX) * 55);
   const root = document.documentElement.style;
+  root.setProperty('--theme-shift', String(preset.hueShift || 0));
 
   document.documentElement.setAttribute('data-bg', appearance.showBackground ? 'on' : 'off');
   document.documentElement.setAttribute('data-glass', solid ? 'off' : 'on');

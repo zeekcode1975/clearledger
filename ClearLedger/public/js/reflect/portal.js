@@ -27,28 +27,28 @@ const DEFS = `
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
     <linearGradient id="rfArchStroke" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="1160" y2="0">
-      <stop offset="0" stop-color="#053b26" stop-opacity="0" />
-      <stop offset="0.07" stop-color="#053b26" />
-      <stop offset="0.22" stop-color="#10b981" />
-      <stop offset="0.38" stop-color="#34f58b" />
-      <stop offset="0.5" stop-color="#eafff4" />
-      <stop offset="0.62" stop-color="#34f58b" />
-      <stop offset="0.78" stop-color="#10b981" />
-      <stop offset="0.93" stop-color="#053b26" />
-      <stop offset="1" stop-color="#053b26" stop-opacity="0" />
+      <stop offset="0" style="stop-color:hsl(calc(157 + var(--theme-shift, 0)) 84% 13%)" stop-opacity="0" />
+      <stop offset="0.07" style="stop-color:hsl(calc(157 + var(--theme-shift, 0)) 84% 13%)" />
+      <stop offset="0.22" style="stop-color:hsl(calc(160 + var(--theme-shift, 0)) 84% 39%)" />
+      <stop offset="0.38" style="stop-color:hsl(calc(147 + var(--theme-shift, 0)) 91% 58%)" />
+      <stop offset="0.5" style="stop-color:hsl(calc(149 + var(--theme-shift, 0)) 100% 96%)" />
+      <stop offset="0.62" style="stop-color:hsl(calc(147 + var(--theme-shift, 0)) 91% 58%)" />
+      <stop offset="0.78" style="stop-color:hsl(calc(160 + var(--theme-shift, 0)) 84% 39%)" />
+      <stop offset="0.93" style="stop-color:hsl(calc(157 + var(--theme-shift, 0)) 84% 13%)" />
+      <stop offset="1" style="stop-color:hsl(calc(157 + var(--theme-shift, 0)) 84% 13%)" stop-opacity="0" />
     </linearGradient>
     <linearGradient id="rfArchGlow" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="1160" y2="0">
-      <stop offset="0" stop-color="#053b26" stop-opacity="0" />
-      <stop offset="0.14" stop-color="#0a7a52" stop-opacity="0.7" />
-      <stop offset="0.5" stop-color="#34f58b" />
-      <stop offset="0.86" stop-color="#0a7a52" stop-opacity="0.7" />
-      <stop offset="1" stop-color="#053b26" stop-opacity="0" />
+      <stop offset="0" style="stop-color:hsl(calc(157 + var(--theme-shift, 0)) 84% 13%)" stop-opacity="0" />
+      <stop offset="0.14" style="stop-color:hsl(calc(159 + var(--theme-shift, 0)) 85% 26%)" stop-opacity="0.7" />
+      <stop offset="0.5" style="stop-color:hsl(calc(147 + var(--theme-shift, 0)) 91% 58%)" />
+      <stop offset="0.86" style="stop-color:hsl(calc(159 + var(--theme-shift, 0)) 85% 26%)" stop-opacity="0.7" />
+      <stop offset="1" style="stop-color:hsl(calc(157 + var(--theme-shift, 0)) 84% 13%)" stop-opacity="0" />
     </linearGradient>
     <radialGradient id="rfSky" gradientUnits="userSpaceOnUse" cx="600" cy="322" r="560" gradientTransform="translate(0 322) scale(1 0.56) translate(0 -322)">
-      <stop offset="0" stop-color="#34f58b" stop-opacity="0.3" />
-      <stop offset="0.32" stop-color="#10b981" stop-opacity="0.13" />
-      <stop offset="0.72" stop-color="#053b26" stop-opacity="0.07" />
-      <stop offset="1" stop-color="#053b26" stop-opacity="0" />
+      <stop offset="0" style="stop-color:hsl(calc(147 + var(--theme-shift, 0)) 91% 58%)" stop-opacity="0.3" />
+      <stop offset="0.32" style="stop-color:hsl(calc(160 + var(--theme-shift, 0)) 84% 39%)" stop-opacity="0.13" />
+      <stop offset="0.72" style="stop-color:hsl(calc(157 + var(--theme-shift, 0)) 84% 13%)" stop-opacity="0.07" />
+      <stop offset="1" style="stop-color:hsl(calc(157 + var(--theme-shift, 0)) 84% 13%)" stop-opacity="0" />
     </radialGradient>
     <filter id="rfBlurXL" x="-20%" y="-90%" width="140%" height="260%"><feGaussianBlur stdDeviation="34" /></filter>
     <filter id="rfBlurM" x="-10%" y="-50%" width="120%" height="200%"><feGaussianBlur stdDeviation="12" /></filter>
@@ -178,18 +178,6 @@ export function createPortal(stage, { reducedMotion = false } = {}) {
   my.on('change', schedule);
 
   const spring = { type: 'spring', stiffness: 70, damping: 15, mass: 0.8 };
-  window.addEventListener('pointermove', (e) => {
-    if (!enabled || e.pointerType === 'touch') return;
-    const nx = (e.clientX / window.innerWidth - 0.5) * 2;
-    const ny = (e.clientY / window.innerHeight - 0.5) * 2;
-    animate(mx, nx, spring);
-    animate(my, ny, spring);
-  }, { passive: true });
-  document.addEventListener('pointerleave', () => {
-    animate(mx, 0, spring);
-    animate(my, 0, spring);
-  });
-
   return {
     setEnabled(on) {
       enabled = on && !reducedMotion;

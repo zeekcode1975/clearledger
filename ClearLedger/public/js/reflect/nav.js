@@ -154,11 +154,7 @@ export function initChatMotion() {
     }
     const y = active.offsetTop;
     g.style.height = `${active.offsetHeight}px`;
-    if (lastGliderY == null || reduced()) {
-      animate(g, { y }, { duration: 0 });
-    } else {
-      animate(g, { y: [lastGliderY, y] }, SPRING);
-    }
+    g.style.transform = `translateY(${y}px)`;
     lastGliderY = y;
     queueMicrotask(() => { busy = false; });
 
