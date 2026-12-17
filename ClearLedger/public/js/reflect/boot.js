@@ -1,6 +1,5 @@
-// Reflect shell bootstrap: portal, nav, right rail, command palette
+// App shell bootstrap: sidebar nav, shared rail, command palette
 // and boot hydration skeletons.
-import { createPortal } from './portal.js';
 import { initNav, initViewTransitions } from './nav.js';
 import { initRail } from './rail.js';
 import { initPalette } from './palette.js';
@@ -15,7 +14,6 @@ const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Stale "collapsed sidebar" preference would make the brand button toggle instead of navigate.
 shell.classList.remove('sidebar-collapsed');
 
-const portal = createPortal($('#rf-stage'));
 const nav = initNav(dock);
 const rail = initRail();
 initPalette();
@@ -69,20 +67,6 @@ initViewTransitions();
   new MutationObserver(() => place(true)).observe(sidebar, { attributes: true, attributeFilter: ['class'] });
   mq.addEventListener?.('change', () => place(false));
 })();
-
-// ---------------------------------------------------------------------------
-// Ambient effects toggle (replaces the old theme toggle in the top bar)
-// ---------------------------------------------------------------------------
-const fxBtn = $('#theme-toggle-btn');
-const fxOn = () => localStorage.getItem('cl_rf_fx') !== 'off';
-function applyFx() {
-  const on = fxOn();
-  shell.dataset.fx = on ? 'on' : 'off';
-  fxBtn.setAttribute('aria-pressed', String(on));
-  portal.setEnabled(on);
-}
-fxBtn.addEventListener('click', () => { localStorage.setItem('cl_rf_fx', fxOn() ? 'off' : 'on'); applyFx(); });
-applyFx();
 
 // ---------------------------------------------------------------------------
 // First name next to the avatar

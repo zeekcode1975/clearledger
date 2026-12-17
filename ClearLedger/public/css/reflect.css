@@ -1,7 +1,8 @@
 /* ============================================================================
-   ClearLedger — "Reflect" shell (emerald portal + floating 3-pane glass dock)
-   Loaded LAST. Everything is scoped to #app-shell so the landing / auth screen
-   keeps its own styling. Only transform / opacity / filter / clip-path animate.
+   ClearLedger — app shell (SaaS layout: fixed sidebar | workspace | shared rail)
+   Same obsidian + emerald palette and Inter / JetBrains Mono type as the landing
+   page. Loaded LAST. Everything is scoped to #app-shell so the landing / auth
+   screen keeps its own styling.
    ========================================================================== */
 
 /* ---------- 0. Tokens (legacy tokens are remapped so every old view adapts) ---------- */
@@ -28,9 +29,9 @@ html:has(#app-shell:not(.hidden)),
   --rf-sans: 'Inter', 'Geist', 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --rf-mono: 'JetBrains Mono', 'Geist Mono', 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --rf-nav-h: 48px;
-  --rf-dock-top: clamp(262px, 39vh, 410px);
-  --rf-dock-w: min(1360px, calc(100vw - 40px));
+  --rf-sidebar-w: 256px;
+  --rf-rail-w: 320px;
+  --rf-sidebar-bg: hsl(calc(150 + var(--theme-shift, 0)) 20% 3.5%);
 
   color-scheme: dark;
 
@@ -86,12 +87,11 @@ html:has(#app-shell:not(.hidden)),
   --font-mono: var(--rf-mono);
 }
 
-/* Main pages scroll as a normal document: the shell grows with its content and
-   the glass dock is laid out in flow (see section 4). Only the chat view keeps a
-   locked viewport so its message log can own the scroll. */
+/* Main pages scroll as a normal document. Only the chat view keeps a locked
+   viewport so its message log can own the scroll. */
 html:has(#app-shell:not(.hidden)),
 html:has(#app-shell:not(.hidden)) body {
-  background: hsl(calc(150 + var(--theme-shift, 0)) 17% 2%);
+  background: var(--rf-bg);
 }
 html:has(#app-shell:not(.hidden)) {
   height: auto;
@@ -103,8 +103,6 @@ html:has(#app-shell:not(.hidden)) body {
   min-height: 100vh;
   overflow: visible;
 }
-
-/* Chat view: lock the page so the dock fills the remaining viewport. */
 html:has(#app-shell:not(.hidden) #rf-dock[data-view='chat']) {
   height: 100%;
   overflow: hidden;
@@ -116,14 +114,13 @@ html:has(#app-shell:not(.hidden) #rf-dock[data-view='chat']) body {
 
 #app-shell {
   position: relative;
-  display: flow-root; /* keeps the dock's top margin inside the shell */
+  display: block;
   min-height: 100vh;
   min-height: 100dvh;
   font-family: var(--rf-sans);
   color: var(--rf-text);
   background: var(--rf-bg);
   overflow-x: clip;
-  overflow-y: visible;
   -webkit-font-smoothing: antialiased;
 }
 #app-shell:has(.rf-dock[data-view='chat']) {
@@ -136,349 +133,109 @@ html:has(#app-shell:not(.hidden) #rf-dock[data-view='chat']) body {
 #app-shell .app-bg-art { display: none; }
 #app-shell ::selection { background: hsl(calc(147 + var(--theme-shift, 0)) 91% 58% / 0.28); color: #fff; }
 
-/* ---------- 1. Atmosphere ---------- */
-.rf-stage {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-  background:
-    radial-gradient(120% 70% at 50% calc(var(--rf-dock-top) + 40px), hsl(calc(157 + var(--theme-shift, 0)) 84% 13% / 0.38), transparent 62%),
-    linear-gradient(180deg, hsl(calc(150 + var(--theme-shift, 0)) 17% 2%) 0%, hsl(calc(144 + var(--theme-shift, 0)) 26% 4%) 52%, hsl(calc(144 + var(--theme-shift, 0)) 22% 5%) 100%);
-}
-.rf-stage::after { /* film grain: kills banding in the dark gradients */
-  content: '';
-  position: absolute;
-  inset: 0;
-  opacity: 0.075;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-}
-.rf-px { position: absolute; inset: 0; will-change: transform; }
-.rf-layer { position: absolute; will-change: transform, opacity; }
-
-.rf-orbits {
-  position: absolute;
-  left: 50%;
-  top: calc(var(--rf-dock-top) + 6px);
-  width: 1700px;
-  height: 1700px;
-  margin: -850px 0 0 -850px;
-  animation: rfOrbit 60s linear infinite;
-}
-.rf-orbits svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.rf-dust-field { position: absolute; left: 50%; top: calc(var(--rf-dock-top) + 6px); width: 0; height: 0; }
-.rf-speck { position: absolute; left: 0; top: 0; width: 2px; height: 2px; border-radius: 50%; background: var(--rf-mint-2); opacity: 0; will-change: transform, opacity; animation: rfRise var(--d, 9s) linear var(--delay, 0s) infinite; }
-
-.rf-arch-wrap {
-  position: absolute;
-  left: 50%;
-  top: calc(var(--rf-dock-top) + 6px);
-  --rf-aw: min(1180px, 112vw, calc((var(--rf-dock-top) - 78px) * 3.64));
-  width: var(--rf-aw);
-  aspect-ratio: 1200 / 330;
-  margin-left: calc(var(--rf-aw) / -2);
-  transform: translateY(-100%);
-  pointer-events: none;
-}
-.rf-arch-wrap > .rf-px, .rf-arch-wrap .rf-layer { inset: 0; }
-.rf-arch-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.rf-arch-bloom { mix-blend-mode: screen; animation: rfBreathe 6s ease-in-out infinite alternate; transform-origin: 50% 100%; }
-.rf-arch-core { mix-blend-mode: screen; animation: rfBreatheCore 6s ease-in-out infinite alternate; transform-origin: 50% 100%; }
-.rf-arch-sky { mix-blend-mode: screen; opacity: 0.9; }
-
-.rf-horizon {
-  position: absolute;
-  left: 50%;
-  top: calc(var(--rf-dock-top) + 5px);
-  width: min(1700px, 150vw);
-  height: 2px;
-  margin-left: calc(min(1700px, 150vw) / -2);
-  mix-blend-mode: screen;
-}
-.rf-horizon-line { inset: 0; background: linear-gradient(90deg, transparent 0%, hsl(calc(160 + var(--theme-shift, 0)) 84% 39% / 0) 6%, hsl(calc(147 + var(--theme-shift, 0)) 91% 58% / 0.55) 30%, hsl(calc(149 + var(--theme-shift, 0)) 100% 96%) 50%, hsl(calc(147 + var(--theme-shift, 0)) 91% 58% / 0.55) 70%, hsl(calc(160 + var(--theme-shift, 0)) 84% 39% / 0) 94%, transparent 100%); animation: rfPulse 6s ease-in-out infinite alternate; }
-.rf-horizon-flare {
-  left: 8%; right: 8%; top: -22px; bottom: -22px;
-  background: radial-gradient(50% 50% at 50% 50%, hsl(calc(152 + var(--theme-shift, 0)) 76% 80% / 0.55), hsl(calc(147 + var(--theme-shift, 0)) 91% 58% / 0.18) 45%, transparent 72%);
-  filter: blur(8px);
-  animation: rfPulse 6s ease-in-out infinite alternate;
-}
-.rf-horizon-bloom {
-  left: 14%; right: 14%; top: 0; height: 190px;
-  background: radial-gradient(50% 100% at 50% 0%, hsl(calc(147 + var(--theme-shift, 0)) 91% 58% / 0.3), hsl(calc(160 + var(--theme-shift, 0)) 84% 39% / 0.1) 46%, transparent 74%);
-  animation: rfPulse 6s ease-in-out infinite alternate;
-}
-
-@keyframes rfOrbit { to { transform: rotate(360deg); } }
-@keyframes rfBreathe { from { opacity: 0.72; transform: scale(0.985); } to { opacity: 1; transform: scale(1.02); } }
-@keyframes rfBreatheCore { from { opacity: 0.88; transform: scale(0.997); } to { opacity: 1; transform: scale(1.006); } }
-@keyframes rfPulse { from { opacity: 0.7; } to { opacity: 1; } }
-@keyframes rfRise {
-  0% { transform: translate3d(0, 0, 0); opacity: 0; }
-  14% { opacity: var(--o, 0.7); }
-  100% { transform: translate3d(var(--dx, 0px), var(--dy, -120px), 0); opacity: 0; }
-}
-
-#app-shell[data-fx='off'] .rf-orbits,
-#app-shell[data-fx='off'] .rf-arch-bloom,
-#app-shell[data-fx='off'] .rf-arch-core,
-#app-shell[data-fx='off'] .rf-horizon .rf-layer,
-#app-shell[data-fx='off'] .rf-dock-sheen,
-#app-shell[data-fx='off'] .rf-speck { animation-play-state: paused; }
-#app-shell[data-fx='off'] .rf-dust-field { display: none; }
-
-/* ---------- 2. Top navigation ---------- */
-.rf-nav {
-  position: absolute;
-  z-index: 40;
-  top: 14px;
-  left: 0;
-  right: 0;
-  height: var(--rf-nav-h);
-  padding: 0 clamp(14px, 2.2vw, 28px);
+/* ---------- 1. Layout ---------- */
+.rf-dock {
+  position: relative;
+  width: 100%;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: var(--rf-sidebar-w) minmax(0, 1fr) var(--rf-rail-w);
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--rf-bg);
+}
+#app-shell .rf-dock[data-view='chat'] {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.rf-pane { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+
+/* ---------- 2. Sidebar ---------- */
+#app-shell .sidebar.rf-left {
+  position: sticky;
+  inset: auto;
+  top: 0;
+  align-self: start;
+  width: auto;
+  height: 100vh;
+  height: 100dvh;
+  z-index: 20;
+  padding: 0;
+  gap: 0;
+  background: var(--rf-sidebar-bg);
+  border-right: 1px solid var(--rf-hair);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transition: none;
+  transform: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rf-hair-strong) transparent;
+}
+.sb-head {
+  flex: none;
+  height: 60px;
+  padding: 0 14px 0 16px;
+  display: flex;
   align-items: center;
-  gap: 16px;
+  justify-content: space-between;
 }
 .rf-brand {
   all: unset;
   box-sizing: border-box;
-  justify-self: start;
   display: inline-flex;
   align-items: center;
   gap: 10px;
   cursor: pointer;
-  border-radius: 10px;
-  padding: 4px 6px;
+  border-radius: 8px;
+  padding: 4px;
+  margin-left: -4px;
 }
 .rf-brand:focus-visible { outline: 2px solid var(--rf-em); outline-offset: 2px; }
-.rf-brand-mark { width: 28px; height: 28px; flex: none; }
+.rf-brand-mark { width: 26px; height: 26px; flex: none; }
 .rf-brand-word { font: 600 15px/1 var(--rf-sans); letter-spacing: -0.03em; color: var(--rf-text); }
 
-.rf-pill {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 4px;
-  border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  background: hsl(calc(150 + var(--theme-shift, 0)) 22% 7% / 0.5);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  backdrop-filter: blur(14px) saturate(140%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-.rf-pill-glider {
-  position: absolute;
-  inset: 4px;
-  border-radius: 9999px;
-  background: linear-gradient(180deg, hsl(calc(152 + var(--theme-shift, 0)) 76% 80% / 0.16), hsl(calc(147 + var(--theme-shift, 0)) 91% 58% / 0.07));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 0 1px hsl(calc(144 + var(--theme-shift, 0)) 100% 82% / 0.16);
-  clip-path: inset(0 100% 0 0 round 9999px);
-  will-change: clip-path;
-  pointer-events: none;
-}
-.rf-pill-item {
-  all: unset;
-  box-sizing: border-box;
-  position: relative;
-  z-index: 1;
-  padding: 8px 16px;
-  border-radius: 9999px;
-  font: 500 13px/1 var(--rf-sans);
-  letter-spacing: -0.01em;
-  color: var(--rf-muted);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color 0.18s ease;
-}
-.rf-pill-item:hover { color: var(--rf-text-2); }
-.rf-pill-item.is-active { color: var(--rf-text); }
-.rf-pill-item:focus-visible { outline: 2px solid var(--rf-em); outline-offset: 1px; }
-.rf-pill-dot { position: absolute; top: 6px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--rf-em); box-shadow: 0 0 8px var(--rf-em); }
-.rf-pill-dot.hidden { display: none; }
-
-.rf-actions { justify-self: end; display: flex; align-items: center; gap: 8px; }
 .rf-icon-btn {
   all: unset;
   box-sizing: border-box;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   display: inline-grid;
   place-items: center;
-  border-radius: 50%;
+  border-radius: 8px;
   color: var(--rf-muted);
   cursor: pointer;
-  border: 1px solid transparent;
-  transition: color 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+  transition: color 0.15s ease, background-color 0.15s ease;
 }
-.rf-icon-btn:hover { color: var(--rf-text); background: rgba(255, 255, 255, 0.05); border-color: var(--rf-hair); }
+.rf-icon-btn:hover { color: var(--rf-text); background: rgba(255, 255, 255, 0.05); }
 .rf-icon-btn:focus-visible { outline: 2px solid var(--rf-em); outline-offset: 1px; }
-.rf-icon-btn[aria-pressed='false'] { color: #5d6e64; }
-.rf-icon-btn .hidden { display: none; }
 .rf-menu-btn, .rf-drawer-close { display: none; }
 
-.rf-login {
-  all: unset;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 10px 3px 4px;
-  border-radius: 9999px;
-  cursor: pointer;
-  color: var(--rf-text-2);
-  font: 500 13px/1 var(--rf-sans);
-  letter-spacing: -0.01em;
-  transition: color 0.18s ease, background-color 0.18s ease;
-}
-.rf-login:hover { color: var(--rf-text); background: rgba(255, 255, 255, 0.045); }
-.rf-login:focus-visible { outline: 2px solid var(--rf-em); outline-offset: 1px; }
-.rf-login-avatar { width: 26px; height: 26px; border-radius: 50%; overflow: hidden; display: inline-grid; place-items: center; background: hsl(calc(154 + var(--theme-shift, 0)) 28% 10%); border: 1px solid var(--rf-hair-strong); font-size: 10px; font-weight: 600; flex: none; }
-.rf-login-avatar svg { width: 100%; height: 100%; display: block; }
-.rf-login-name { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.rf-quick {
-  all: unset;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 34px;
-  padding: 0 15px 0 12px;
-  border-radius: 9999px;
-  font: 500 13px/1 var(--rf-sans);
-  letter-spacing: -0.01em;
-  color: hsl(calc(150 + var(--theme-shift, 0)) 100% 93%);
-  cursor: pointer;
-  background: linear-gradient(180deg, hsl(calc(147 + var(--theme-shift, 0)) 91% 58% / 0.2), hsl(calc(160 + var(--theme-shift, 0)) 84% 39% / 0.1));
-  border: 1px solid hsl(calc(147 + var(--theme-shift, 0)) 91% 58% / 0.3);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
-}
-.rf-quick:hover { border-color: hsl(calc(149 + var(--theme-shift, 0)) 85% 69% / 0.55); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 22px -6px hsl(calc(147 + var(--theme-shift, 0)) 91% 58% / 0.5); }
-.rf-quick:focus-visible { outline: 2px solid var(--rf-em); outline-offset: 2px; }
-.rf-quick-plus { font-size: 16px; line-height: 1; margin-top: -1px; color: var(--rf-em); }
+.sb-actions { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 4px 12px 14px; }
 #app-shell .quick-add-wrap { position: relative; }
 #app-shell .quick-add-wrap .dropdown-menu { display: none !important; }
-
-#app-shell .profile-dropdown {
-  top: calc(100% + 10px);
-  right: 0;
-  border: 1px solid var(--rf-hair-green);
-  background: hsl(calc(144 + var(--theme-shift, 0)) 22% 5% / 0.96);
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
-  border-radius: 14px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 60px -20px #000;
-  z-index: 60;
-}
-
-/* ---------- 3. Hero ---------- */
-.rf-hero {
-  position: absolute;
-  z-index: 5;
-  left: 0;
-  right: 0;
-  top: calc(14px + var(--rf-nav-h) + clamp(14px, 3.4vh, 40px));
+.sb-new {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  text-align: center;
-  padding: 0 20px;
-  pointer-events: none;
-}
-.rf-badge {
-  display: inline-flex;
-  align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 6px 13px 6px 11px;
-  border-radius: 9999px;
-  font: 500 12px/1 var(--rf-sans);
-  letter-spacing: -0.005em;
-  color: var(--rf-text-2);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  background: hsl(calc(150 + var(--theme-shift, 0)) 22% 7% / 0.5);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  font: 600 13px/1 var(--rf-sans);
+  letter-spacing: -0.01em;
+  color: hsl(calc(152 + var(--theme-shift, 0)) 74% 5%);
+  background: var(--rf-em);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
 }
-.rf-badge svg { color: var(--rf-em); filter: drop-shadow(0 0 5px hsl(calc(147 + var(--theme-shift, 0)) 91% 58% / 0.7)); }
-.rf-title {
-  margin: 16px 0 0;
-  font: 600 clamp(32px, 4.5vw, 58px)/1.02 var(--rf-sans);
-  letter-spacing: -0.045em;
-  color: hsl(calc(144 + var(--theme-shift, 0)) 24% 96%);
-  max-width: 16ch;
-  text-wrap: balance;
-}
-.rf-sub { margin: 13px 0 0; font: 400 15px/1.5 var(--rf-sans); letter-spacing: -0.01em; color: #8fa398; max-width: 46ch; }
+.sb-new:hover { background: hsl(calc(149 + var(--theme-shift, 0)) 85% 69%); }
+.sb-new:focus-visible { outline: 2px solid var(--rf-mint-2); outline-offset: 2px; }
 
-/* ---------- 4. Floating 3-pane dock ---------- */
-.rf-dock {
-  position: relative;
-  z-index: 10;
-  width: var(--rf-dock-w);
-  margin: var(--rf-dock-top) auto 18px;
-  min-height: calc(100vh - var(--rf-dock-top) - 18px);
-  min-height: calc(100dvh - var(--rf-dock-top) - 18px);
-  display: grid;
-  grid-template-columns: minmax(208px, 22fr) minmax(0, 54fr) minmax(236px, 24fr);
-  border-radius: 20px;
-  background: var(--rf-glass);
-  -webkit-backdrop-filter: blur(28px) saturate(130%);
-  backdrop-filter: blur(28px) saturate(130%);
-  border: 1px solid var(--rf-hair-green);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 -34px 90px -46px hsl(calc(147 + var(--theme-shift, 0)) 91% 58% / 0.35);
-  overflow: clip;
-  will-change: transform, opacity;
-}
-/* Chat keeps the original fit-to-viewport dock so the conversation scrolls inside. */
-#app-shell .rf-dock[data-view='chat'] {
-  height: calc(100vh - var(--rf-dock-top) - 18px);
-  height: calc(100dvh - var(--rf-dock-top) - 18px);
-  min-height: 320px;
-  overflow: hidden;
-}
-.rf-dock::after { /* grain on glass */
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.05;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-}
-.rf-dock-sheen {
-  position: absolute;
-  z-index: 3;
-  left: 0; right: 0; top: 0; height: 120px;
-  pointer-events: none;
-  background:
-    linear-gradient(90deg, transparent 6%, hsl(calc(149 + var(--theme-shift, 0)) 100% 96% / 0.5) 50%, transparent 94%) top / 100% 1px no-repeat,
-    radial-gradient(46% 100% at 50% 0%, hsl(calc(147 + var(--theme-shift, 0)) 91% 58% / 0.2), transparent 72%);
-  animation: rfPulse 6s ease-in-out infinite alternate;
-}
-.rf-pane { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.rf-left, .rf-center { border-right: 1px solid var(--rf-hair); }
-
-/* Left pane */
-#app-shell .sidebar.rf-left {
-  position: relative;
-  inset: auto;
-  width: auto;
-  height: auto;
-  z-index: 1;
-  padding: 14px 12px 12px;
-  gap: 14px;
-  background: rgba(255, 255, 255, 0.012);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  transition: none;
-  overflow: visible;
-}
 .rf-search {
   all: unset;
   box-sizing: border-box;
@@ -487,17 +244,16 @@ html:has(#app-shell:not(.hidden) #rf-dock[data-view='chat']) body {
   gap: 9px;
   height: 36px;
   padding: 0 8px 0 11px;
-  border-radius: 10px;
+  border-radius: 8px;
   color: var(--rf-muted);
   font: 400 13px/1 var(--rf-sans);
   letter-spacing: -0.01em;
-  cursor: text;
+  cursor: pointer;
   border: 1px solid var(--rf-hair);
-  background: rgba(255, 255, 255, 0.035);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  transition: border-color 0.18s ease, background-color 0.18s ease;
+  background: transparent;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
-.rf-search:hover { border-color: hsl(calc(144 + var(--theme-shift, 0)) 100% 82% / 0.2); background: rgba(255, 255, 255, 0.05); }
+.rf-search:hover { border-color: var(--rf-hair-strong); background: rgba(255, 255, 255, 0.03); color: var(--rf-text-2); }
 .rf-search:focus-visible { outline: 2px solid var(--rf-em); outline-offset: 1px; }
 .rf-search span { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rf-search kbd, .rf-kbd {
@@ -508,84 +264,130 @@ html:has(#app-shell:not(.hidden) #rf-dock[data-view='chat']) body {
   border: 1px solid var(--rf-hair-strong);
   background: rgba(255, 255, 255, 0.04);
 }
-.rf-vnav { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 0; overflow: visible; background: none; border: 0; flex: none; }
-.rf-vnav-glider {
-  position: absolute;
-  left: 0; right: 0; top: 0;
-  height: 38px;
-  border-radius: 10px;
-  background: linear-gradient(180deg, hsl(calc(152 + var(--theme-shift, 0)) 76% 80% / 0.12), hsl(calc(147 + var(--theme-shift, 0)) 91% 58% / 0.05));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 0 1px hsl(calc(144 + var(--theme-shift, 0)) 100% 82% / 0.14);
-  will-change: transform;
-  pointer-events: none;
-  opacity: 0;
+
+.rf-vnav { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; padding: 0 12px 12px; overflow: visible; background: none; border: 0; }
+.sb-label {
+  margin: 14px 0 6px;
+  padding: 0 10px;
+  font: 500 11px/1 var(--rf-sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rf-dim, #667a6f);
 }
+.sb-label:first-child { margin-top: 2px; }
 #app-shell .rf-vnav .nav-item {
   all: unset;
   box-sizing: border-box;
   position: relative;
-  z-index: 1;
-  height: 38px;
+  height: 36px;
   display: flex;
   align-items: center;
   gap: 11px;
-  padding: 0 11px;
-  border-radius: 10px;
+  padding: 0 10px;
+  border-radius: 8px;
   font: 450 13.5px/1 var(--rf-sans);
   letter-spacing: -0.015em;
-  color: #98ab9f;
+  color: var(--rf-text-2);
   cursor: pointer;
   white-space: nowrap;
-  transition: color 0.18s ease, background-color 0.18s ease;
+  transition: color 0.15s ease, background-color 0.15s ease;
 }
 #app-shell .rf-vnav .nav-item::before, #app-shell .rf-vnav .nav-item::after { display: none; }
-#app-shell .rf-vnav .nav-item svg { width: 17px; height: 17px; flex: none; opacity: 0.85; }
-#app-shell .rf-vnav .nav-item:hover { color: var(--rf-text-2); background: rgba(255, 255, 255, 0.03); }
-#app-shell .rf-vnav .nav-item.active { color: var(--rf-text); background: transparent; }
-#app-shell .rf-vnav .nav-item.active svg { color: var(--rf-em); opacity: 1; }
-#app-shell .rf-vnav .nav-item:focus-visible { outline: 2px solid var(--rf-em); outline-offset: -1px; }
+#app-shell .rf-vnav .nav-item svg { width: 17px; height: 17px; flex: none; color: var(--rf-muted); }
+#app-shell .rf-vnav .nav-item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#app-shell .rf-vnav .nav-item:hover { color: var(--rf-text); background: rgba(255, 255, 255, 0.04); }
+#app-shell .rf-vnav .nav-item:hover svg { color: var(--rf-text-2); }
+#app-shell .rf-vnav .nav-item.active { color: var(--rf-text); font-weight: 550; background: hsl(calc(147 + var(--theme-shift, 0)) 91% 58% / 0.09); }
+#app-shell .rf-vnav .nav-item.active::before {
+  content: '';
+  display: block;
+  position: absolute;
+  left: -12px;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--rf-em);
+}
+#app-shell .rf-vnav .nav-item.active svg { color: var(--rf-em); }
+#app-shell .rf-vnav .nav-item:focus-visible { outline: 2px solid var(--rf-em); outline-offset: -2px; }
 #app-shell .rf-vnav .nav-badge { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font: 600 10.5px/18px var(--rf-sans); text-align: center; background: var(--rf-em); color: hsl(calc(152 + var(--theme-shift, 0)) 74% 5%); }
 #app-shell .rf-vnav .nav-badge.hidden { display: none; }
-.rf-left-foot { margin-top: 8px; display: flex; align-items: center; gap: 8px; padding: 6px 4px 0; font: 400 11.5px/1 var(--rf-sans); color: #6f8277; }
-.rf-live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--rf-em); box-shadow: 0 0 8px hsl(calc(147 + var(--theme-shift, 0)) 91% 58% / 0.8); }
-.rf-left-foot.is-syncing .rf-live-dot { background: #fbbf24; box-shadow: 0 0 8px rgba(251, 191, 36, 0.7); }
 
-/* Center pane */
-#app-shell .workspace.rf-center { position: relative; flex: 1; margin: 0; z-index: 1; min-height: 480px; overflow: visible; transition: none; }
-#app-shell .rf-dock[data-view='chat'] .workspace.rf-center { min-height: 0; overflow: hidden; }
-#app-shell .topbar.rf-pane-head {
-  position: relative;
+.sb-foot { flex: none; padding: 10px 12px 12px; border-top: 1px solid var(--rf-hair); }
+.sb-foot .profile-menu-wrap { position: relative; }
+.sb-account {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: var(--rf-text-2);
+  transition: background-color 0.15s ease;
+}
+.sb-account:hover, .sb-account[aria-expanded='true'] { background: rgba(255, 255, 255, 0.04); }
+.sb-account:focus-visible { outline: 2px solid var(--rf-em); outline-offset: -2px; }
+.rf-login-avatar { width: 30px; height: 30px; border-radius: 50%; overflow: hidden; display: inline-grid; place-items: center; background: hsl(calc(154 + var(--theme-shift, 0)) 28% 10%); border: 1px solid var(--rf-hair-strong); font: 600 11px/1 var(--rf-sans); color: var(--rf-text); flex: none; }
+.rf-login-avatar svg { width: 100%; height: 100%; display: block; }
+.sb-account-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.rf-login-name { font: 550 13px/1.1 var(--rf-sans); letter-spacing: -0.015em; color: var(--rf-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-account-sub { font: 400 11.5px/1.1 var(--rf-sans); color: var(--rf-muted); }
+.sb-account-chev { flex: none; color: var(--rf-muted); }
+
+/* Account menu opens upward from the sidebar footer */
+#app-shell .profile-dropdown {
   top: auto;
-  height: 58px;
+  bottom: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  width: auto;
+  transform-origin: bottom center;
+  border: 1px solid var(--rf-hair-strong);
+  background: hsl(calc(144 + var(--theme-shift, 0)) 22% 6%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-radius: 10px;
+  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.8);
+  z-index: 60;
+}
+
+/* ---------- 3. Workspace ---------- */
+#app-shell .workspace.rf-center { position: relative; flex: 1; margin: 0; z-index: 1; min-height: 0; overflow: visible; transition: none; }
+#app-shell .rf-dock[data-view='chat'] .workspace.rf-center { overflow: hidden; }
+#app-shell .topbar.rf-pane-head {
+  position: sticky;
+  top: 0;
+  height: 60px;
   margin: 0;
-  padding: 0 24px;
+  padding: 0 28px;
   border: 0;
   border-bottom: 1px solid var(--rf-hair);
   border-radius: 0;
-  background: transparent;
+  background: var(--rf-bg);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   flex: none;
-  z-index: 2;
+  z-index: 15;
 }
-#app-shell .rf-pane-head .page-title { margin: 0; font: 600 15px/1.1 var(--rf-sans); letter-spacing: -0.03em; color: var(--rf-text); }
-#app-shell .rf-pane-head .page-subtitle { margin: 3px 0 0; font: 400 12px/1.1 var(--rf-sans); color: var(--rf-muted); letter-spacing: -0.005em; }
+#app-shell .rf-pane-head .topbar-left { gap: 10px; }
+#app-shell .rf-pane-head .page-title { margin: 0; font: 600 16px/1.1 var(--rf-sans); letter-spacing: -0.03em; color: var(--rf-text); }
+#app-shell .rf-pane-head .page-subtitle { margin: 4px 0 0; font: 400 12px/1.1 var(--rf-sans); color: var(--rf-muted); letter-spacing: -0.005em; }
 #app-shell .main-content {
   flex: 1;
   min-height: 0;
   max-width: none;
   margin: 0;
   width: 100%;
-  padding: 22px 24px 30px;
+  padding: 24px 28px 40px;
   overflow: visible;
-  will-change: transform, opacity;
 }
 #app-shell .main-content.view-enter, #app-shell .main-content.cl-fade-in { animation: none; }
 
-/* Chat view: left nav pane yields; the chat rail + conversation become the 22/54 panes */
-.rf-dock[data-view='chat'] { grid-template-columns: 0 minmax(0, 76fr) minmax(236px, 24fr); }
-#app-shell .rf-dock[data-view='chat'] .rf-left { visibility: hidden; padding: 0; border: 0; overflow: hidden; }
-#app-shell .rf-dock[data-view='chat'] .rf-right { overflow: hidden; }
+/* Chat: the conversation fills the workspace; the shared rail stays on the right */
 #app-shell .rf-dock[data-view='chat'] .rf-pane-head { display: none; }
 #app-shell .rf-dock[data-view='chat'] .main-content { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
 #app-shell .rf-dock[data-view='chat'] .main-content > * { flex: 1; min-height: 0; }
@@ -597,12 +399,23 @@ html:has(#app-shell:not(.hidden) #rf-dock[data-view='chat']) body {
   background: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  grid-template-columns: minmax(250px, 22fr) minmax(0, 54fr);
+  grid-template-columns: minmax(250px, 300px) minmax(0, 1fr);
 }
-.rf-dock[data-view='chat'] .chat-rail { background: rgba(255, 255, 255, 0.012); }
+.rf-dock[data-view='chat'] .chat-rail { background: transparent; border-right: 1px solid var(--rf-hair); }
 
-/* Right pane */
-#app-shell .rf-right { position: relative; padding: 14px 14px 12px; gap: 12px; overflow: hidden; background: rgba(255, 255, 255, 0.012); }
+/* ---------- 4. Shared rail ---------- */
+#app-shell .rf-right {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  height: 100dvh;
+  padding: 16px 16px 12px;
+  gap: 12px;
+  overflow: hidden;
+  background: var(--rf-sidebar-bg);
+  border-left: 1px solid var(--rf-hair);
+}
 .rf-rail-body {
   display: flex;
   flex-direction: column;
@@ -612,7 +425,7 @@ html:has(#app-shell:not(.hidden) #rf-dock[data-view='chat']) body {
   overflow-y: auto;
   overflow-x: hidden;
   margin: 0 -8px 0 0;
-  padding: 0 8px 92px 0;
+  padding: 0 8px 24px 0;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: hsl(calc(152 + var(--theme-shift, 0)) 76% 80% / 0.16) transparent;
@@ -620,17 +433,6 @@ html:has(#app-shell:not(.hidden) #rf-dock[data-view='chat']) body {
 .rf-rail-body > * { flex: none; }
 .rf-rail-body::-webkit-scrollbar { width: 6px; }
 .rf-rail-body::-webkit-scrollbar-thumb { background: hsl(calc(152 + var(--theme-shift, 0)) 76% 80% / 0.16); border-radius: 6px; }
-/* Main pages: the rail flows with the document instead of owning a scrollbar. */
-#app-shell .rf-dock:not([data-view='chat']) .rf-right { overflow: visible; }
-#app-shell .rf-dock:not([data-view='chat']) .rf-rail-body {
-  flex: none;
-  overflow: visible;
-  margin: 0;
-  padding: 0 0 92px;
-  overscroll-behavior: auto;
-  scrollbar-width: auto;
-  scrollbar-color: auto;
-}
 #rf-rail.is-hydrating > .rf-rail-body { display: none; }
 #rf-rail:not(.is-hydrating) > .rf-rail-skel { display: none; }
 .rf-link-btn { all: unset; color: var(--rf-em); cursor: pointer; font-weight: 500; }
@@ -845,60 +647,39 @@ html:has(#app-shell:not(.hidden) #rf-dock[data-view='chat']) body {
 [data-rf-count] { font-variant-numeric: tabular-nums; }
 
 /* ---------- 11. Responsive ---------- */
-@media (max-height: 780px) { .rf-sub { display: none; } }
-@media (max-height: 680px) {
-  .rf-hero { display: none; }
-  #app-shell { --rf-dock-top: 86px; }
-  .rf-arch-wrap, .rf-horizon-bloom { opacity: 0.55; }
+@media (max-width: 1240px) {
+  #app-shell { --rf-rail-w: 292px; }
 }
 @media (max-width: 1120px) {
-  .rf-dock { grid-template-columns: minmax(196px, 24fr) minmax(0, 76fr); }
+  .rf-dock, .rf-dock[data-view='chat'] { grid-template-columns: var(--rf-sidebar-w) minmax(0, 1fr); }
   .rf-right { display: none !important; }
-  .rf-dock[data-view='chat'] { grid-template-columns: 0 minmax(0, 1fr); }
 }
 @media (max-width: 900px) {
-  .rf-nav { grid-template-columns: auto 1fr auto; }
-  .rf-pill { justify-self: center; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-  .rf-pill::-webkit-scrollbar { display: none; }
-  .rf-pill-item { padding: 8px 11px; font-size: 12px; }
-  .rf-login-name, .rf-brand-word { display: none; }
-  .rf-menu-btn { display: inline-grid; }
-  .rf-dock { --rf-dock-w: calc(100vw - 20px); grid-template-columns: minmax(0, 1fr); border-radius: 16px; }
-  .rf-dock[data-view='chat'] { grid-template-columns: minmax(0, 1fr); }
+  .rf-dock, .rf-dock[data-view='chat'] { grid-template-columns: minmax(0, 1fr); }
   .rf-dock[data-view='chat'] .chat-shell { grid-template-columns: minmax(0, 1fr); }
+  .rf-menu-btn, .rf-drawer-close { display: inline-grid; }
   #app-shell .sidebar.rf-left {
     position: fixed;
     top: 0; left: 0; bottom: 0;
     width: min(300px, 86vw);
+    height: 100vh;
+    height: 100dvh;
     z-index: 70;
-    padding-top: 18px;
-    background: hsl(calc(144 + var(--theme-shift, 0)) 22% 5% / 0.97);
-    -webkit-backdrop-filter: blur(28px);
-    backdrop-filter: blur(28px);
-    border-right: 1px solid var(--rf-hair-green);
+    background: hsl(calc(144 + var(--theme-shift, 0)) 22% 5%);
     transform: translateX(-102%);
-    transition: transform 0.28s var(--rf-ease);
-    visibility: visible !important;
-    overflow-x: hidden;
-    overflow-y: auto;
+    transition: transform 0.24s var(--rf-ease);
   }
   #app-shell .sidebar.rf-left.open { transform: translateX(0); }
-  .rf-drawer-close { display: inline-grid; align-self: flex-end; }
   #app-shell .sidebar-backdrop { z-index: 65; background: rgba(2, 5, 3, 0.6); }
-  .rf-quick { padding: 0 12px 0 10px; }
-  .rf-dock[data-view='chat'] .rf-left { padding: 18px 12px 12px; }
-  #app-shell .main-content { padding: 16px 14px 24px; }
+  #app-shell .topbar.rf-pane-head { padding: 0 16px; }
+  #app-shell .main-content { padding: 18px 16px 28px; }
 }
 @media (max-width: 560px) {
-  .rf-quick { font-size: 0; gap: 0; padding: 0; width: 34px; justify-content: center; }
-  .rf-quick-plus { font-size: 18px; margin: 0; }
-  .rf-title { font-size: 30px; }
+  #app-shell .main-content { padding-bottom: 78px; }
 }
 
 /* ---------- 12. Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .rf-orbits, .rf-arch-bloom, .rf-arch-core, .rf-horizon .rf-layer, .rf-dock-sheen, .rf-speck { animation: none !important; }
-  .rf-dust-field { display: none; }
   #app-shell .cl-skel::after, #app-shell .chat-skel::after, .rf-skel::after { animation: none; opacity: 0.4; transform: none; }
   #app-shell .msg.pending .msg-bubble::after { animation: none; }
 }
@@ -1064,6 +845,3 @@ html:has(#app-shell:not(.hidden)) .calc-display.is-error { color: #f6a3a3; }
   html:has(#app-shell:not(.hidden)) .calcx .calcx-card,
   html:has(#app-shell:not(.hidden)) .qcx .qcx-card { transition: none; }
 }
-
-/* ---------- Still background: no looping motion ---------- */
-.rf-orbits, .rf-arch-bloom, .rf-arch-core, .rf-horizon .rf-layer, .rf-dock-sheen { animation: none !important; }

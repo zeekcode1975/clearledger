@@ -233,8 +233,8 @@
         <p class="lp-kicker">Sample month: where a ₱64,800 net pay goes</p>
         <div class="lp-bars" role="list">
           <div class="lp-row lp-row-top"><i style="width:82%"></i><span><svg viewBox="0 0 32 32" width="22" height="22" fill="none"><path d="M10 22V15M16 22V10M22 22V13" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>Saved</span><b>38%</b></div>
-          <div class="lp-row"><i style="width:52%"></i><span>Rent & Utilities</span><b>24%</b></div>
-          <div class="lp-row"><i style="width:39%"></i><span>Food & Groceries</span><b>18%</b></div>
+          <div class="lp-row"><i style="width:52%"></i><span>Rent &amp; Utilities</span><b>24%</b></div>
+          <div class="lp-row"><i style="width:39%"></i><span>Food &amp; Groceries</span><b>18%</b></div>
           <div class="lp-row"><i style="width:24%"></i><span>Transport</span><b>11%</b></div>
           <div class="lp-row"><i style="width:19%"></i><span>Subscriptions</span><b>9%</b></div>
         </div>
@@ -300,7 +300,7 @@
         </article>
         <article class="lp-fcard">
           <p>Semi-monthly, monthly or bi-weekly payslips with an interactive attendance calendar, automatic gross, deductions and net pay, and a printable payslip preview.</p>
-          <footer><span class="lp-ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg></span><div><strong>Salary & Basic Pay</strong><small>Payslips & attendance</small></div></footer>
+          <footer><span class="lp-ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg></span><div><strong>Salary &amp; Basic Pay</strong><small>Payslips &amp; attendance</small></div></footer>
         </article>
         <article class="lp-fcard">
           <p>Match every expense to its cutoff, 1st to 15th and 16th to end, against net pay. Search, filter, tag recurring bills and sort any column.</p>
@@ -308,11 +308,11 @@
         </article>
         <article class="lp-fcard">
           <p>One-click 3-sheet Excel export and a full JSON backup, plus bulk copy, paste and delete on every table. Eight currencies supported.</p>
-          <footer><span class="lp-ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></span><div><strong>Export & Backup</strong><small>.xlsx · .json</small></div></footer>
+          <footer><span class="lp-ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></span><div><strong>Export &amp; Backup</strong><small>.xlsx · .json</small></div></footer>
         </article>
         <article class="lp-fcard">
           <p>A focus timer with laps and saved sessions, and a built-in calculator, so quick math never leaves your ledger.</p>
-          <footer><span class="lp-ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><line x1="10" y1="2" x2="14" y2="2"/><line x1="12" y1="14" x2="15" y2="11"/><circle cx="12" cy="14" r="8"/></svg></span><div><strong>Timer & Calculator</strong><small>Stay focused</small></div></footer>
+          <footer><span class="lp-ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><line x1="10" y1="2" x2="14" y2="2"/><line x1="12" y1="14" x2="15" y2="11"/><circle cx="12" cy="14" r="8"/></svg></span><div><strong>Timer &amp; Calculator</strong><small>Stay focused</small></div></footer>
         </article>
         <article class="lp-fcard">
           <p>Message friends inside your workspace with emoji, GIFs and images, with notifications for new messages and friend requests.</p>
@@ -660,111 +660,48 @@
       </svg>
     </div>
 
-    <!-- Reflect shell: atmosphere layers are injected by /js/reflect/portal.js into #rf-stage -->
-    <div id="rf-stage" class="rf-stage" aria-hidden="true"></div>
-
     <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
 
-    <!-- ============ TOP NAVIGATION ============ -->
-    <header class="rf-nav" id="rf-nav">
-      <button type="button" id="sidebar-brand-btn" class="rf-brand" title="Go to Dashboard" aria-label="ClearLedger — Go to Dashboard">
-        <svg class="rf-brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-          <circle cx="16" cy="16" r="14.25" stroke="rgba(167,243,208,.38)" stroke-width="1.5" />
-          <path d="M9.5 21.5V15M16 21.5V9.5M22.5 21.5V13" stroke="#A7F3D0" stroke-width="2.2" stroke-linecap="round" />
-        </svg>
-        <span class="rf-brand-word">ClearLedger</span>
-      </button>
-
-      <nav class="rf-pill" id="rf-pill" aria-label="Primary">
-        <span class="rf-pill-glider" id="rf-pill-glider" aria-hidden="true"></span>
-        <button type="button" class="rf-pill-item" data-go="dashboard" data-group="dashboard">Dashboard</button>
-        <button type="button" class="rf-pill-item" data-go="salary" data-group="salary expenses">Cash Flow</button>
-        <button type="button" class="rf-pill-item" data-go="chat" data-group="chat">Ledger Chat<i id="rf-pill-dot" class="rf-pill-dot hidden"></i></button>
-        <button type="button" class="rf-pill-item" data-go="timer" data-group="timer">Focus Timer</button>
-        <button type="button" class="rf-pill-item" data-go="games" data-group="games">Games</button>
-      </nav>
-
-      <div class="rf-actions">
-        <button type="button" id="theme-toggle-btn" data-rf-own class="rf-icon-btn" title="Ambient effects" aria-label="Toggle ambient effects" aria-pressed="true">
-          <svg id="theme-icon-sun" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="4" /></svg>
-          <svg id="theme-icon-moon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
-          <svg class="rf-fx-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 12h2.5M8 8v8M12 4v16M16 8v8M18.5 12H21" /></svg>
-        </button>
-
-        <div class="profile-menu-wrap">
-          <button type="button" id="profile-menu-btn" class="rf-login" title="Account &amp; Profile" aria-label="Open profile menu" aria-haspopup="true" aria-expanded="false">
-            <span id="user-avatar" class="rf-login-avatar">CL</span>
-            <span id="rf-login-name" class="rf-login-name">Account</span>
-          </button>
-          <div id="profile-menu" class="profile-dropdown hidden" role="menu">
-            <div class="profile-dropdown-head">
-              <div id="profile-menu-avatar" class="profile-dropdown-avatar">CL</div>
-              <div id="user-display-name" class="profile-dropdown-name">Loading...</div>
-              <div id="user-display-email" class="profile-dropdown-email">...</div>
-            </div>
-            <div class="profile-dropdown-group">
-              <button type="button" class="profile-dropdown-item" data-profile-nav="profile" role="menuitem">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
-                <span>My Profile</span>
-              </button>
-              <button type="button" class="profile-dropdown-item" data-profile-nav="settings" role="menuitem">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
-                <span>Settings</span>
-              </button>
-            </div>
-            <div class="profile-dropdown-group profile-dropdown-footer">
-              <button type="button" id="logout-btn" class="profile-dropdown-item danger" role="menuitem">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
-                <span>Sign Out</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div class="quick-add-wrap">
-          <button type="button" id="quick-add-btn" data-rf-own class="rf-quick" aria-haspopup="dialog" aria-expanded="false"><span class="rf-quick-plus" aria-hidden="true">+</span> Quick Entry</button>
-          <!-- Kept for the existing quick-entry handlers; the palette triggers these programmatically. -->
-          <div id="quick-add-menu" class="dropdown-menu hidden" aria-hidden="true">
-            <button type="button" data-quick="salary" tabindex="-1">Add Salary / Payslip</button>
-            <button type="button" data-quick="expense" tabindex="-1">Log Monthly Expense</button>
-          </div>
-        </div>
-
-        <button type="button" id="menu-toggle-btn" class="rf-icon-btn rf-menu-btn" aria-label="Open navigation">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="17" x2="14" y2="17" /></svg>
-        </button>
-      </div>
-    </header>
-
-    <!-- ============ HERO ============ -->
-    <section class="rf-hero" id="rf-hero">
-      <span class="rf-badge">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9z" /></svg>
-        Personal Finance &amp; Shared Ledger
-      </span>
-      <h1 class="rf-title">Think clearer with ClearLedger</h1>
-      <p class="rf-sub">Track cash flow, share records, and never miss a transaction.</p>
-    </section>
-
-    <!-- ============ 3-PANE GLASS DOCK ============ -->
+    <!-- ============ APP LAYOUT: sidebar | workspace | shared rail ============ -->
     <div class="rf-dock" id="rf-dock" data-view="dashboard">
-      <span class="rf-dock-sheen" aria-hidden="true"></span>
 
-      <!-- Left pane: search + vertical nav -->
-      <aside id="sidebar" class="sidebar rf-pane rf-left">
-        <button type="button" id="close-sidebar-btn" class="rf-icon-btn rf-drawer-close" aria-label="Close navigation">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-        </button>
+      <!-- Sidebar -->
+      <aside id="sidebar" class="sidebar rf-pane rf-left" aria-label="Main navigation">
+        <div class="sb-head">
+          <button type="button" id="sidebar-brand-btn" class="rf-brand" title="Go to Dashboard" aria-label="ClearLedger — Go to Dashboard">
+            <svg class="rf-brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <circle cx="16" cy="16" r="14.25" stroke="rgba(167,243,208,.38)" stroke-width="1.5" />
+              <path d="M9.5 21.5V15M16 21.5V9.5M22.5 21.5V13" stroke="#A7F3D0" stroke-width="2.2" stroke-linecap="round" />
+            </svg>
+            <span class="rf-brand-word">ClearLedger</span>
+          </button>
+          <button type="button" id="close-sidebar-btn" class="rf-icon-btn rf-drawer-close" aria-label="Close navigation">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
         <button type="button" id="sidebar-collapse-btn" class="hidden" aria-hidden="true" tabindex="-1"></button>
 
-        <button type="button" id="rf-search-btn" class="rf-search" aria-label="Search anything (Ctrl or Command K)">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
-          <span>Search anything...</span>
-          <kbd>⌘K</kbd>
-        </button>
+        <div class="sb-actions">
+          <div class="quick-add-wrap">
+            <button type="button" id="quick-add-btn" data-rf-own class="sb-new" aria-haspopup="dialog" aria-expanded="false">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              <span>Quick Entry</span>
+            </button>
+            <!-- Kept for the existing quick-entry handlers; the palette triggers these programmatically. -->
+            <div id="quick-add-menu" class="dropdown-menu hidden" aria-hidden="true">
+              <button type="button" data-quick="salary" tabindex="-1">Add Salary / Payslip</button>
+              <button type="button" data-quick="expense" tabindex="-1">Log Monthly Expense</button>
+            </div>
+          </div>
+          <button type="button" id="rf-search-btn" class="rf-search" aria-label="Search anything (Ctrl or Command K)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+            <span>Search</span>
+            <kbd>⌘K</kbd>
+          </button>
+        </div>
 
         <nav class="rf-vnav sidebar-nav" id="rf-vnav" aria-label="Workspace">
-          <span class="rf-vnav-glider" id="rf-vnav-glider" aria-hidden="true"></span>
+          <p class="sb-label">Finance</p>
           <button type="button" class="nav-item active" data-view="dashboard" aria-label="Overview" aria-current="page">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="9" rx="1.6" /><rect x="13.5" y="3.5" width="7" height="5" rx="1.6" /><rect x="13.5" y="12.5" width="7" height="8" rx="1.6" /><rect x="3.5" y="16.5" width="7" height="4" rx="1.6" /></svg>
             <span>Overview</span>
@@ -777,6 +714,13 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M6 2.8L3.5 6.2V19a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2V6.2L18 2.8z" /><path d="M3.5 6.2h17" /><path d="M15.5 10a3.5 3.5 0 0 1-7 0" /></svg>
             <span>Monthly Expenses</span>
           </button>
+
+          <p class="sb-label">Workspace</p>
+          <button type="button" class="nav-item" data-view="chat" aria-label="Ledger Chat">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h16v11H9.5L4 20z" /><path d="M8 9h8M8 12h5" /></svg>
+            <span>Ledger Chat</span>
+            <b id="nav-chat-badge" class="nav-badge hidden" aria-hidden="true"></b>
+          </button>
           <button type="button" class="nav-item" data-view="timer" aria-label="Focus Timer">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5h4" /><path d="M12 14l3-3" /><circle cx="12" cy="14" r="7.5" /></svg>
             <span>Focus Timer</span>
@@ -785,23 +729,52 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6.5h10a4 4 0 0 1 4 4l.8 5.4a2.4 2.4 0 0 1-4.2 1.5L16 15.5H8l-1.6 1.9a2.4 2.4 0 0 1-4.2-1.5L3 10.5a4 4 0 0 1 4-4z" /><path d="M8 9.5v3M6.5 11h3" /></svg>
             <span>Games</span>
           </button>
-          <button type="button" class="nav-item" data-view="chat" aria-label="Ledger Chat">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h16v11H9.5L4 20z" /><path d="M8 9h8M8 12h5" /></svg>
-            <span>Ledger Chat</span>
-            <b id="nav-chat-badge" class="nav-badge hidden" aria-hidden="true"></b>
-          </button>
         </nav>
 
-        <div class="rf-left-foot">
-          <span class="rf-live-dot" aria-hidden="true"></span>
-          <span id="rf-sync-label">Synced</span>
+        <div class="sb-foot">
+          <div class="profile-menu-wrap">
+            <button type="button" id="profile-menu-btn" class="sb-account" title="Account &amp; Profile" aria-label="Open profile menu" aria-haspopup="true" aria-expanded="false">
+              <span id="user-avatar" class="rf-login-avatar">CL</span>
+              <span class="sb-account-text">
+                <span id="rf-login-name" class="rf-login-name">Account</span>
+                <span class="sb-account-sub">Manage account</span>
+              </span>
+              <svg class="sb-account-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15l5-5 5 5" /></svg>
+            </button>
+            <div id="profile-menu" class="profile-dropdown hidden" role="menu">
+              <div class="profile-dropdown-head">
+                <div id="profile-menu-avatar" class="profile-dropdown-avatar">CL</div>
+                <div id="user-display-name" class="profile-dropdown-name">Loading...</div>
+                <div id="user-display-email" class="profile-dropdown-email">...</div>
+              </div>
+              <div class="profile-dropdown-group">
+                <button type="button" class="profile-dropdown-item" data-profile-nav="profile" role="menuitem">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+                  <span>My Profile</span>
+                </button>
+                <button type="button" class="profile-dropdown-item" data-profile-nav="settings" role="menuitem">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
+                  <span>Settings</span>
+                </button>
+              </div>
+              <div class="profile-dropdown-group profile-dropdown-footer">
+                <button type="button" id="logout-btn" class="profile-dropdown-item danger" role="menuitem">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </aside>
 
-      <!-- Center pane: active workspace -->
+      <!-- Workspace -->
       <div class="workspace rf-pane rf-center">
         <header class="topbar rf-pane-head">
           <div class="topbar-left">
+            <button type="button" id="menu-toggle-btn" class="rf-icon-btn rf-menu-btn" aria-label="Open navigation">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="17" x2="14" y2="17" /></svg>
+            </button>
             <div>
               <h2 id="page-title" class="page-title">Dashboard</h2>
               <p id="page-subtitle" class="page-subtitle">Cash Flow Overview</p>
@@ -814,7 +787,7 @@
         <div id="rf-boot" class="rf-boot" aria-hidden="true"></div>
       </div>
 
-      <!-- Right pane: payroll calendar + shared records / contacts -->
+      <!-- Shared rail: payroll calendar + shared records / contacts -->
       <aside id="rf-rail" class="rf-pane rf-right" aria-label="Calendar and shared records"></aside>
     </div>
   </div>
