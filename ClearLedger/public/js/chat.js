@@ -728,9 +728,22 @@ export function createChat(root, user, opts = {}) {
     if (m.from_id === user.id) return 'You';
     if (chat.partner && isGroupPerson(chat.partner)) return m.sender_name || 'Member';
     if (chat.partner && isSelfPerson(chat.partner)) return 'You';
-    return chat.partner ? chat.partner.full_name : 'Friend';
+    return chat.partner ? nickOf(chat.partner) : 'Friend';
   };
   const online = (person) => Number(person.online) === 1;
+
+  // Nicknames and pins are saved in this browser only, per account.
+  const PREFS_KEY = `cl_chat_prefs_${user.id}`;
+  let prefs = {};
+  try { prefs = JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch { /* start empty */ }
+  const nickOf = (p) => prefs[p.id]?.nick || p.full_name;
+  const isPinned = (p) => Boolean(prefs[p.id]?.pin);
+  function savePref(id, patch) {
+    prefs[id] = { ...prefs[id], ...patch };
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* storage blocked */ }
+    renderThreads();
+    renderHead();
+  }
   const recordLabel = (raw) => {
     const rec = parseJson(raw);
     if (!rec) return 'Shared a record';
@@ -1013,11 +1026,11 @@ export function createChat(root, user, opts = {}) {
 
     const q = chat.filterQuery.trim().toLowerCase();
     const list = q
-      ? chat.threads.filter((t) => String(t.full_name || '').toLowerCase().includes(q) || String(t.body || '').toLowerCase().includes(q))
+      ? chat.threads.filter((t) => String(nickOf(t) || '').toLowerCase().includes(q) || String(t.full_name || '').toLowerCase().includes(q) || String(t.body || '').toLowerCase().includes(q))
       : chat.threads;
     if (!list.length) return emptyHTML('No matching chats', 'Check the search dropdown above to find new people.');
 
-    return list.map((t) => {
+    return [...list].sort((a, b) => Number(isPinned(b)) - Number(isPinned(a))).map((t) => {
       const hasHistory = Boolean(t.created_at && (t.body || t.file_name || t.attachment || t.deleted));
       const text = threadPreviewText(t);
       const isActive = chat.partner && chat.partner.id === t.id;
@@ -1026,7 +1039,7 @@ export function createChat(root, user, opts = {}) {
       return `<button type="button" class="chat-thread${isActive ? ' active' : ''}${t.unread ? ' unread' : ''}${t.is_group ? ' is-group' : ''}" data-id="${t.id}"${isActive ? ' aria-current="true"' : ''}>
         ${personAvatarHTML(t, user)}
         <span class="chat-thread-text">
-          <span class="chat-thread-top"><strong>${escapeHtml(t.full_name)}${t.is_group ? `<span class="chat-thread-members"> · ${Number(t.member_count) || 0}</span>` : ''}</strong>${time}</span>
+          <span class="chat-thread-top"><strong>${isPinned(t) ? '📌 ' : ''}${escapeHtml(nickOf(t))}${t.is_group ? `<span class="chat-thread-members"> · ${Number(t.member_count) || 0}</span>` : ''}</strong>${time}</span>
           <span class="chat-thread-bottom"><small>${t.is_group && !hasHistory ? previewLine : `${threadPrefix(t)}${escapeHtml(text.slice(0, 60))}`}</small>${t.unread ? `<b class="chat-badge">${t.unread > 99 ? '99+' : t.unread}</b>` : ''}</span>
         </span>
       </button>`;
@@ -1137,15 +1150,20 @@ export function createChat(root, user, opts = {}) {
       <button type="button" id="chat-back" class="chat-back" aria-label="Back to conversations" title="Back">${icon('back')}</button>
       ${avatar}
       <div class="chat-head-text"${group ? ` title="${title}"` : ''}>
-        <strong>${escapeHtml(partner.full_name)}</strong>
+        <strong>${escapeHtml(nickOf(partner))}</strong>
         <small>${sub}</small>
       </div>
       <div class="chat-head-actions">
         <button type="button" id="chat-convo-search-btn" class="chat-icon-btn${chat.convoSearchOpen ? ' on' : ''}" title="Search in conversation" aria-label="Search in conversation" aria-expanded="${chat.convoSearchOpen}">${icon('search')}</button>
-        ${self ? '' : `<div class="chat-head-more">
+        <div class="chat-head-more">
           <button type="button" id="chat-more" class="chat-icon-btn" aria-label="More options" aria-haspopup="menu" aria-expanded="${chat.headMenu}">${icon('more')}</button>
-          <div class="chat-menu${chat.headMenu ? '' : ' hidden'}" role="menu">${menuInner}</div>
-        </div>`}
+          <div class="chat-menu${chat.headMenu ? '' : ' hidden'}" role="menu">
+            <button type="button" role="menuitem" data-chat-opt="pin">${isPinned(partner) ? 'Unpin chat' : 'Pin chat'}</button>
+            <button type="button" role="menuitem" data-chat-opt="nick">Set nickname</button>
+            <button type="button" role="menuitem" data-chat-opt="media">Shared media, files &amp; links</button>
+            <button type="button" role="menuitem" data-chat-opt="search">Search in conversation</button>
+            ${menuInner}</div>
+        </div>
       </div>`;
     updateComposerState();
   }
@@ -2100,6 +2118,57 @@ export function createChat(root, user, opts = {}) {
     await loadThreads();
   }
 
+  // Chat options from the three-dot menu ------------------------------------------
+  async function setNickname(opener) {
+    const partner = chat.partner;
+    await openFormDialog({
+      title: 'Set nickname',
+      intro: 'Only you see this, on this browser. Leave it blank to use the real name.',
+      fields: [{ type: 'text', name: 'nick', label: 'Nickname', value: nickOf(partner), maxLength: 40 }],
+      opener,
+      onSubmit: async ({ nick }) => { savePref(partner.id, { nick: nick === partner.full_name ? '' : nick }); },
+    });
+  }
+
+  function showShared() {
+    const files = chat.messages.filter((m) => !m.deleted).flatMap(filesOf).filter((f) => f && f.url);
+    const isImage = (f) => String(f.type || '').startsWith('image/');
+    const links = chat.messages.filter((m) => !m.deleted)
+      .flatMap((m) => String(m.body || '').match(/https?:\/\/[^\s<>"']+/g) || []);
+    const link = (href, inner) => `<a href="${escapeHtml(href)}" target="_blank" rel="noopener">${inner}</a>`;
+    const section = (title, items, cls) => `<h5>${title} (${items.length})</h5>
+      <div class="${cls}">${items.join('') || '<p class="chat-form-empty">Nothing yet.</p>'}</div>`;
+    const overlay = document.createElement('div');
+    overlay.className = 'chat-confirm-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.innerHTML = `<div class="chat-confirm-dialog chat-form-dialog">
+      <h4>Shared in this chat</h4>
+      ${section('Media', files.filter(isImage).map((f) => link(f.url, `<img src="${escapeHtml(f.url)}" alt="${escapeHtml(f.name)}" loading="lazy" />`)), 'chat-shared-grid')}
+      ${section('Files', files.filter((f) => !isImage(f)).map((f) => link(f.url, escapeHtml(f.name))), 'chat-shared-list')}
+      ${section('Links', links.map((l) => link(l, escapeHtml(l))), 'chat-shared-list')}
+      <div class="chat-confirm-actions"><button type="button" class="chat-pill" data-close>Close</button></div>
+    </div>`;
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    function close() {
+      document.removeEventListener('keydown', onKey);
+      overlay.remove();
+    }
+    overlay.addEventListener('click', (e) => { if (e.target === overlay || e.target.closest('[data-close]')) close(); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(overlay);
+    overlay.querySelector('[data-close]').focus();
+  }
+
+  async function chatOption(button) {
+    const option = button.dataset.chatOpt;
+    setHeadMenuOpen(false);
+    if (option === 'pin') savePref(chat.partner.id, { pin: !isPinned(chat.partner) });
+    else if (option === 'nick') await setNickname(button);
+    else if (option === 'media') showShared();
+    else setConvoSearchOpen(true);
+  }
+
   async function removeFriend(friendId, opener) {
     setHeadMenuOpen(false);
     const ok = await openConfirmDialog({
@@ -2555,6 +2624,8 @@ export function createChat(root, user, opts = {}) {
         if (renameButton) return await renameGroup(renameButton);
         const leaveButton = t.closest('[data-group-leave]');
         if (leaveButton) return await leaveGroup(leaveButton);
+        const optionButton = t.closest('[data-chat-opt]');
+        if (optionButton) return await chatOption(optionButton);
         if (t.closest('#chat-more')) { setHeadMenuOpen(!chat.headMenu); return; }
         if (t.closest('#chat-convo-search-btn')) { setConvoSearchOpen(!chat.convoSearchOpen); return; }
         if (t.closest('#chat-convo-prev')) { stepConvoSearch(-1); return; }

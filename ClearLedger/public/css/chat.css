@@ -1442,3 +1442,9 @@ body:has(.sidebar.open) .qc.qcx { display: none; }
 .chat-form-avatar svg { width: 100%; height: 100%; }
 .chat-form-error { color: #ff7b7b; }
 .chat-form-error.hidden { display: none; }
+
+/* Shared media, files and links */
+.chat-shared-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.chat-shared-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; display: block; }
+.chat-shared-grid .chat-form-empty { grid-column: 1 / -1; }
+.chat-shared-list a { display: block; padding: 6px 0; color: inherit; overflow-wrap: anywhere; }
