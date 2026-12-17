@@ -321,9 +321,9 @@ select {
 /* Landing: extra full-bleed layer behind the features section */
 .lp-feat { position: relative; isolation: isolate; }
 .lp-bgfx { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
-.lp-bgfx[data-bgfx] { --bgfx-margin: 36px; --bgfx-step: 40px; }
+.lp-bgfx[data-bgfx] { --bgfx-margin: -10px; --bgfx-step: 40px; }
 .lp-hero-grid[data-bgfx], .lp-bgfx[data-bgfx] { --bgfx-line: color-mix(in srgb, var(--text-primary) 6%, transparent); --bgfx-line-strong: color-mix(in srgb, var(--text-primary) 10%, transparent); }
-.lp-hero-grid[data-bgfx] { --bgfx-margin: 36px; --bgfx-step: 44px; }
+.lp-hero-grid[data-bgfx] { --bgfx-margin: -10px; --bgfx-step: 44px; }
 
 /* Settings picker */
 .ap-bg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
@@ -397,3 +397,6 @@ select {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 0 var(--edge);
 }
 .chat-composer-box .chat-send .chat-icon { width: 17px; height: 17px; }
+
+/* The ledger margin line would cut through content once the sidebar is gone */
+@media (max-width: 900px) { .app-bg-art[data-bgfx] { --bgfx-margin: -10px; } }
