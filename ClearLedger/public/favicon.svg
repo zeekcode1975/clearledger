@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1f242d"/>
+      <stop offset="100%" stop-color="#0d0f12"/>
+    </linearGradient>
+    <linearGradient id="centerBar" x1="32" y1="16" x2="32" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)" stroke="#2e3542" stroke-width="2"/>
+  <rect x="15" y="29" width="7.5" height="19" rx="3.75" fill="#e2e8f0"/>
+  <rect x="28.25" y="16" width="7.5" height="32" rx="3.75" fill="url(#centerBar)"/>
+  <rect x="41.5" y="23" width="7.5" height="25" rx="3.75" fill="#e2e8f0"/>
+</svg>

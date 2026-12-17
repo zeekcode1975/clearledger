@@ -1,0 +1,16 @@
+{
+  "name": "clearledger",
+  "version": "2.0.0",
+  "description": "ClearLedger v2.0.0 — Personal Salary, Payslip & Monthly Expense Ledger",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
