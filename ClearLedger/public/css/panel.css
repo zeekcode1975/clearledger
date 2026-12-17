@@ -6,7 +6,7 @@
    ========================================================================== */
 
 /* Background art follows Settings (data-bg on/off + style) and the theme accent */
-.app-bg-svg { display: block; }
+.app-bg-svg { display: none; }
 .app-bg-art { opacity: 1; background: none; }
 
 /* "Synced" status at the bottom of the sidebar */
@@ -36,14 +36,17 @@
 .nav-item.active::before { display: none; }
 
 @media (min-width: 901px) {
-  /* ---------- The panel, with a glowing theme-coloured border ---------- */
+  /* ---------- The panel, pinned to the viewport with a theme glow ---------- */
   .app-shell {
-    margin: 16px;
-    min-height: calc(100vh - 32px);
+    position: fixed;
+    inset: 16px;
+    margin: 0;
+    height: auto;
+    min-height: 0;
     background: transparent;
     border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
     border-radius: 24px;
-    overflow: clip;
+    overflow: hidden;
     box-shadow:
       0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent),
       0 0 22px color-mix(in srgb, var(--accent) 38%, transparent),
@@ -51,15 +54,16 @@
       inset 0 0 50px -24px color-mix(in srgb, var(--accent) 30%, transparent);
   }
 
-  /* ---------- Sidebar lives inside the panel (hide/unhide still works) ---------- */
+  /* ---------- Sidebar locked inside the panel (hide/unhide + tooltips kept) ---------- */
   .sidebar {
-    position: sticky;
-    top: 16px;
+    position: relative;
+    top: auto;
     left: auto;
     bottom: auto;
-    height: calc(100vh - 34px);
-    align-self: flex-start;
+    height: 100%;
+    align-self: stretch;
     flex-shrink: 0;
+    overflow: visible;
     border: 0;
     border-right: 1px solid var(--border);
     border-radius: 0;
@@ -71,17 +75,23 @@
   .sidebar-header { border-bottom: 1px solid var(--border); }
   .nav-item { padding: 10px 14px; border-radius: 10px; font-size: 0.86rem; }
 
-  /* ---------- Workspace fills the rest of the panel ---------- */
+  /* ---------- Workspace fills remaining height; only main-content scrolls ---------- */
   .workspace,
   .app-shell.sidebar-collapsed .workspace {
     margin-left: 0;
     flex: 1;
     min-width: 0;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
   }
 
-  /* ---------- Header strip inside the panel ---------- */
+  /* ---------- Header strip locked inside the panel ---------- */
   .topbar {
-    top: 16px;
+    position: relative;
+    top: auto;
+    flex-shrink: 0;
+    z-index: 20;
     background: color-mix(in srgb, var(--bg-canvas) 55%, transparent);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
@@ -89,11 +99,39 @@
     padding: 0 24px;
   }
 
-  .main-content { max-width: none; margin: 0; padding: 24px; }
+  .main-content {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    max-width: none;
+    margin: 0;
+    padding: 24px;
+  }
 }
 
 @media (max-width: 900px) {
   .app-shell { border-top: 0; }
+}
+
+@media print {
+  .app-shell {
+    position: static !important;
+    inset: auto !important;
+    margin: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .workspace,
+  .main-content {
+    height: auto !important;
+    overflow: visible !important;
+  }
 }
 
 /* ---------- Glow on every content panel (all tabs) ---------- */

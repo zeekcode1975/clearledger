@@ -6,12 +6,12 @@ const APPEARANCE_KEY = 'cl_appearance_v6';
 const LEGACY_APPEARANCE_KEY = 'cl_appearance_v5';
 
 export const BACKGROUND_STYLES = [
-  { id: 'ledger',  name: 'Ledger' },
-  { id: 'dots',    name: 'Dot grid' },
-  { id: 'graph',   name: 'Graph paper' },
-  { id: 'iso',     name: 'Isometric' },
-  { id: 'contour', name: 'Contours' },
-  { id: 'glow',    name: 'Corner glow' },
+  { id: 'horizon',  name: 'Horizon' },
+  { id: 'aurora',   name: 'Aurora' },
+  { id: 'lattice',  name: 'Glow lattice' },
+  { id: 'rings',    name: 'Pulse rings' },
+  { id: 'prism',    name: 'Prism grid' },
+  { id: 'vignette', name: 'Spotlight' },
 ];
 
 export const APPEARANCE_PRESETS = [
@@ -116,7 +116,7 @@ const BLUR_MAX = 28;
 const DEFAULT_APPEARANCE = {
   preset: 'sapphire',
   showBackground: true,
-  bgfx: 'ledger',
+  bgfx: 'horizon',
   panelOpacity: 100,
   panelBlur: 0,
 };
