@@ -1268,7 +1268,7 @@ async function handleApi(req, res, urlObj) {
       // The database does the matching, so every account can be found, not only the first 100.
       const exact = q.replace(/[\\%_]/g, (c) => `\\${c}`);
       const people = () =>
-        supabase.from('users').select('id, full_name, email, avatar').neq('id', userId).neq('email', DEMO_EMAIL);
+        supabase.from('users').select('id, full_name, email, avatar').neq('email', DEMO_EMAIL);
       const [byEmail, byName] = await Promise.all([
         people().ilike('email', exact).limit(1),
         people().ilike('full_name', `%${exact}%`).order('full_name', { ascending: true }).limit(8),
@@ -1297,7 +1297,7 @@ async function handleApi(req, res, urlObj) {
         const relRow = (reqs || []).find(
           (r) => (r.sender_id === userId && r.receiver_id === u.id) || (r.sender_id === u.id && r.receiver_id === userId)
         );
-        let relationship = 'none';
+        let relationship = u.id === userId ? 'friend' : 'none';
         if (relRow?.status === 'accepted') relationship = 'friend';
         else if (relRow?.status === 'pending' && relRow.sender_id === userId) relationship = 'sent';
         else if (relRow?.status === 'pending' && relRow.receiver_id === userId) relationship = 'received';
@@ -1364,10 +1364,10 @@ async function handleApi(req, res, urlObj) {
       const selfLast = selfMsgs[0] || null;
 
       const items = [];
-      items.push({
+      if (selfLast) items.push({
         id: userId,
         is_self: 1,
-        full_name: 'Notes to self',
+        full_name: auth.user.full_name,
         avatar: auth.user.avatar || '',
         body: selfLast?.body || '',
         attachment: selfLast?.attachment || '',
@@ -1375,9 +1375,8 @@ async function handleApi(req, res, urlObj) {
         from_id: userId,
         deleted: selfLast?.deleted || 0,
         file_name: selfLast?.file_name || '',
-        online: 0,
+        online: 1,
         unread: 0,
-        _pinned: 1,
         _lastId: selfLast?.id || 0,
       });
 

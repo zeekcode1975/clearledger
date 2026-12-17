@@ -266,12 +266,7 @@ function groupAvatarHTML(name, sizeClass = '') {
 // Avatar for a conversation header or thread row: people, private notes, or a group.
 function personAvatarHTML(person, me) {
   if (isGroupPerson(person)) return groupAvatarHTML(person.full_name);
-  if (isSelfPerson(person)) {
-    return `<span class="chat-avatar-wrap is-self" title="Only visible to you">
-      <span class="chat-avatar">${avatarSVG(person.avatar || me.avatar, me.id, 'Notes to self')}</span>
-      <span class="chat-presence self" aria-hidden="true"></span>
-    </span>`;
-  }
+  if (isSelfPerson(person)) return avatarHTML({ ...person, avatar: person.avatar || me.avatar, online: 1 });
   return avatarHTML(person);
 }
 
@@ -1024,11 +1019,11 @@ export function createChat(root, user, opts = {}) {
 
     return list.map((t) => {
       const hasHistory = Boolean(t.created_at && (t.body || t.file_name || t.attachment || t.deleted));
-      const text = t.is_self && !hasHistory ? 'Jot a note, link or photo for yourself' : threadPreviewText(t);
+      const text = threadPreviewText(t);
       const isActive = chat.partner && chat.partner.id === t.id;
       const time = hasHistory ? `<time>${listTime(t.created_at)}</time>` : '';
       const previewLine = t.is_group && !hasHistory ? `${Number(t.member_count) || 0} members · No messages yet` : `${threadPrefix(t)}${escapeHtml(text.slice(0, 60))}`;
-      return `<button type="button" class="chat-thread${isActive ? ' active' : ''}${t.unread ? ' unread' : ''}${t.is_self ? ' is-self' : ''}${t.is_group ? ' is-group' : ''}" data-id="${t.id}"${isActive ? ' aria-current="true"' : ''}>
+      return `<button type="button" class="chat-thread${isActive ? ' active' : ''}${t.unread ? ' unread' : ''}${t.is_group ? ' is-group' : ''}" data-id="${t.id}"${isActive ? ' aria-current="true"' : ''}>
         ${personAvatarHTML(t, user)}
         <span class="chat-thread-text">
           <span class="chat-thread-top"><strong>${escapeHtml(t.full_name)}${t.is_group ? `<span class="chat-thread-members"> · ${Number(t.member_count) || 0}</span>` : ''}</strong>${time}</span>
@@ -1117,8 +1112,7 @@ export function createChat(root, user, opts = {}) {
     let sub = '';
     let menuInner = '';
     if (self) {
-      sub = '<span class="chat-dot self"></span>Only visible to you';
-      title = 'Notes to self';
+      sub = '<span class="chat-dot online"></span>Online';
     } else if (group) {
       const members = Array.isArray(partner.members) ? partner.members : [];
       const onlineCount = members.filter((m) => online(m) && Number(m.id) !== Number(user.id)).length;
@@ -1135,8 +1129,8 @@ export function createChat(root, user, opts = {}) {
       menuInner = `<button type="button" role="menuitem" class="danger" data-remove-friend="${partner.id}">Remove friend</button>`;
     }
     if (input) {
-      input.placeholder = self ? 'Write a note to yourself' : (group ? `Message ${partner.full_name}` : 'Write a message');
-      input.setAttribute('aria-label', self ? 'Note to yourself' : 'Message');
+      input.placeholder = group ? `Message ${partner.full_name}` : 'Write a message';
+      input.setAttribute('aria-label', 'Message');
     }
 
     head.innerHTML = `
@@ -1333,7 +1327,7 @@ export function createChat(root, user, opts = {}) {
     }
     if (!chat.messages.length && !waiting.length) {
       const empty = isSelfPerson(chat.partner)
-        ? emptyHTML('Notes to self', 'Jot down a reminder, a link or a photo. Only you can see this.')
+        ? emptyHTML('No messages yet', 'Say hello.')
         : isGroupPerson(chat.partner)
           ? emptyHTML(`Say hello to ${chat.partner.full_name}`, 'Send a message or share a payslip, expense or achievement.')
           : emptyHTML(`Say hello to ${chat.partner.full_name}`, 'Send a message, or share a payslip or expense.');
@@ -1775,6 +1769,7 @@ export function createChat(root, user, opts = {}) {
 
   // ---- Actions -------------------------------------------------------------
   async function openConversation(person, auto = false) {
+    if (person && !isGroupPerson(person) && person.id === user.id) person = { ...person, is_self: 1 };
     if (!person) return;
     autoOpenedId = auto ? person.id : null;
     if (chat.partner) chat.drafts[chat.partner.id] = $('#chat-input').value;

@@ -1252,14 +1252,14 @@ async function handleApi(req, urlObj, db, env) {
       if (q.length < 2) return sendJson(200, { items: [] });
       const like = q.replace(/[\\%_]/g, '\\$&'); // a % or _ typed by the user is just a letter, not a wildcard
       const items = await db.prepare(`SELECT u.id, u.full_name, u.avatar,
-        CASE WHEN f.status = 'accepted' THEN 'friend'
+        CASE WHEN u.id = ? OR f.status = 'accepted' THEN 'friend'
              WHEN f.sender_id = ? AND f.status = 'pending' THEN 'sent'
              WHEN f.receiver_id = ? AND f.status = 'pending' THEN 'received' ELSE 'none' END AS relationship,
         CASE WHEN p.last_seen >= datetime('now', '-75 seconds') THEN 1 ELSE 0 END AS online
         FROM users u
         LEFT JOIN chat_friend_requests f ON ((f.sender_id = ? AND f.receiver_id = u.id) OR (f.sender_id = u.id AND f.receiver_id = ?))
         LEFT JOIN chat_presence p ON p.user_id = u.id
-        WHERE u.id != ? AND u.email != ? AND (lower(u.full_name) LIKE ? ESCAPE '\\' OR lower(u.email) = ?)
+        WHERE u.email != ? AND (lower(u.full_name) LIKE ? ESCAPE '\\' OR lower(u.email) = ?)
         ORDER BY u.full_name LIMIT 8`).all(userId, userId, userId, userId, userId, DEMO_EMAIL, `%${like}%`, q);
       return sendJson(200, { items });
     }
@@ -1270,12 +1270,12 @@ async function handleApi(req, urlObj, db, env) {
       const selfLast = await db.prepare(
         'SELECT id, body, attachment, created_at, deleted, file_name FROM chat_messages WHERE group_id = 0 AND from_id = ? AND to_id = ? ORDER BY id DESC LIMIT 1'
       ).get(userId, userId);
-      items.push({
-        id: userId, is_self: 1, full_name: 'Notes to self', avatar: auth.user.avatar || '',
+      if (selfLast) items.push({
+        id: userId, is_self: 1, full_name: auth.user.full_name, avatar: auth.user.avatar || '',
         body: selfLast?.body || '', attachment: selfLast?.attachment || '',
         created_at: selfLast ? selfLast.created_at : null, from_id: userId,
         deleted: selfLast?.deleted || 0, file_name: selfLast?.file_name || '',
-        online: 0, unread: 0, _pinned: 1, _lastId: selfLast?.id || 0,
+        online: 1, unread: 0, _lastId: selfLast?.id || 0,
       });
 
       const friends = await db.prepare(`SELECT u.id, u.full_name, u.avatar, m.body, m.attachment, m.created_at, m.from_id, m.deleted, m.file_name, m.id AS _lastId,
