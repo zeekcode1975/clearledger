@@ -1,0 +1,115 @@
+/* ==========================================================================
+   ClearLedger — Panel layout
+   One rounded, glowing panel holding the sidebar (collapsible) + header + content.
+   Every colour comes from the active theme (--accent, --bg-*, --border…), so the
+   glow and accents follow whichever preset is chosen in Settings.
+   ========================================================================== */
+
+/* No background art behind the panel: flat canvas */
+.app-bg-art { display: none; }
+
+/* "Synced" status at the bottom of the sidebar */
+.sidebar-sync {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 14px 26px 18px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.sidebar-sync i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+  flex-shrink: 0;
+}
+.sidebar-sync.is-offline i { background: var(--crimson); box-shadow: 0 0 8px var(--crimson); }
+.app-shell.sidebar-collapsed .sidebar-sync span { display: none; }
+.app-shell.sidebar-collapsed .sidebar-sync { padding-left: 29px; }
+
+/* No stray accent bar beside the active nav item */
+.nav-item.active::before { display: none; }
+
+@media (min-width: 901px) {
+  /* ---------- The panel, with a glowing theme-coloured border ---------- */
+  .app-shell {
+    margin: 16px;
+    min-height: calc(100vh - 32px);
+    background: var(--bg-canvas);
+    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    border-radius: 24px;
+    overflow: clip;
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent),
+      0 0 22px color-mix(in srgb, var(--accent) 38%, transparent),
+      0 0 90px -8px color-mix(in srgb, var(--accent) 30%, transparent),
+      inset 0 0 50px -24px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+
+  /* ---------- Sidebar lives inside the panel (hide/unhide still works) ---------- */
+  .sidebar {
+    position: sticky;
+    top: 16px;
+    left: auto;
+    bottom: auto;
+    height: calc(100vh - 34px);
+    align-self: flex-start;
+    flex-shrink: 0;
+    border: 0;
+    border-right: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .sidebar-header { border-bottom: 1px solid var(--border); }
+  .nav-item { padding: 10px 14px; border-radius: 10px; font-size: 0.86rem; }
+
+  /* ---------- Workspace fills the rest of the panel ---------- */
+  .workspace,
+  .app-shell.sidebar-collapsed .workspace {
+    margin-left: 0;
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* ---------- Header strip inside the panel ---------- */
+  .topbar {
+    top: 16px;
+    background: var(--bg-canvas);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+  }
+
+  .main-content { max-width: none; margin: 0; padding: 24px; }
+}
+
+@media (max-width: 900px) {
+  .app-shell { border-top: 0; }
+}
+
+/* ---------- Floating Calculator + Quick Chat buttons: bordered, glowing ---------- */
+.calc.calcx:not(.is-open) .calcx-card,
+.qc.qcx:not(.is-open) .qcx-card {
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg-surface));
+  color: var(--accent);
+  border: 1.5px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent),
+    0 0 18px color-mix(in srgb, var(--accent) 45%, transparent),
+    0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.calc.calcx:not(.is-open) .calcx-card:hover,
+.qc.qcx:not(.is-open) .qcx-card:hover {
+  background: color-mix(in srgb, var(--accent) 24%, var(--bg-surface));
+  border-color: var(--accent);
+}
+.calcx .calcx-launch:focus-visible,
+.qcx .qcx-launch:focus-visible { outline-color: var(--accent); }
