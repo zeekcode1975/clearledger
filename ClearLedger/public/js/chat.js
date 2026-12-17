@@ -2006,6 +2006,100 @@ export function createChat(root, user, opts = {}) {
     loadThreads().catch(() => {});
   }
 
+  // Group chats: create, add members, rename, leave -------------------------------
+  const friendOptions = (skip = []) => chat.friends
+    .filter((f) => f.id !== user.id && !skip.includes(f.id))
+    .map((f) => ({ value: f.id, label: f.full_name, avatar: f.avatar }));
+  const post = (path, body) => apiRequest(path, { method: 'POST', body });
+  const pickOne = (v) => (v.member_ids.length ? '' : 'Pick at least one friend.');
+  const needName = (v) => (v.name ? '' : 'Give the group a name.');
+
+  async function newGroup(opener) {
+    await loadFriendsAndRequests();
+    let groupId = 0;
+    const ok = await openFormDialog({
+      title: 'New group',
+      fields: [
+        { type: 'text', name: 'name', label: 'Group name', maxLength: 60 },
+        { type: 'checkboxes', name: 'member_ids', label: 'Members', options: friendOptions(), emptyText: 'Add a friend first.' },
+      ],
+      confirmText: 'Create group',
+      opener,
+      validate: (v) => needName(v) || pickOne(v),
+      onSubmit: async (v) => { groupId = (await post('/api/chat/groups', v)).id; },
+    });
+    if (!ok) return;
+    await loadThreads();
+    await loadThreads();
+    const thread = chat.threads.find((t) => t.id === -groupId);
+    if (thread) await openConversation(thread);
+  }
+
+  async function addGroupMembers(opener) {
+    const group = chat.partner;
+    setHeadMenuOpen(false);
+    await loadFriendsAndRequests();
+    const ok = await openFormDialog({
+      title: 'Add members',
+      fields: [{ type: 'checkboxes', name: 'member_ids', label: 'Friends', options: friendOptions((group.members || []).map((m) => m.id)), emptyText: 'All your friends are already here.' }],
+      confirmText: 'Add',
+      opener,
+      validate: pickOne,
+      onSubmit: async (v) => { await post('/api/chat/groups/add-members', { group_id: -group.id, ...v }); },
+    });
+    if (ok) await refreshGroup(group.id);
+  }
+
+  async function renameGroup(opener) {
+    const group = chat.partner;
+    setHeadMenuOpen(false);
+    const ok = await openFormDialog({
+      title: 'Rename group',
+      fields: [{ type: 'text', name: 'name', label: 'Group name', value: group.full_name, maxLength: 60 }],
+      opener,
+      validate: needName,
+      onSubmit: async (v) => { await post('/api/chat/groups/rename', { group_id: -group.id, ...v }); },
+    });
+    if (ok) await refreshGroup(group.id);
+  }
+
+  async function refreshGroup(id) {
+    await loadThreads();
+    await loadThreads();
+    const fresh = chat.threads.find((t) => t.id === id);
+    if (fresh && chat.partner && chat.partner.id === id) {
+      Object.assign(chat.partner, fresh);
+      renderHead();
+    }
+  }
+
+  async function leaveGroup(opener) {
+    const group = chat.partner;
+    setHeadMenuOpen(false);
+    const ok = await openConfirmDialog({
+      title: 'Leave group?',
+      message: 'You will stop receiving messages from this group.',
+      confirmText: 'Leave group',
+      danger: true,
+      opener,
+      busyText: 'Leaving...',
+      onConfirm: () => post('/api/chat/groups/leave', { group_id: -group.id }),
+    });
+    if (!ok) return;
+    delete chat.drafts[group.id];
+    memory.conversations.delete(group.id);
+    memory.lastPartner[layout] = null;
+    saveLastPartners(user.id, memory.lastPartner);
+    Object.assign(chat, { partner: null, messages: [], lastId: 0, headMenu: false, replyTo: null, record: null, file: null });
+    $('#chat-input').value = '';
+    renderBars();
+    $('#chat-root').classList.remove('chat-open');
+    renderHead();
+    renderMessages();
+    await loadThreads();
+    await loadThreads();
+  }
+
   async function removeFriend(friendId, opener) {
     setHeadMenuOpen(false);
     const ok = await openConfirmDialog({
@@ -2453,6 +2547,14 @@ export function createChat(root, user, opts = {}) {
           saveLastPartners(user.id, memory.lastPartner);
           return;
         }
+        const newGroupButton = t.closest('#chat-new-group');
+        if (newGroupButton) return await newGroup(newGroupButton);
+        const addButton = t.closest('[data-group-add]');
+        if (addButton) return await addGroupMembers(addButton);
+        const renameButton = t.closest('[data-group-rename]');
+        if (renameButton) return await renameGroup(renameButton);
+        const leaveButton = t.closest('[data-group-leave]');
+        if (leaveButton) return await leaveGroup(leaveButton);
         if (t.closest('#chat-more')) { setHeadMenuOpen(!chat.headMenu); return; }
         if (t.closest('#chat-convo-search-btn')) { setConvoSearchOpen(!chat.convoSearchOpen); return; }
         if (t.closest('#chat-convo-prev')) { stepConvoSearch(-1); return; }
