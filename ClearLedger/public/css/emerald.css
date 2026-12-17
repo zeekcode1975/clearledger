@@ -289,3 +289,6 @@ html[data-theme="dark"] body:has(#app-shell:not(.hidden)) .runway-meta .status-d
     padding: 24px;
   }
 }
+
+/* No stray accent bar beside the active nav item */
+html[data-theme="dark"] body:has(#app-shell:not(.hidden)) .nav-item.active::before { display: none; }
