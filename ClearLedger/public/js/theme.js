@@ -2,7 +2,7 @@
 // ClearLedger — Theme & 60-30-10 Color-Theory Appearance Engine
 // ============================================================================
 const THEME_KEY = 'cl_theme_v2';
-const APPEARANCE_KEY = 'cl_appearance_v4';
+const APPEARANCE_KEY = 'cl_appearance_v5';
 
 export const APPEARANCE_PRESETS = [
   {
@@ -104,10 +104,10 @@ const BLUR_MIN = 0;
 const BLUR_MAX = 28;
 
 const DEFAULT_APPEARANCE = {
-  preset: 'obsidian',
-  showBackground: true,
-  panelOpacity: 72,
-  panelBlur: 16,
+  preset: 'sapphire',
+  showBackground: false,
+  panelOpacity: 100,
+  panelBlur: 0,
 };
 
 function clampInt(val, min, max, fallback) {
