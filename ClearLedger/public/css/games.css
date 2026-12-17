@@ -29,7 +29,7 @@
   position: relative; width: 100%; height: clamp(440px, 76vh, 840px);
   border-radius: var(--radius-lg, 12px); overflow: hidden; isolation: isolate;
   background: #0e1014; color: #f4f1ea;
-  font-family: var(--font-sans, 'Plus Jakarta Sans', -apple-system, 'Segoe UI', sans-serif);
+  font-family: var(--font-sans);
   user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
   box-shadow: 0 18px 44px -14px rgba(0, 0, 0, 0.5);
 }
