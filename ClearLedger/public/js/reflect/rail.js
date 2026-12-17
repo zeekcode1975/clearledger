@@ -373,12 +373,12 @@ export function initRail() {
     }
   }
 
-  function placeGlider(instant) {
+  function placeGlider() {
     const glider = $('.rf-switch-glider', railEl);
     if (!glider) return;
     const w = glider.offsetWidth;
     const x = tab === 'contacts' ? w : 0;
-    animate(glider, { x }, instant || reduced() ? { duration: 0 } : SPRING);
+    glider.style.transform = `translateX(${x}px)`;
   }
 
   function setTab(next) {
@@ -391,7 +391,7 @@ export function initRail() {
       b.tabIndex = on ? 0 : -1;
     });
     if (panel) panel.setAttribute('aria-labelledby', tab === 'records' ? 'rf-tab-records' : 'rf-tab-contacts');
-    placeGlider(!changed);
+    placeGlider();
     if (changed) {
       if (panel) panel.scrollTop = 0;
       renderPanel(true);
@@ -467,8 +467,8 @@ export function initRail() {
   function onShown() {
     scheduleFallbackFetch();
     loadFriends(false);
-    placeGlider(true);
-    requestAnimationFrame(() => placeGlider(true));
+    placeGlider();
+    requestAnimationFrame(() => placeGlider());
   }
 
   function onHidden() {
@@ -504,7 +504,7 @@ export function initRail() {
     skel.style.display = 'flex';
     skel.style.pointerEvents = 'none';
     railEl.classList.remove('is-hydrating');
-    placeGlider(true);
+    placeGlider();
     animate(live, { opacity: [0, 1] }, { duration: 0.3, ease: 'easeOut' });
     animate(skel, { opacity: [1, 0] }, { duration: 0.22, ease: 'easeOut' }).finished
       .then(() => {
@@ -541,7 +541,7 @@ export function initRail() {
   });
 
   window.addEventListener('cl:data', onDataEvent);
-  window.addEventListener('resize', () => placeGlider(true), { passive: true });
+  window.addEventListener('resize', () => placeGlider(), { passive: true });
 
   const shell = $('#app-shell');
   let wasVisible = isShellVisible();

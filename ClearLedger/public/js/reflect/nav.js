@@ -24,12 +24,10 @@ export function initNav(dock) {
   const items = $$('.rf-pill-item', pill);
   const vnav = $('#rf-vnav');
   const vGlider = $('#rf-vnav-glider');
-  let placedPill = false;
-  let placedV = false;
 
   const activeView = () => appState().activeView || $('#rf-vnav .nav-item.active')?.dataset.view || 'dashboard';
 
-  function placePill(instant) {
+  function placePill() {
     const view = activeView();
     const item = items.find((i) => i.dataset.group.split(' ').includes(view));
     items.forEach((i) => {
@@ -47,11 +45,10 @@ export function initNav(dock) {
     } else {
       clip = `inset(0px ${gw / 2}px 0px ${gw / 2}px round 9999px)`;
     }
-    animate(pillGlider, { clipPath: clip }, instant || !placedPill || reduced() ? { duration: 0 } : SPRING);
-    placedPill = true;
+    pillGlider.style.clipPath = clip;
   }
 
-  function placeV(instant) {
+  function placeV() {
     const view = activeView();
     const item = $(`#rf-vnav .nav-item[data-view="${view}"]`);
     // Profile / Settings live outside the six dock links: clear the previous highlight.
@@ -61,23 +58,18 @@ export function initNav(dock) {
       if (on) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
     });
     if (!item) {
-      animate(vGlider, { opacity: 0 }, { duration: instant ? 0 : 0.15 });
+      vGlider.style.opacity = '0';
       return;
     }
     vGlider.style.height = `${item.offsetHeight}px`;
-    const y = item.offsetTop;
-    if (instant || !placedV || reduced()) {
-      animate(vGlider, { y, opacity: 1 }, { duration: 0 });
-    } else {
-      animate(vGlider, { y, opacity: 1 }, SPRING);
-    }
-    placedV = true;
+    vGlider.style.transform = `translateY(${item.offsetTop}px)`;
+    vGlider.style.opacity = '1';
   }
 
-  function sync(instant = false) {
+  function sync() {
     dock.dataset.view = activeView();
-    placePill(instant);
-    placeV(instant);
+    placePill();
+    placeV();
   }
 
   items.forEach((item) => {
@@ -91,8 +83,8 @@ export function initNav(dock) {
   new MutationObserver(() => sync()).observe(vnav, { subtree: true, attributes: true, attributeFilter: ['class'] });
   // profile / settings have no nav button; app.js changes the title in the same tick
   new MutationObserver(() => sync()).observe($('#page-title'), { childList: true, characterData: true, subtree: true });
-  window.addEventListener('resize', () => sync(true), { passive: true });
-  if (document.fonts?.ready) document.fonts.ready.then(() => sync(true));
+  window.addEventListener('resize', () => sync(), { passive: true });
+  if (document.fonts?.ready) document.fonts.ready.then(() => sync());
 
   // chat badge mirrors onto the pill
   const badge = $('#nav-chat-badge');
