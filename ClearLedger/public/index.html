@@ -10,17 +10,17 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/styles.css?v=20261217" />
-  <link rel="stylesheet" href="/css/chat.css?v=20261217" />
-  <link rel="stylesheet" href="/css/image-viewer.css?v=20261217" />
-  <link rel="stylesheet" href="/css/timer.css?v=20261217" />
-    <link rel="stylesheet" href="/css/calculator.css?v=20261217">
-  <link rel="stylesheet" href="/css/games.css?v=20261217" />
-  <link rel="stylesheet" href="/css/reboot.css?v=20261217" />
-  <link rel="stylesheet" href="/css/landing.css?v=20261217" />
-  <link rel="stylesheet" href="/css/saas.css?v=20261217" />
-  <link rel="stylesheet" href="/css/typography.css?v=20261217" />
-  <link rel="stylesheet" href="/css/panel.css?v=20261217" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261218" />
+  <link rel="stylesheet" href="/css/chat.css?v=20261218" />
+  <link rel="stylesheet" href="/css/image-viewer.css?v=20261218" />
+  <link rel="stylesheet" href="/css/timer.css?v=20261218" />
+    <link rel="stylesheet" href="/css/calculator.css?v=20261218">
+  <link rel="stylesheet" href="/css/games.css?v=20261218" />
+  <link rel="stylesheet" href="/css/reboot.css?v=20261218" />
+  <link rel="stylesheet" href="/css/landing.css?v=20261218" />
+  <link rel="stylesheet" href="/css/saas.css?v=20261218" />
+  <link rel="stylesheet" href="/css/typography.css?v=20261218" />
+  <link rel="stylesheet" href="/css/panel.css?v=20261218" />
 </head>
 <body>
   <!-- ==================== 1. AUTH SCREEN / LANDING ==================== -->
@@ -397,112 +397,58 @@
     <div id="app-bg-art" class="app-bg-art" data-bgfx-auto aria-hidden="true">
       <svg class="app-bg-svg" viewBox="0 0 1600 1000" fill="none" preserveAspectRatio="xMidYMid slice">
         <defs>
-          <!-- Subtle drafting grid -->
-          <pattern id="appBgGrid" width="56" height="56" patternUnits="userSpaceOnUse">
-            <path d="M56 0H0V56" style="stroke:var(--hero-grid)" stroke-width="1" />
-          </pattern>
-          <radialGradient id="appBgMaskGrad" cx="42%" cy="32%" r="68%">
-            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.7" />
-            <stop offset="65%" stop-color="#ffffff" stop-opacity="0.24" />
-            <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+          <radialGradient id="bhHalo" cx="1130" cy="470" r="760" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" style="stop-color:var(--accent);stop-opacity:.34"/>
+            <stop offset="22%" style="stop-color:var(--accent);stop-opacity:.16"/>
+            <stop offset="55%" style="stop-color:var(--accent);stop-opacity:.05"/>
+            <stop offset="100%" style="stop-color:var(--accent);stop-opacity:0"/>
           </radialGradient>
-          <mask id="appBgGridMask">
-            <rect width="1600" height="1000" fill="url(#appBgMaskGrad)" />
-          </mask>
-
-          <!-- Restrained architectural color washes (anchored behind frosted sidebar & lower-right horizon) -->
-          <radialGradient id="appBgWashSidebarTop" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(140 150) rotate(38) scale(560 440)">
-            <stop offset="0%" style="stop-color:var(--accent);stop-opacity:var(--bg-wash-strong)" />
-            <stop offset="55%" style="stop-color:var(--accent);stop-opacity:var(--bg-wash-soft)" />
-            <stop offset="100%" style="stop-color:var(--accent);stop-opacity:0" />
+          <linearGradient id="bhDisk" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" style="stop-color:var(--accent);stop-opacity:0"/>
+            <stop offset="30%" style="stop-color:var(--accent-hover);stop-opacity:.75"/>
+            <stop offset="50%" style="stop-color:#fff;stop-opacity:.95"/>
+            <stop offset="70%" style="stop-color:var(--accent-hover);stop-opacity:.75"/>
+            <stop offset="100%" style="stop-color:var(--accent);stop-opacity:0"/>
+          </linearGradient>
+          <radialGradient id="bhCore" cx="1130" cy="470" r="140" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#000" stop-opacity="1"/>
+            <stop offset="78%" stop-color="#000" stop-opacity="1"/>
+            <stop offset="100%" stop-color="#000" stop-opacity="0"/>
           </radialGradient>
-          <radialGradient id="appBgWashSidebarBot" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(120 860) rotate(-25) scale(480 380)">
-            <stop offset="0%" style="stop-color:var(--accent-hover);stop-opacity:var(--bg-wash-mid)" />
-            <stop offset="100%" style="stop-color:var(--accent);stop-opacity:0" />
-          </radialGradient>
-          <radialGradient id="appBgWashCorner" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1390 830) rotate(160) scale(640 460)">
-            <stop offset="0%" style="stop-color:var(--accent);stop-opacity:var(--bg-wash-corner)" />
-            <stop offset="60%" style="stop-color:var(--hero-slab-mid);stop-opacity:var(--bg-wash-soft)" />
-            <stop offset="100%" style="stop-color:var(--accent);stop-opacity:0" />
-          </radialGradient>
-
-          <!-- Editorial architectural ribbon gradient -->
-          <linearGradient id="appBgRibbon" x1="0" y1="120" x2="1500" y2="820" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" style="stop-color:var(--accent);stop-opacity:0.24" />
-            <stop offset="48%" style="stop-color:var(--hero-grid);stop-opacity:0.38" />
-            <stop offset="100%" style="stop-color:var(--accent);stop-opacity:0.16" />
-          </linearGradient>
-
-          <!-- Isometric watermark surface tones -->
-          <linearGradient id="appBgIsoTop" x1="0" y1="0" x2="260" y2="180" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" style="stop-color:var(--hero-slab-top)" />
-            <stop offset="100%" style="stop-color:var(--hero-slab-mid)" />
-          </linearGradient>
-          <linearGradient id="appBgIsoSide" x1="0" y1="0" x2="0" y2="180" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" style="stop-color:var(--hero-slab-side-a)" />
-            <stop offset="100%" style="stop-color:var(--hero-slab-side-b)" />
-          </linearGradient>
-          <linearGradient id="appBgIsoAccent" x1="0" y1="0" x2="0" y2="180" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" style="stop-color:var(--accent)" />
-            <stop offset="100%" style="stop-color:var(--hero-accent-deep)" />
-          </linearGradient>
+          <filter id="bhBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+          <filter id="bhBlurS" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
         </defs>
 
-        <!-- Layer 1: Precision Drafting Grid -->
-        <rect width="1600" height="1000" fill="url(#appBgGrid)" mask="url(#appBgGridMask)" style="opacity:var(--bg-grid-opacity)" />
+        <!-- Space dust -->
+        <circle cx="663" cy="970" r="0.8" style="fill:var(--text-primary);opacity:0.55"/><circle cx="1333" cy="49" r="0.6" style="fill:var(--text-primary);opacity:0.18"/><circle cx="748" cy="596" r="0.6" style="fill:var(--text-primary);opacity:0.28"/><circle cx="76" cy="88" r="1.3" style="fill:var(--text-primary);opacity:0.55"/><circle cx="143" cy="246" r="0.6" style="fill:var(--text-primary);opacity:0.55"/><circle cx="121" cy="846" r="0.6" style="fill:var(--text-primary);opacity:0.28"/><circle cx="1291" cy="642" r="0.6" style="fill:var(--text-primary);opacity:0.55"/><circle cx="101" cy="999" r="0.8" style="fill:var(--text-primary);opacity:0.18"/><circle cx="1140" cy="879" r="0.8" style="fill:var(--text-primary);opacity:0.4"/><circle cx="858" cy="147" r="0.6" style="fill:var(--text-primary);opacity:0.4"/><circle cx="1147" cy="835" r="0.8" style="fill:var(--text-primary);opacity:0.18"/><circle cx="1191" cy="584" r="0.8" style="fill:var(--text-primary);opacity:0.4"/><circle cx="199" cy="560" r="0.6" style="fill:var(--text-primary);opacity:0.18"/><circle cx="1267" cy="210" r="1.3" style="fill:var(--text-primary);opacity:0.55"/><circle cx="1591" cy="321" r="1.3" style="fill:var(--text-primary);opacity:0.55"/><circle cx="740" cy="306" r="0.8" style="fill:var(--text-primary);opacity:0.28"/><circle cx="1431" cy="798" r="0.8" style="fill:var(--text-primary);opacity:0.18"/><circle cx="1176" cy="307" r="1.3" style="fill:var(--text-primary);opacity:0.4"/><circle cx="1493" cy="459" r="1" style="fill:var(--text-primary);opacity:0.18"/><circle cx="241" cy="524" r="1.3" style="fill:var(--text-primary);opacity:0.28"/><circle cx="1550" cy="350" r="0.8" style="fill:var(--text-primary);opacity:0.55"/><circle cx="863" cy="40" r="0.6" style="fill:var(--text-primary);opacity:0.4"/><circle cx="696" cy="711" r="1" style="fill:var(--text-primary);opacity:0.55"/><circle cx="1187" cy="816" r="1.3" style="fill:var(--text-primary);opacity:0.18"/><circle cx="191" cy="967" r="1" style="fill:var(--text-primary);opacity:0.55"/><circle cx="1427" cy="680" r="0.6" style="fill:var(--text-primary);opacity:0.18"/><circle cx="1497" cy="718" r="1" style="fill:var(--text-primary);opacity:0.55"/><circle cx="582" cy="733" r="1.3" style="fill:var(--text-primary);opacity:0.4"/><circle cx="46" cy="963" r="1.3" style="fill:var(--text-primary);opacity:0.4"/><circle cx="344" cy="625" r="0.6" style="fill:var(--text-primary);opacity:0.55"/><circle cx="120" cy="223" r="1" style="fill:var(--text-primary);opacity:0.28"/><circle cx="1512" cy="253" r="1.3" style="fill:var(--text-primary);opacity:0.55"/><circle cx="1016" cy="82" r="0.8" style="fill:var(--text-primary);opacity:0.55"/><circle cx="822" cy="562" r="1" style="fill:var(--text-primary);opacity:0.28"/><circle cx="881" cy="884" r="1" style="fill:var(--text-primary);opacity:0.55"/><circle cx="734" cy="699" r="1.3" style="fill:var(--text-primary);opacity:0.28"/><circle cx="309" cy="84" r="0.8" style="fill:var(--text-primary);opacity:0.28"/><circle cx="475" cy="674" r="0.8" style="fill:var(--text-primary);opacity:0.18"/><circle cx="993" cy="851" r="0.8" style="fill:var(--text-primary);opacity:0.4"/><circle cx="577" cy="4" r="0.8" style="fill:var(--text-primary);opacity:0.55"/><circle cx="1094" cy="378" r="1" style="fill:var(--text-primary);opacity:0.28"/><circle cx="1414" cy="879" r="0.6" style="fill:var(--text-primary);opacity:0.55"/><circle cx="1597" cy="974" r="1.3" style="fill:var(--text-primary);opacity:0.55"/><circle cx="817" cy="403" r="0.6" style="fill:var(--text-primary);opacity:0.55"/><circle cx="1299" cy="410" r="0.6" style="fill:var(--text-primary);opacity:0.28"/><circle cx="137" cy="213" r="1.3" style="fill:var(--text-primary);opacity:0.28"/><circle cx="225" cy="348" r="0.6" style="fill:var(--text-primary);opacity:0.18"/><circle cx="0" cy="580" r="0.8" style="fill:var(--text-primary);opacity:0.18"/><circle cx="744" cy="628" r="0.6" style="fill:var(--text-primary);opacity:0.18"/><circle cx="425" cy="628" r="1.3" style="fill:var(--text-primary);opacity:0.28"/><circle cx="1299" cy="258" r="1" style="fill:var(--text-primary);opacity:0.4"/><circle cx="971" cy="125" r="0.6" style="fill:var(--text-primary);opacity:0.55"/><circle cx="954" cy="491" r="1.3" style="fill:var(--text-primary);opacity:0.4"/><circle cx="175" cy="147" r="0.6" style="fill:var(--text-primary);opacity:0.4"/><circle cx="1516" cy="271" r="1.3" style="fill:var(--text-primary);opacity:0.28"/><circle cx="1057" cy="23" r="0.8" style="fill:var(--text-primary);opacity:0.4"/><circle cx="300" cy="706" r="0.6" style="fill:var(--text-primary);opacity:0.4"/><circle cx="1316" cy="884" r="0.6" style="fill:var(--text-primary);opacity:0.4"/><circle cx="1061" cy="375" r="0.8" style="fill:var(--text-primary);opacity:0.4"/><circle cx="1580" cy="228" r="1" style="fill:var(--text-primary);opacity:0.28"/><circle cx="1255" cy="830" r="0.8" style="fill:var(--text-primary);opacity:0.28"/><circle cx="820" cy="757" r="0.8" style="fill:var(--text-primary);opacity:0.28"/><circle cx="1060" cy="504" r="1" style="fill:var(--text-primary);opacity:0.18"/><circle cx="57" cy="809" r="1" style="fill:var(--text-primary);opacity:0.55"/><circle cx="530" cy="198" r="1" style="fill:var(--text-primary);opacity:0.55"/><circle cx="1480" cy="357" r="1" style="fill:var(--text-primary);opacity:0.18"/><circle cx="451" cy="104" r="0.8" style="fill:var(--text-primary);opacity:0.55"/><circle cx="402" cy="345" r="0.8" style="fill:var(--text-primary);opacity:0.55"/><circle cx="1278" cy="921" r="0.6" style="fill:var(--text-primary);opacity:0.55"/><circle cx="1337" cy="352" r="0.6" style="fill:var(--text-primary);opacity:0.18"/><circle cx="795" cy="801" r="0.8" style="fill:var(--text-primary);opacity:0.55"/><circle cx="365" cy="444" r="1" style="fill:var(--text-primary);opacity:0.18"/><circle cx="1478" cy="405" r="1.3" style="fill:var(--text-primary);opacity:0.55"/><circle cx="1522" cy="969" r="0.6" style="fill:var(--text-primary);opacity:0.28"/><circle cx="348" cy="130" r="0.6" style="fill:var(--text-primary);opacity:0.28"/><circle cx="1209" cy="926" r="1.3" style="fill:var(--text-primary);opacity:0.28"/><circle cx="1252" cy="846" r="1.3" style="fill:var(--text-primary);opacity:0.4"/><circle cx="319" cy="561" r="0.8" style="fill:var(--text-primary);opacity:0.18"/><circle cx="29" cy="818" r="0.6" style="fill:var(--text-primary);opacity:0.28"/><circle cx="888" cy="892" r="0.8" style="fill:var(--text-primary);opacity:0.28"/><circle cx="57" cy="257" r="0.8" style="fill:var(--text-primary);opacity:0.4"/><circle cx="1026" cy="246" r="1" style="fill:var(--text-primary);opacity:0.4"/><circle cx="1114" cy="429" r="0.8" style="fill:var(--text-primary);opacity:0.18"/><circle cx="1515" cy="362" r="1.3" style="fill:var(--text-primary);opacity:0.55"/><circle cx="1027" cy="133" r="0.8" style="fill:var(--text-primary);opacity:0.18"/><circle cx="901" cy="795" r="0.8" style="fill:var(--text-primary);opacity:0.18"/><circle cx="1589" cy="818" r="0.8" style="fill:var(--text-primary);opacity:0.28"/><circle cx="289" cy="484" r="0.6" style="fill:var(--text-primary);opacity:0.18"/><circle cx="667" cy="698" r="1.3" style="fill:var(--text-primary);opacity:0.18"/><circle cx="1147" cy="58" r="0.8" style="fill:var(--text-primary);opacity:0.28"/><circle cx="567" cy="43" r="0.6" style="fill:var(--text-primary);opacity:0.55"/><circle cx="1150" cy="28" r="0.6" style="fill:var(--text-primary);opacity:0.55"/><circle cx="666" cy="627" r="0.8" style="fill:var(--text-primary);opacity:0.4"/><circle cx="926" cy="520" r="1.3" style="fill:var(--text-primary);opacity:0.28"/><circle cx="1431" cy="535" r="1" style="fill:var(--text-primary);opacity:0.28"/><circle cx="916" cy="140" r="1.3" style="fill:var(--text-primary);opacity:0.18"/><circle cx="803" cy="452" r="1" style="fill:var(--text-primary);opacity:0.18"/><circle cx="1374" cy="246" r="1.3" style="fill:var(--text-primary);opacity:0.18"/><circle cx="435" cy="685" r="1" style="fill:var(--text-primary);opacity:0.18"/><circle cx="1591" cy="158" r="1" style="fill:var(--text-primary);opacity:0.28"/><circle cx="518" cy="904" r="0.8" style="fill:var(--text-primary);opacity:0.55"/><circle cx="449" cy="764" r="0.6" style="fill:var(--text-primary);opacity:0.55"/><circle cx="997" cy="166" r="0.8" style="fill:var(--text-primary);opacity:0.28"/><circle cx="1446" cy="441" r="1.3" style="fill:var(--text-primary);opacity:0.4"/><circle cx="862" cy="200" r="1" style="fill:var(--text-primary);opacity:0.4"/><circle cx="188" cy="739" r="1" style="fill:var(--text-primary);opacity:0.18"/><circle cx="692" cy="567" r="1.3" style="fill:var(--text-primary);opacity:0.55"/><circle cx="1440" cy="18" r="1.3" style="fill:var(--text-primary);opacity:0.4"/><circle cx="1059" cy="638" r="1" style="fill:var(--text-primary);opacity:0.18"/><circle cx="231" cy="940" r="0.8" style="fill:var(--text-primary);opacity:0.18"/><circle cx="172" cy="271" r="1" style="fill:var(--text-primary);opacity:0.18"/><circle cx="1595" cy="185" r="1" style="fill:var(--text-primary);opacity:0.28"/><circle cx="864" cy="869" r="1" style="fill:var(--text-primary);opacity:0.55"/><circle cx="305" cy="549" r="1.3" style="fill:var(--text-primary);opacity:0.4"/><circle cx="183" cy="285" r="0.6" style="fill:var(--text-primary);opacity:0.28"/><circle cx="871" cy="916" r="0.6" style="fill:var(--text-primary);opacity:0.4"/><circle cx="34" cy="649" r="0.6" style="fill:var(--text-primary);opacity:0.4"/><circle cx="171" cy="622" r="0.8" style="fill:var(--text-primary);opacity:0.18"/><circle cx="541" cy="883" r="0.6" style="fill:var(--text-primary);opacity:0.55"/><circle cx="23" cy="347" r="1.3" style="fill:var(--text-primary);opacity:0.4"/>
 
-        <!-- Layer 2: Tonal Architectural Washes (gives frosted sidebar natural depth) -->
-        <rect width="1600" height="1000" fill="url(#appBgWashSidebarTop)" />
-        <rect width="1600" height="1000" fill="url(#appBgWashSidebarBot)" />
-        <rect width="1600" height="1000" fill="url(#appBgWashCorner)" />
+        <!-- Halo + geometry -->
+        <rect width="1600" height="1000" fill="url(#bhHalo)"/>
+        <g><line x1="-900" y1="1000" x2="332" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="-800" y1="1000" x2="344" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="-700" y1="1000" x2="356" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="-600" y1="1000" x2="368" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="-500" y1="1000" x2="380" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="-400" y1="1000" x2="392" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="-300" y1="1000" x2="404" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="-200" y1="1000" x2="416" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="-100" y1="1000" x2="428" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="0" y1="1000" x2="440" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="100" y1="1000" x2="452" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="200" y1="1000" x2="464" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="300" y1="1000" x2="476" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="400" y1="1000" x2="488" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="500" y1="1000" x2="500" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="600" y1="1000" x2="512" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="700" y1="1000" x2="524" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="800" y1="1000" x2="536" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="900" y1="1000" x2="548" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1000" y1="1000" x2="560" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1100" y1="1000" x2="572" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1200" y1="1000" x2="584" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1300" y1="1000" x2="596" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1400" y1="1000" x2="608" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1500" y1="1000" x2="620" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1600" y1="1000" x2="632" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1700" y1="1000" x2="644" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1800" y1="1000" x2="656" y2="700" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="-200" y1="715" x2="1800" y2="715" style="stroke:var(--accent)" stroke-width="0.8" opacity="0.06"/><line x1="-200" y1="735" x2="1800" y2="735" style="stroke:var(--accent)" stroke-width="0.8" opacity="0.06"/><line x1="-200" y1="760" x2="1800" y2="760" style="stroke:var(--accent)" stroke-width="0.8" opacity="0.07"/><line x1="-200" y1="792" x2="1800" y2="792" style="stroke:var(--accent)" stroke-width="0.8" opacity="0.08"/><line x1="-200" y1="832" x2="1800" y2="832" style="stroke:var(--accent)" stroke-width="0.8" opacity="0.09"/><line x1="-200" y1="882" x2="1800" y2="882" style="stroke:var(--accent)" stroke-width="0.8" opacity="0.11"/><line x1="-200" y1="945" x2="1800" y2="945" style="stroke:var(--accent)" stroke-width="0.8" opacity="0.13"/></g>
+        <g><line x1="1280.0" y1="470.0" x2="2030.0" y2="470.0" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1274.8888739433603" y1="508.8228567653781" x2="1999.3332436601613" y2="702.9371405922686" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1259.903810567666" y1="545.0" x2="1909.4228634059948" y2="920.0" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1236.066017177982" y1="576.0660171779821" x2="1766.396103067893" y2="1106.3961030678927" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1205.0" y1="599.9038105676658" x2="1580.0" y2="1249.4228634059946" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1168.8228567653782" y1="614.8888739433603" x2="1362.9371405922686" y2="1339.3332436601613" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1130.0" y1="620.0" x2="1130.0" y2="1370.0" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1091.177143234622" y1="614.8888739433603" x2="897.0628594077314" y2="1339.3332436601613" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1055.0" y1="599.9038105676658" x2="680.0000000000002" y2="1249.4228634059948" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1023.9339828220179" y1="576.0660171779821" x2="493.6038969321073" y2="1106.396103067893" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1000.0961894323342" y1="545.0" x2="350.5771365940052" y2="920.0" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="985.1111260566397" y1="508.82285676537816" x2="260.66675633983857" y2="702.9371405922689" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="980.0" y1="470.0" x2="230.0" y2="470.0000000000001" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="985.1111260566397" y1="431.1771432346219" x2="260.66675633983857" y2="237.06285940773128" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1000.0961894323342" y1="395.00000000000006" x2="350.5771365940051" y2="20.000000000000227" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1023.9339828220178" y1="363.9339828220179" x2="493.60389693210686" y2="-166.39610306789245" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1055.0" y1="340.09618943233426" x2="679.9999999999995" y2="-309.4228634059946" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1091.177143234622" y1="325.11112605663976" x2="897.0628594077314" y2="-399.33324366016143" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1130.0" y1="320.0" x2="1129.9999999999998" y2="-430.0" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1168.822856765378" y1="325.1111260566397" x2="1362.9371405922682" y2="-399.33324366016154" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1205.0" y1="340.0961894323342" x2="1580.0" y2="-309.4228634059947" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1236.066017177982" y1="363.93398282201787" x2="1766.3961030678925" y2="-166.3961030678929" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1259.9038105676657" y1="394.99999999999994" x2="1909.4228634059946" y2="19.999999999999602" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/><line x1="1274.8888739433603" y1="431.1771432346218" x2="1999.3332436601613" y2="237.0628594077306" style="stroke:var(--accent)" stroke-width="0.8" opacity=".10"/></g>
+        <g><circle cx="1130" cy="470" r="230" fill="none" style="stroke:var(--accent)" stroke-width="1" opacity="0.4"/><circle cx="1130" cy="470" r="340" fill="none" style="stroke:var(--accent)" stroke-width="1" opacity="0.22"/><circle cx="1130" cy="470" r="430" fill="none" style="stroke:var(--accent)" stroke-width="1" opacity="0.16"/><circle cx="1130" cy="470" r="520" fill="none" style="stroke:var(--accent)" stroke-width="1" opacity="0.12"/><circle cx="1130" cy="470" r="620" fill="none" style="stroke:var(--accent)" stroke-width="1" opacity="0.09"/><circle cx="1130" cy="470" r="740" fill="none" style="stroke:var(--accent)" stroke-width="1" opacity="0.07"/></g>
+        <g><polygon points="1424.0,529.6 1225.4,754.4 931.4,694.8 836.0,410.4 1034.6,185.6 1328.6,245.2" style="stroke:var(--accent);opacity:0.34" fill="none" stroke-width="1"/><polygon points="1271.3,106.5 1374.1,774.1 744.5,529.4" style="stroke:var(--accent);opacity:0.26" fill="none" stroke-width="1"/><polygon points="1457.5,807.2 1001.7,922.2 674.3,585.0 802.5,132.8 1258.3,17.8 1585.7,355.0" style="stroke:var(--accent);opacity:0.2" fill="none" stroke-width="1"/><polygon points="1645.8,688.1 911.9,985.8 614.2,251.9 1348.1,-45.8" style="stroke:var(--accent);opacity:0.16" fill="none" stroke-width="1"/><polygon points="1786.7,535.9 1401.3,1071.7 744.6,1005.8 473.3,404.1 858.7,-131.7 1515.4,-65.8" style="stroke:var(--accent);opacity:0.12" fill="none" stroke-width="1"/></g>
 
-        <!-- Layer 3: Precision Topographic / Banknote Contour Curves -->
-        <g stroke="url(#appBgRibbon)" stroke-width="1.15" fill="none" style="opacity:var(--bg-contour-opacity)">
-          <path d="M-80 260 C210 180, 420 340, 740 280 C1060 220, 1290 80, 1680 160" />
-          <path d="M-80 308 C220 225, 435 385, 760 322 C1085 260, 1305 124, 1680 205" />
-          <path d="M-80 356 C230 270, 450 430, 780 364 C1110 300, 1320 168, 1680 250" />
-          <path d="M-80 404 C240 315, 465 475, 800 406 C1135 340, 1335 212, 1680 295" />
-          <path d="M-80 452 C250 360, 480 520, 820 448 C1160 380, 1350 256, 1680 340" />
+        <!-- Lensed back half of the accretion disk (arcs over the top) -->
+        <ellipse cx="1130" cy="464" rx="196" ry="150" fill="none" stroke="url(#bhDisk)" stroke-width="10" opacity=".55" filter="url(#bhBlurS)"/>
+        <!-- Accretion disk, tilted -->
+        <g transform="rotate(-14 1130 470)">
+          <ellipse cx="1130" cy="470" rx="330" ry="58" fill="none" stroke="url(#bhDisk)" stroke-width="30" opacity=".35" filter="url(#bhBlur)"/>
+          <ellipse cx="1130" cy="470" rx="300" ry="50" fill="none" stroke="url(#bhDisk)" stroke-width="12"/>
+          <ellipse cx="1130" cy="470" rx="250" ry="40" fill="none" stroke="url(#bhDisk)" stroke-width="5" opacity=".8"/>
+          <ellipse cx="1130" cy="470" rx="205" ry="31" fill="none" stroke="url(#bhDisk)" stroke-width="2" opacity=".7"/>
         </g>
 
-        <!-- Layer 4: Subtle Secondary Lower Arcs -->
-        <g style="stroke:var(--hero-grid);opacity:var(--bg-arc-opacity)" stroke-width="1" fill="none">
-          <path d="M-60 760 C260 660, 560 820, 920 740 C1220 672, 1420 560, 1680 610" />
-          <path d="M-60 808 C275 710, 575 866, 935 786 C1235 718, 1435 608, 1680 658" />
-          <path d="M-60 856 C290 760, 590 912, 950 832 C1250 764, 1450 656, 1680 706" />
-        </g>
+        <!-- Event horizon -->
+        <circle cx="1130" cy="470" r="128" style="fill:var(--accent)" opacity=".28" filter="url(#bhBlur)"/>
+        <circle cx="1130" cy="470" r="112" fill="#000"/>
+        <circle cx="1130" cy="470" r="113" fill="none" style="stroke:var(--accent-hover)" stroke-width="2.5"/>
+        <circle cx="1130" cy="470" r="120" fill="none" style="stroke:#fff" stroke-width="1" opacity=".55"/>
 
-        <!-- Layer 5: Architectural Geometric Accent Behind Left Frosted Sidebar -->
-        <g style="opacity:var(--bg-sidebar-motif-opacity)">
-          <polygon points="120,420 278,510 120,600 -38,510" fill="url(#appBgIsoAccent)" opacity="0.22" />
-          <polygon points="120,420 278,510 120,600 -38,510" style="stroke:var(--accent)" stroke-width="1" fill="none" opacity="0.45" />
-          <polygon points="120,468 232,532 120,596 8,532" style="stroke:var(--accent)" stroke-width="1" fill="none" opacity="0.3" />
-        </g>
-
-        <!-- Layer 6: Quiet Isometric ClearLedger Prism Watermark (Bottom-Right Corner) -->
-        <g transform="translate(1150 560) scale(1.12)" style="opacity:var(--bg-watermark-opacity)">
-          <!-- Isometric Slab Outline & Fill -->
-          <polygon points="180,152 342,244 180,336 18,244" fill="url(#appBgIsoTop)" style="stroke:var(--hero-slab-rim)" stroke-width="1.2" />
-          <polygon points="18,244 180,336 180,356 18,264" fill="url(#appBgIsoSide)" opacity="0.7" />
-          <polygon points="342,244 180,336 180,356 342,264" fill="url(#appBgIsoSide)" opacity="0.9" />
-          <!-- Left Bar -->
-          <g>
-            <polygon points="94,174 122,190 122,254 94,238" fill="url(#appBgIsoSide)" opacity="0.75" />
-            <polygon points="150,174 122,190 122,254 150,238" fill="url(#appBgIsoSide)" opacity="0.95" />
-            <polygon points="122,158 150,174 122,190 94,174" fill="url(#appBgIsoTop)" />
-          </g>
-          <!-- Center Tall Accent Bar -->
-          <g>
-            <polygon points="152,110 180,126 180,254 152,238" fill="url(#appBgIsoAccent)" opacity="0.88" />
-            <polygon points="208,110 180,126 180,254 208,238" fill="url(#appBgIsoAccent)" />
-            <polygon points="180,94 208,110 180,126 152,110" style="fill:var(--hero-accent-cap)" />
-          </g>
-          <!-- Right Bar -->
-          <g>
-            <polygon points="210,148 238,164 238,254 210,238" fill="url(#appBgIsoSide)" opacity="0.75" />
-            <polygon points="266,148 238,164 238,254 266,238" fill="url(#appBgIsoSide)" opacity="0.95" />
-            <polygon points="238,132 266,148 238,164 210,148" fill="url(#appBgIsoTop)" />
-          </g>
+        <!-- Front half of the disk crossing the horizon -->
+        <g transform="rotate(-14 1130 470)">
+          <path d="M 830 470 A 300 50 0 0 0 1430 470" fill="none" stroke="url(#bhDisk)" stroke-width="12"/>
+          <path d="M 880 470 A 250 40 0 0 0 1380 470" fill="none" stroke="url(#bhDisk)" stroke-width="5" opacity=".8"/>
         </g>
       </svg>
     </div>
@@ -651,9 +597,9 @@
     }
   }
   </script>
-  <script type="module" src="/js/app.js?v=20261217"></script>
-    <script src="/js/calculator.js?v=20261217"></script>
-  <script src="/js/landing.js?v=20261217"></script>
-  <script src="/js/sync-status.js?v=20261217"></script>
+  <script type="module" src="/js/app.js?v=20261218"></script>
+    <script src="/js/calculator.js?v=20261218"></script>
+  <script src="/js/landing.js?v=20261218"></script>
+  <script src="/js/sync-status.js?v=20261218"></script>
 </body>
 </html>
