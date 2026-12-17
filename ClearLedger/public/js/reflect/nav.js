@@ -5,6 +5,8 @@
 //   highlight is simply cleared for them.
 // ============================================================================
 
+export const SPRING = { type: 'spring', stiffness: 320, damping: 30, mass: 0.8 };
+const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const appState = () => window.ClearLedgerApp?.getState?.() || {};
 
 const $ = (s, r = document) => r.querySelector(s);
