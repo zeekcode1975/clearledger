@@ -9,7 +9,7 @@ import {
   currentMonthStr,
   round2,
 } from './api.js';
-import { initTheme, toggleTheme, appearanceCardHTML, bindAppearanceControls } from './theme.js';
+import { initTheme, toggleTheme } from './theme.js';
 import { renderCashFlowChart, renderExpenseDonut } from './charts.js';
 import { initTableSorting, createBulkController } from './table.js';
 import { DEFAULT_AVATARS, resolveAvatar, avatarSVG, pickOtherRandomAvatar } from './avatars.js';
@@ -74,7 +74,7 @@ const VIEW_META = {
   timer: ['Timer', 'Timed Work Sessions'],
   games: ['Games', 'Take A Break'],
   profile: ['Profile', 'Account & Security'],
-  settings: ['Settings', 'Preferences & Appearance'],
+  settings: ['Settings', 'Preferences & Data'],
 };
 
 const PAYSLIP_MARK = '[[PAYSLIP]]';
@@ -653,12 +653,25 @@ async function refreshAllData() {
   state.dashboard = dash;
   state.salaries = sal.items || [];
   state.expenses = exp.items || [];
+  window.dispatchEvent(new CustomEvent('cl:data', { detail: { salaries: state.salaries, expenses: state.expenses, currency: state.user?.currency || 'PHP' } }));
   return true;
 }
 
 let viewSwitchSeq = 0;
 
-function setView(view, { partnerId = null, skipLoader = false } = {}) {
+// Reflect shell: lets /js/reflect/ run an exit -> swap -> enter transition around every view change.
+// Falls straight through to setViewNow() when the shell is absent, so behaviour is unchanged without it.
+function setView(view, opts = {}) {
+  if (!VIEW_META[view]) view = 'dashboard';
+  const hook = window.__rfViewTransition;
+  if (typeof hook === 'function' && state.activeView !== view) {
+    hook(view, () => setViewNow(view, opts));
+    return;
+  }
+  setViewNow(view, opts);
+}
+
+function setViewNow(view, { partnerId = null, skipLoader = false } = {}) {
   if (!VIEW_META[view]) view = 'dashboard';
   const prevView = state.activeView;
   state.activeView = view;
@@ -1118,9 +1131,9 @@ function renderSalaryView() {
                         : ''
                   }
                   <th>Pay Date</th>
-                  <th>Date Period &amp; Employer</th>
+                  <th>Period &amp; Employer</th>
                   <th class="num">Basic Pay</th>
-                  <th class="num">Allow./OT/Bonus</th>
+                  <th class="num">Allowances</th>
                   <th class="num">Gross Pay</th>
                   <th class="num">Deductions</th>
                   <th class="num">Net Pay</th>
@@ -2423,15 +2436,6 @@ function renderSettingsView() {
 
     <div class="card">
       <div class="card-header">
-        <h3 class="card-title">Appearance</h3>
-      </div>
-      <div class="card-body" id="appearance-card-body">
-        ${appearanceCardHTML()}
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-header">
         <h3 class="card-title">Data &amp; Backup</h3>
       </div>
       <div class="card-body card-body-flush">
@@ -2482,8 +2486,6 @@ function renderSettingsView() {
       </div>
     </div>
   `;
-
-  bindAppearanceControls(toast);
 
   const goalSlider = document.getElementById('set-goal');
   const goalVal = document.getElementById('set-goal-val');
@@ -2829,10 +2831,11 @@ function bindEvents() {
   els.sidebarBackdrop.addEventListener('click', closeSidebarMobile);
 
   // Theme toggle
-  document.getElementById('theme-toggle-btn').addEventListener('click', toggleTheme);
+  const themeBtn = document.getElementById('theme-toggle-btn');
+  if (themeBtn && !themeBtn.hasAttribute('data-rf-own')) themeBtn.addEventListener('click', toggleTheme);
 
   // Quick Entry menu
-  els.quickAddBtn.addEventListener('click', (e) => {
+  if (!els.quickAddBtn.hasAttribute('data-rf-own')) els.quickAddBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     const isOpening = els.quickAddMenu.classList.contains('hidden');
     closeTopbarMenus();
@@ -2850,11 +2853,9 @@ function bindEvents() {
     });
   });
 
-  // Modal close
+  // Modal close: entry forms only close from the explicit close button or Esc,
+  // so a stray click on the backdrop never throws away a half-typed record.
   document.getElementById('modal-close-btn').addEventListener('click', closeModal);
-  els.modalOverlay.addEventListener('click', (e) => {
-    if (e.target === els.modalOverlay) closeModal();
-  });
 
   // Keyboard shortcuts (Esc closes menus, Ctrl+V pastes in bulk mode). Number keys no longer switch pages.
   document.addEventListener('keydown', (e) => {
@@ -2879,6 +2880,27 @@ function bindEvents() {
     }
   });
 }
+
+// Bridge for the Reflect shell (palette, right rail, quick entry). Plain DOM events keep app.js free of shell imports.
+window.addEventListener('cl:goto', (e) => {
+  if (!state.user) return;
+  const { view, partnerId = null } = e.detail || {};
+  setView(view, { partnerId });
+});
+window.addEventListener('cl:quick', (e) => {
+  if (!state.user) return;
+  if (e.detail?.kind === 'salary') openSalaryModal();
+  if (e.detail?.kind === 'expense') openExpenseModal();
+});
+window.addEventListener('cl:data-changed', async () => {
+  if (!state.user) return;
+  try {
+    if (await refreshAllData()) renderCurrentView();
+  } catch (err) {
+    toast(err?.message || 'Could not refresh your data.', 'error');
+  }
+});
+window.ClearLedgerApp = { getState: () => state };
 
 async function boot() {
   initTheme();

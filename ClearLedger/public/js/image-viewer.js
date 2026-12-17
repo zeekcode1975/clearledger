@@ -43,7 +43,8 @@ const svg = (name) => `<svg class="chat-icon" viewBox="0 0 24 24" fill="none" st
 const MAX_ZOOM = 12;
 const MIN_CROP = 24;
 const HISTORY_MAX = 25;
-const COLORS = ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7', '#ffffff', '#111827'];
+const COLORS = ['#34f58b', '#a7f3d0', '#eafff4', '#8fa398', '#f6a3a3', '#050706'];
+const COLOR_NAMES = ['Emerald', 'Mint', 'Frost', 'Sage', 'Rose', 'Obsidian'];
 
 let viewer = null;
 let teardown = null;
@@ -88,7 +89,10 @@ export function openImageViewer(url, name, opener, opts = {}) {
   root.setAttribute('aria-label', `Image preview: ${title}`);
   root.innerHTML = `
     <div class="chat-viewer-bar iv-bar">
-      <span class="chat-viewer-title">${safeTitle}</span>
+      <div class="iv-title-wrap">
+        <span class="iv-kicker"><i class="iv-kicker-dot" aria-hidden="true"></i><span class="iv-kicker-text">Image preview</span></span>
+        <span class="chat-viewer-title">${safeTitle}</span>
+      </div>
       <div class="chat-viewer-actions iv-actions">
         <div class="iv-group" role="group" aria-label="Zoom">
           <button type="button" class="chat-viewer-btn" data-act="zoom-out" title="Zoom out (−)" aria-label="Zoom out">${svg('zoomOut')}</button>
@@ -121,54 +125,74 @@ export function openImageViewer(url, name, opener, opts = {}) {
           <i class="iv-h" data-h="sw"></i><i class="iv-h" data-h="w"></i>
         </div>
       </div>
+      <div class="iv-toast" role="status" aria-live="polite"></div>
     </div>
     <div class="iv-tools" hidden>
-      <div class="iv-tabs" role="tablist" aria-label="Edit tools">
-        <button type="button" class="iv-tab" role="tab" data-tab="adjust">${svg('sliders')}<span>Adjust</span></button>
-        <button type="button" class="iv-tab" role="tab" data-tab="crop">${svg('crop')}<span>Crop</span></button>
-        <button type="button" class="iv-tab" role="tab" data-tab="draw">${svg('pen')}<span>Draw</span></button>
-      </div>
-      <div class="iv-panel" data-panel="adjust" hidden>
-        <label class="iv-field"><span>Brightness</span><input type="range" min="40" max="180" value="100" data-adj="b" /></label>
-        <label class="iv-field"><span>Contrast</span><input type="range" min="40" max="180" value="100" data-adj="c" /></label>
-        <label class="iv-field"><span>Saturation</span><input type="range" min="0" max="200" value="100" data-adj="s" /></label>
-        <button type="button" class="iv-pill" data-act="adjust-reset">Reset</button>
-        <button type="button" class="iv-pill iv-pill-primary" data-act="adjust-apply">${svg('check')}<span>Apply</span></button>
-      </div>
-      <div class="iv-panel" data-panel="crop" hidden>
-        <label class="iv-field iv-field-inline"><span>Ratio</span>
-          <select data-crop-ratio aria-label="Crop ratio">
-            <option value="free">Free</option><option value="1">1:1</option><option value="1.3333">4:3</option>
-            <option value="1.5">3:2</option><option value="1.7778">16:9</option><option value="0.75">3:4</option><option value="orig">Original</option>
-          </select>
-        </label>
-        <button type="button" class="iv-pill" data-act="crop-reset">Reset box</button>
-        <button type="button" class="iv-pill iv-pill-primary" data-act="crop-apply">${svg('check')}<span>Apply crop</span></button>
-      </div>
-      <div class="iv-panel" data-panel="draw" hidden>
-        <div class="iv-seg" role="group" aria-label="Drawing tool">
-          <button type="button" class="iv-seg-btn" data-draw="pen" title="Pen" aria-label="Pen">${svg('pen')}</button>
-          <button type="button" class="iv-seg-btn" data-draw="highlighter" title="Highlighter" aria-label="Highlighter">${svg('highlighter')}</button>
-          <button type="button" class="iv-seg-btn" data-draw="rect" title="Rectangle" aria-label="Rectangle">${svg('rect')}</button>
-          <button type="button" class="iv-seg-btn" data-draw="arrow" title="Arrow" aria-label="Arrow">${svg('arrow')}</button>
+      <div class="iv-tools-inner">
+        <div class="iv-tools-head">
+          <div class="iv-tabs" role="tablist" aria-label="Edit tools">
+            <button type="button" class="iv-tab" role="tab" id="iv-tab-adjust" data-tab="adjust" aria-selected="false" aria-controls="iv-panel-adjust">${svg('sliders')}<span>Adjust</span></button>
+            <button type="button" class="iv-tab" role="tab" id="iv-tab-crop" data-tab="crop" aria-selected="false" aria-controls="iv-panel-crop">${svg('crop')}<span>Crop</span></button>
+            <button type="button" class="iv-tab" role="tab" id="iv-tab-draw" data-tab="draw" aria-selected="false" aria-controls="iv-panel-draw">${svg('pen')}<span>Draw</span></button>
+          </div>
+          <div class="iv-tools-end">
+            <button type="button" class="iv-pill" data-act="undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>${svg('undo')}<span>Undo</span></button>
+            <button type="button" class="iv-pill" data-act="revert" title="Revert to original" disabled>Revert</button>
+            <button type="button" class="iv-pill iv-pill-primary" data-act="edit-done">Done</button>
+          </div>
         </div>
-        <div class="iv-swatches" role="group" aria-label="Colour">
-          ${COLORS.map((c, i) => `<button type="button" class="iv-swatch${i === 0 ? ' is-on' : ''}" data-color="${c}" style="--sw:${c}" title="${c}" aria-label="Colour ${c}"></button>`).join('')}
-          <input type="color" value="#ef4444" data-color-input aria-label="Custom colour" />
+        <div class="iv-panels">
+          <div class="iv-panel" id="iv-panel-adjust" role="tabpanel" aria-labelledby="iv-tab-adjust" data-panel="adjust" hidden>
+            <div class="iv-fields">
+              <label class="iv-field iv-field-slider">
+                <span class="iv-field-top"><span class="iv-field-name">Brightness</span><output class="iv-field-val" data-adj-out="b">100%</output></span>
+                <input type="range" min="40" max="180" value="100" data-adj="b" aria-label="Brightness" />
+              </label>
+              <label class="iv-field iv-field-slider">
+                <span class="iv-field-top"><span class="iv-field-name">Contrast</span><output class="iv-field-val" data-adj-out="c">100%</output></span>
+                <input type="range" min="40" max="180" value="100" data-adj="c" aria-label="Contrast" />
+              </label>
+              <label class="iv-field iv-field-slider">
+                <span class="iv-field-top"><span class="iv-field-name">Saturation</span><output class="iv-field-val" data-adj-out="s">100%</output></span>
+                <input type="range" min="0" max="200" value="100" data-adj="s" aria-label="Saturation" />
+              </label>
+            </div>
+            <div class="iv-panel-actions">
+              <button type="button" class="iv-pill" data-act="adjust-reset">Reset</button>
+              <button type="button" class="iv-pill iv-pill-primary" data-act="adjust-apply">${svg('check')}<span>Apply</span></button>
+            </div>
+          </div>
+          <div class="iv-panel" id="iv-panel-crop" role="tabpanel" aria-labelledby="iv-tab-crop" data-panel="crop" hidden>
+            <label class="iv-field iv-field-inline"><span class="iv-field-name">Aspect ratio</span>
+              <select data-crop-ratio aria-label="Crop ratio">
+                <option value="free">Free</option><option value="1">1:1</option><option value="1.3333">4:3</option>
+                <option value="1.5">3:2</option><option value="1.7778">16:9</option><option value="0.75">3:4</option><option value="orig">Original</option>
+              </select>
+            </label>
+            <span class="iv-field-note">Drag the frame or its handles to set the crop.</span>
+            <div class="iv-panel-actions">
+              <button type="button" class="iv-pill" data-act="crop-reset">Reset box</button>
+              <button type="button" class="iv-pill iv-pill-primary" data-act="crop-apply">${svg('check')}<span>Apply crop</span></button>
+            </div>
+          </div>
+          <div class="iv-panel" id="iv-panel-draw" role="tabpanel" aria-labelledby="iv-tab-draw" data-panel="draw" hidden>
+            <div class="iv-draw-tools">
+              <div class="iv-seg" role="group" aria-label="Drawing tool">
+                <button type="button" class="iv-seg-btn" data-draw="pen" title="Pen" aria-label="Pen">${svg('pen')}</button>
+                <button type="button" class="iv-seg-btn" data-draw="highlighter" title="Highlighter" aria-label="Highlighter">${svg('highlighter')}</button>
+                <button type="button" class="iv-seg-btn" data-draw="rect" title="Rectangle" aria-label="Rectangle">${svg('rect')}</button>
+                <button type="button" class="iv-seg-btn" data-draw="arrow" title="Arrow" aria-label="Arrow">${svg('arrow')}</button>
+              </div>
+              <div class="iv-swatches" role="group" aria-label="Colour">
+                ${COLORS.map((c, i) => `<button type="button" class="iv-swatch${i === 0 ? ' is-on' : ''}" data-color="${c}" style="--sw:${c}" title="${COLOR_NAMES[i]}" aria-label="${COLOR_NAMES[i]}"></button>`).join('')}
+                <input type="color" value="${COLORS[0]}" data-color-input aria-label="Custom colour" title="Custom colour" />
+              </div>
+              <label class="iv-field iv-field-inline iv-field-size"><span class="iv-field-name">Size</span><input type="range" min="1" max="30" value="6" data-draw-size aria-label="Brush size" /><output class="iv-field-val" data-draw-out>6 px</output></label>
+            </div>
+          </div>
         </div>
-        <label class="iv-field iv-field-inline"><span>Size</span><input type="range" min="1" max="30" value="6" data-draw-size /></label>
       </div>
-      <div class="iv-tools-end">
-        <button type="button" class="iv-pill" data-act="undo" title="Undo (Ctrl+Z)" disabled>${svg('undo')}<span>Undo</span></button>
-        <button type="button" class="iv-pill" data-act="revert" disabled>Revert</button>
-        <button type="button" class="iv-pill" data-act="edit-done">Done</button>
-      </div>
-    </div>
-    <div class="iv-sending" hidden role="status" aria-live="polite">
-      <i class="iv-sending-bar" aria-hidden="true"></i>
-      <div class="iv-sending-pill"><span class="cl-btn-spin" aria-hidden="true"></span><span>Sending image…</span></div>
-    </div>
-    <div class="iv-toast" role="status" aria-live="polite"></div>`;
+    </div>`;
 
   const $ = (sel) => root.querySelector(sel);
   const $$ = (sel) => Array.from(root.querySelectorAll(sel));
@@ -184,6 +208,7 @@ export function openImageViewer(url, name, opener, opts = {}) {
   const editBtn = $('.iv-edit-btn');
   const sendBtn = $('.iv-send-btn');
   const toastEl = $('.iv-toast');
+  const kickerEl = $('.iv-kicker-text');
 
   // ---------------------------------------------------------------- State
   let blob = null;          // the original file
@@ -423,8 +448,24 @@ export function openImageViewer(url, name, opener, opts = {}) {
   // ---------------------------------------------------------------- Adjust
   const adjActive = () => adj.b !== 100 || adj.c !== 100 || adj.s !== 100;
 
+  function syncRangeFills() {
+    $$('input[type="range"]').forEach((input) => {
+      const min = Number(input.min) || 0;
+      const max = Number(input.max) || 100;
+      const val = Number(input.value) || 0;
+      const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+      input.style.setProperty('--p', `${clamp(pct, 0, 100)}%`);
+    });
+  }
+
+  function syncAdjustUi() {
+    $$('[data-adj-out]').forEach((out) => { out.textContent = `${adj[out.dataset.adjOut]}%`; });
+    syncRangeFills();
+  }
+
   function previewAdjust() {
     canvas.style.filter = adjActive() ? `brightness(${adj.b}%) contrast(${adj.c}%) saturate(${adj.s}%)` : '';
+    syncAdjustUi();
     syncSendUi();
   }
 
@@ -751,6 +792,7 @@ export function openImageViewer(url, name, opener, opts = {}) {
     if (tab === 'adjust' && next !== 'adjust') commitAdjust();
     tab = next;
     root.classList.toggle('is-editing', !!next);
+    if (kickerEl) kickerEl.textContent = next ? 'Editing image' : 'Image preview';
     $$('.iv-tab').forEach((b) => { b.setAttribute('aria-selected', String(b.dataset.tab === next)); b.classList.toggle('is-on', b.dataset.tab === next); });
     $$('.iv-panel').forEach((p) => { p.hidden = p.dataset.panel !== next; });
     root.dataset.tool = next || '';
@@ -850,8 +892,6 @@ export function openImageViewer(url, name, opener, opts = {}) {
   // While an edited image is sending, everything is locked except the X button.
   function lockForSend(on) {
     root.classList.toggle('is-sending', on);
-    const sendingEl = $('.iv-sending');
-    if (sendingEl) sendingEl.hidden = !on;
     $$('.iv-stage, .iv-tools, .iv-actions .iv-group').forEach((el) => { el.inert = on; });
     if (on) root.querySelector('.chat-viewer-close')?.focus({ preventScroll: true });
   }
@@ -956,6 +996,8 @@ export function openImageViewer(url, name, opener, opts = {}) {
     if (sw) {
       color = sw.dataset.color;
       $$('.iv-swatch').forEach((b) => b.classList.toggle('is-on', b === sw));
+      const colorInput = $('[data-color-input]');
+      if (colorInput) colorInput.value = color;
     }
   });
 
@@ -964,11 +1006,15 @@ export function openImageViewer(url, name, opener, opts = {}) {
     if (t.matches('[data-adj]')) {
       adj[t.dataset.adj] = Number(t.value);
       if (usingCanvas) previewAdjust();
+      else syncAdjustUi();
     } else if (t.matches('[data-color-input]')) {
       color = t.value;
       $$('.iv-swatch').forEach((b) => b.classList.remove('is-on'));
     } else if (t.matches('[data-draw-size]')) {
       brush = Number(t.value);
+      const out = $('[data-draw-out]');
+      if (out) out.textContent = `${brush} px`;
+      syncRangeFills();
     }
   });
 
@@ -1024,6 +1070,11 @@ export function openImageViewer(url, name, opener, opts = {}) {
     clearTimeout(toastTimer);
     if (objUrl) URL.revokeObjectURL(objUrl);
   };
+
+  syncAdjustUi();
+  const initialDrawOut = $('[data-draw-out]');
+  if (initialDrawOut) initialDrawOut.textContent = `${brush} px`;
+  syncRangeFills();
 
   viewer = root;
   document.body.appendChild(root);

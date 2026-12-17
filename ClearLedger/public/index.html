@@ -9,7 +9,7 @@
   <title>ClearLedger — Personal Finance</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@200;300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@200;300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/styles.css" />
   <link rel="stylesheet" href="/css/chat.css" />
   <link rel="stylesheet" href="/css/image-viewer.css" />
@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="/css/games.css" />
   <link rel="stylesheet" href="/css/reboot.css" />
   <link rel="stylesheet" href="/css/landing.css" />
+  <link rel="stylesheet" href="/css/reflect.css" />
 </head>
 <body>
   <!-- ==================== 1. AUTH SCREEN / LANDING ==================== -->
@@ -30,62 +31,196 @@
     <!-- Floating pill navigation -->
     <header class="lp-nav-wrap">
       <nav class="lp-nav" aria-label="Primary">
-        <a class="lp-brand" href="#lp-top" data-lp-scroll="#lp-top"><svg viewBox="0 0 32 32" width="26" height="26" fill="none" aria-hidden="true"><path d="M10 22V15M16 22V10M22 22V13" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>ClearLedger</span></a>
+        <a class="lp-brand" href="#lp-top" data-lp-scroll="#lp-top">
+          <svg class="lp-brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <circle cx="16" cy="16" r="14.25" stroke="rgba(167,243,208,.38)" stroke-width="1.5" />
+            <path d="M9.5 21.5V15M16 21.5V9.5M22.5 21.5V13" stroke="#A7F3D0" stroke-width="2.2" stroke-linecap="round" />
+          </svg>
+          <span class="lp-brand-word">ClearLedger</span>
+        </a>
         <div class="lp-links">
           <a href="#lp-features" data-lp-scroll="#lp-features">Features</a>
-          <a href="#lp-usecases" data-lp-scroll="#lp-usecases">Use Cases</a>
+          <a href="#lp-usecases" data-lp-scroll="#lp-usecases">Insights</a>
           <a href="#lp-how" data-lp-scroll="#lp-how">How it Works</a>
-          <a href="#lp-snapshot" data-lp-scroll="#lp-snapshot">Insights</a>
+          <a href="#lp-snapshot" data-lp-scroll="#lp-snapshot">Snapshot</a>
           <a href="#get-started" data-lp-auth="register">Get Started</a>
         </div>
-        <button type="button" class="lp-pill lp-pill-white lp-pill-sm" data-lp-auth="login">Sign In</button>
+        <button type="button" class="lp-pill lp-pill-glow lp-pill-sm lp-nav-cta" data-lp-auth="login">
+          <span>Sign In</span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+        </button>
       </nav>
     </header>
 
-    <!-- Hero -->
+    <!-- Hero: luminous emerald arch + floating glass dock preview -->
     <section id="lp-top" class="lp-hero">
-      <div class="lp-hero-grid" aria-hidden="true"></div>
-      <div class="lp-container lp-hero-inner">
-        <div class="lp-hero-copy">
-          <h1 class="lp-h1"><span>Track Everything</span><br/><strong>in ClearLedger</strong></h1>
-          <p class="lp-lead">ClearLedger is your personal finance workspace for salary, payslips and semi-monthly expenses. See your real cash flow in minutes, not at month-end.</p>
-          <div class="lp-cta">
-            <button type="button" class="lp-pill lp-pill-white lp-pill-lg" data-lp-auth="register">Try Free</button>
+      <div class="lp-hero-top">
+        <div class="lp-hero-grid" aria-hidden="true"></div>
+        <div class="lp-hero-stage" aria-hidden="true">
+          <svg width="0" height="0" style="position:absolute" focusable="false">
+            <defs>
+              <linearGradient id="lpArchStroke" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="1160" y2="0">
+                <stop offset="0" stop-color="#053b26" stop-opacity="0" />
+                <stop offset="0.07" stop-color="#053b26" />
+                <stop offset="0.22" stop-color="#10b981" />
+                <stop offset="0.38" stop-color="#34f58b" />
+                <stop offset="0.5" stop-color="#eafff4" />
+                <stop offset="0.62" stop-color="#34f58b" />
+                <stop offset="0.78" stop-color="#10b981" />
+                <stop offset="0.93" stop-color="#053b26" />
+                <stop offset="1" stop-color="#053b26" stop-opacity="0" />
+              </linearGradient>
+              <linearGradient id="lpArchGlow" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="1160" y2="0">
+                <stop offset="0" stop-color="#053b26" stop-opacity="0" />
+                <stop offset="0.14" stop-color="#0a7a52" stop-opacity="0.7" />
+                <stop offset="0.5" stop-color="#34f58b" />
+                <stop offset="0.86" stop-color="#0a7a52" stop-opacity="0.7" />
+                <stop offset="1" stop-color="#053b26" stop-opacity="0" />
+              </linearGradient>
+              <radialGradient id="lpSky" gradientUnits="userSpaceOnUse" cx="600" cy="322" r="560" gradientTransform="translate(0 322) scale(1 0.56) translate(0 -322)">
+                <stop offset="0" stop-color="#34f58b" stop-opacity="0.3" />
+                <stop offset="0.32" stop-color="#10b981" stop-opacity="0.13" />
+                <stop offset="0.72" stop-color="#053b26" stop-opacity="0.07" />
+                <stop offset="1" stop-color="#053b26" stop-opacity="0" />
+              </radialGradient>
+              <filter id="lpBlurXL" x="-20%" y="-90%" width="140%" height="260%"><feGaussianBlur stdDeviation="34" /></filter>
+              <filter id="lpBlurM" x="-10%" y="-50%" width="120%" height="200%"><feGaussianBlur stdDeviation="12" /></filter>
+              <filter id="lpBlurS" x="-5%" y="-30%" width="110%" height="160%"><feGaussianBlur stdDeviation="3.2" /></filter>
+              <filter id="lpBlurXS" x="-5%" y="-30%" width="110%" height="160%"><feGaussianBlur stdDeviation="0.7" /></filter>
+              <filter id="lpNode" x="-300%" y="-300%" width="700%" height="700%"><feGaussianBlur stdDeviation="3" /></filter>
+            </defs>
+          </svg>
+          <div class="lp-orbits">
+            <svg viewBox="0 0 1700 1700" fill="none">
+              <circle cx="850" cy="850" r="330" stroke="rgba(167,243,208,0.100)" stroke-width="1" vector-effect="non-scaling-stroke" />
+              <circle cx="850" cy="850" r="410" stroke="rgba(167,243,208,0.088)" stroke-width="1" vector-effect="non-scaling-stroke" />
+              <circle cx="850" cy="850" r="510" stroke="rgba(167,243,208,0.076)" stroke-width="1" vector-effect="non-scaling-stroke" />
+              <circle cx="850" cy="850" r="630" stroke="rgba(167,243,208,0.064)" stroke-width="1" vector-effect="non-scaling-stroke" />
+              <circle cx="850" cy="850" r="770" stroke="rgba(167,243,208,0.052)" stroke-width="1" vector-effect="non-scaling-stroke" />
+              <circle cx="1120" cy="1039" r="6.5" fill="#34f58b" opacity="0.55" filter="url(#lpNode)" /><circle cx="1120" cy="1039" r="2.2" fill="#eafff4" opacity="0.95" />
+              <circle cx="540" cy="737" r="4.5" fill="#34f58b" opacity="0.35" filter="url(#lpNode)" /><circle cx="540" cy="737" r="1.5" fill="#eafff4" opacity="0.7" />
+              <circle cx="1055" cy="495" r="6.5" fill="#34f58b" opacity="0.55" filter="url(#lpNode)" /><circle cx="1055" cy="495" r="2.2" fill="#eafff4" opacity="0.95" />
+              <circle cx="495" cy="1055" r="4.5" fill="#34f58b" opacity="0.35" filter="url(#lpNode)" /><circle cx="495" cy="1055" r="1.5" fill="#eafff4" opacity="0.7" />
+              <circle cx="982" cy="1343" r="4.5" fill="#34f58b" opacity="0.35" filter="url(#lpNode)" /><circle cx="982" cy="1343" r="1.5" fill="#eafff4" opacity="0.7" />
+              <circle cx="676" cy="371" r="6.5" fill="#34f58b" opacity="0.55" filter="url(#lpNode)" /><circle cx="676" cy="371" r="2.2" fill="#eafff4" opacity="0.95" />
+              <circle cx="1470" cy="959" r="4.5" fill="#34f58b" opacity="0.35" filter="url(#lpNode)" /><circle cx="1470" cy="959" r="1.5" fill="#eafff4" opacity="0.7" />
+              <circle cx="230" cy="741" r="6.5" fill="#34f58b" opacity="0.55" filter="url(#lpNode)" /><circle cx="230" cy="741" r="2.2" fill="#eafff4" opacity="0.95" />
+              <circle cx="1292" cy="1481" r="4.5" fill="#34f58b" opacity="0.35" filter="url(#lpNode)" /><circle cx="1292" cy="1481" r="1.5" fill="#eafff4" opacity="0.7" />
+              <circle cx="408" cy="219" r="6.5" fill="#34f58b" opacity="0.55" filter="url(#lpNode)" /><circle cx="408" cy="219" r="2.2" fill="#eafff4" opacity="0.95" />
+            </svg>
+          </div>
+          <div class="lp-arch">
+            <div class="lp-arch-sky"><svg viewBox="0 0 1200 330" preserveAspectRatio="none"><path d="M 40 322 A 560 300 0 0 1 1160 322 Z" fill="url(#lpSky)" /></svg></div>
+            <div class="lp-arch-bloom"><svg viewBox="0 0 1200 330" preserveAspectRatio="none">
+              <path d="M 40 322 A 560 300 0 0 1 1160 322" fill="none" stroke="url(#lpArchGlow)" stroke-width="86" stroke-linecap="round" filter="url(#lpBlurXL)" opacity="0.62" />
+              <path d="M 40 322 A 560 300 0 0 1 1160 322" fill="none" stroke="url(#lpArchGlow)" stroke-width="30" stroke-linecap="round" filter="url(#lpBlurM)" opacity="0.8" />
+            </svg></div>
+            <div class="lp-arch-core"><svg viewBox="0 0 1200 330" preserveAspectRatio="none">
+              <path d="M 40 322 A 560 300 0 0 1 1160 322" fill="none" stroke="url(#lpArchStroke)" stroke-width="12" stroke-linecap="round" filter="url(#lpBlurS)" opacity="0.9" />
+              <path d="M 40 322 A 560 300 0 0 1 1160 322" fill="none" stroke="url(#lpArchStroke)" stroke-width="4.5" stroke-linecap="round" filter="url(#lpBlurXS)" vector-effect="non-scaling-stroke" />
+              <path d="M 56 322 A 544 286 0 0 1 1144 322" fill="none" stroke="#a7f3d0" stroke-width="1" opacity="0.22" vector-effect="non-scaling-stroke" />
+              <path d="M 40 322 A 560 300 0 0 1 1160 322" fill="none" stroke="#eafff4" stroke-width="1.1" opacity="0.7" vector-effect="non-scaling-stroke" />
+            </svg></div>
+            <span class="lp-speck" style="left:4.2%;top:80.5%;--dx:-10px;--dy:-52px;--o:.6;--d:8.6s;--delay:-1.2s"></span>
+            <span class="lp-speck" style="left:7.8%;top:58.8%;--dx:8px;--dy:-68px;--o:.45;--d:10.4s;--delay:-4.1s"></span>
+            <span class="lp-speck" style="left:16%;top:35.3%;--dx:-6px;--dy:-56px;--o:.7;--d:7.8s;--delay:-2.6s"></span>
+            <span class="lp-speck" style="left:30.1%;top:15.3%;--dx:12px;--dy:-74px;--o:.5;--d:11.2s;--delay:-6.4s"></span>
+            <span class="lp-speck" style="left:41.3%;top:8.3%;--dx:-14px;--dy:-48px;--o:.65;--d:9.4s;--delay:-3.3s"></span>
+            <span class="lp-speck" style="left:58.7%;top:8.3%;--dx:10px;--dy:-62px;--o:.55;--d:10.8s;--delay:-7.2s"></span>
+            <span class="lp-speck" style="left:69.9%;top:15.3%;--dx:-8px;--dy:-70px;--o:.7;--d:8.2s;--delay:-2.1s"></span>
+            <span class="lp-speck" style="left:84%;top:35.3%;--dx:12px;--dy:-54px;--o:.45;--d:11.6s;--delay:-5.5s"></span>
+            <span class="lp-speck" style="left:92.2%;top:58.8%;--dx:-8px;--dy:-66px;--o:.6;--d:9.1s;--delay:-3.8s"></span>
+            <span class="lp-speck" style="left:95.8%;top:80.5%;--dx:8px;--dy:-50px;--o:.5;--d:8.9s;--delay:-6.9s"></span>
+          </div>
+          <div class="lp-horizon"><span class="lp-h-bloom"></span><span class="lp-h-flare"></span><span class="lp-h-line"></span></div>
+        </div>
+
+        <div class="lp-container lp-hero-copy">
+          <span class="lp-badge lp-reveal"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9z" /></svg>Personal Finance &amp; Shared Ledger</span>
+          <h1 class="lp-h1 lp-reveal" style="--d:70ms"><span>Track everything</span><br/><strong>in ClearLedger</strong></h1>
+          <p class="lp-lead lp-reveal" style="--d:140ms">ClearLedger is your personal finance workspace for salary, payslips and semi-monthly expenses. See your real cash flow in minutes, not at month-end.</p>
+          <div class="lp-cta lp-reveal" style="--d:210ms">
+            <button type="button" class="lp-pill lp-pill-primary lp-pill-lg" data-lp-auth="register"><span>Try Free</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>
             <button type="button" class="lp-pill lp-pill-dark lp-pill-lg" data-lp-scroll="#lp-features">Explore Features</button>
           </div>
-          <div class="lp-backed">
+          <div class="lp-backed lp-reveal" style="--d:280ms">
             <span>Sign in with</span>
-            <div class="lp-backed-row">
-              <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
-              <span>Google</span>
-            </div>
+            <span class="lp-backed-row"><svg class="lp-g-mono" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="currentColor" opacity=".82" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="currentColor" opacity=".64" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="currentColor" opacity=".46" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg><span>Google</span></span>
+            <i class="lp-backed-sep" aria-hidden="true"></i>
+            <span class="lp-backed-note">6 months of sample data included</span>
           </div>
         </div>
-        <div class="lp-hero-art"><svg class="lp-hero-svg" viewBox="0 0 600 640" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><filter id="lpBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter></defs><g class="lp-float lp-f1"><defs><linearGradient id="hbL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3592"/><stop offset="1" stop-color="#4655c9"/></linearGradient><linearGradient id="hbR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a6cf0"/><stop offset="1" stop-color="#3f4fc0"/></linearGradient><linearGradient id="hbT" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8c9bff"/><stop offset="1" stop-color="#5668e8"/></linearGradient><radialGradient id="hbS" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#8a97ff"/><stop offset="0.55" stop-color="#4254d6"/><stop offset="1" stop-color="#232b82"/></radialGradient></defs>
-<polygon points="14.0,262 64,277 64,640 14.0,640" fill="url(#hbL)"/>
-<polygon points="64,277 114.0,262 114.0,640 64,640" fill="url(#hbR)"/>
-<polygon points="14.0,262 64,277 114.0,262 64,247" fill="url(#hbT)"/>
-<polyline points="14.0,262 64,277 114.0,262" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/>
-<ellipse cx="64" cy="243" rx="34" ry="8" fill="#000" opacity=".35" filter="url(#lpBlur)"/>
-<circle cx="64" cy="200" r="50" fill="url(#hbS)"/></g><g class="lp-float lp-f2"><defs><linearGradient id="htL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d8c78"/><stop offset="1" stop-color="#096556"/></linearGradient><linearGradient id="htR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22c9ac"/><stop offset="1" stop-color="#0f8f7b"/></linearGradient><linearGradient id="htT" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5be8cf"/><stop offset="1" stop-color="#1db79e"/></linearGradient><radialGradient id="htS" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#4fe3c8"/><stop offset="0.55" stop-color="#12a58d"/><stop offset="1" stop-color="#07594d"/></radialGradient></defs>
-<polygon points="162.0,150 212,165 212,640 162.0,640" fill="url(#htL)"/>
-<polygon points="212,165 262.0,150 262.0,640 212,640" fill="url(#htR)"/>
-<polygon points="162.0,150 212,165 262.0,150 212,135" fill="url(#htT)"/>
-<polyline points="162.0,150 212,165 262.0,150" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/>
-<ellipse cx="212" cy="131" rx="34" ry="8" fill="#000" opacity=".35" filter="url(#lpBlur)"/>
-<circle cx="212" cy="88" r="50" fill="url(#htS)"/></g><g class="lp-float lp-f3"><defs><linearGradient id="hoL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9482a"/><stop offset="1" stop-color="#c9633f"/></linearGradient><linearGradient id="hoR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2906a"/><stop offset="1" stop-color="#cd6a46"/></linearGradient><linearGradient id="hoT" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb18f"/><stop offset="1" stop-color="#ea8660"/></linearGradient><radialGradient id="hoS" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#ff9c70"/><stop offset="0.55" stop-color="#d4572f"/><stop offset="1" stop-color="#8e2f14"/></radialGradient></defs>
-<polygon points="310.0,318 360,333 360,640 310.0,640" fill="url(#hoL)"/>
-<polygon points="360,333 410.0,318 410.0,640 360,640" fill="url(#hoR)"/>
-<polygon points="310.0,318 360,333 410.0,318 360,303" fill="url(#hoT)"/>
-<polyline points="310.0,318 360,333 410.0,318" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/>
-<ellipse cx="360" cy="299" rx="34" ry="8" fill="#000" opacity=".35" filter="url(#lpBlur)"/>
-<circle cx="360" cy="256" r="50" fill="url(#hoS)"/></g><g class="lp-float lp-f4"><defs><linearGradient id="hpL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d22a3"/><stop offset="1" stop-color="#9a3fd2"/></linearGradient><linearGradient id="hpR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cf6ff7"/><stop offset="1" stop-color="#a443dc"/></linearGradient><linearGradient id="hpT" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e49cff"/><stop offset="1" stop-color="#bd5cf0"/></linearGradient><radialGradient id="hpS" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#d67cff"/><stop offset="0.55" stop-color="#a43fe0"/><stop offset="1" stop-color="#5e1a94"/></radialGradient></defs>
-<polygon points="458.0,236 508,251 508,640 458.0,640" fill="url(#hpL)"/>
-<polygon points="508,251 558.0,236 558.0,640 508,640" fill="url(#hpR)"/>
-<polygon points="458.0,236 508,251 558.0,236 508,221" fill="url(#hpT)"/>
-<polyline points="458.0,236 508,251 558.0,236" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/>
-<ellipse cx="508" cy="217" rx="34" ry="8" fill="#000" opacity=".35" filter="url(#lpBlur)"/>
-<circle cx="508" cy="174" r="50" fill="url(#hpS)"/></g></svg></div>
+      </div>
+
+      <div class="lp-container lp-dock-wrap">
+        <div class="lp-dock" aria-hidden="true">
+          <span class="lp-dock-sheen"></span>
+          <aside class="lp-dk-side">
+            <div class="lp-dk-search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+              <span>Search anything...</span>
+              <kbd>⌘K</kbd>
+            </div>
+            <div class="lp-dk-nav">
+              <span class="is-on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1.6" /><rect x="14" y="3" width="7" height="7" rx="1.6" /><rect x="3" y="14" width="7" height="7" rx="1.6" /><rect x="14" y="14" width="7" height="7" rx="1.6" /></svg>Overview</span>
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5" /><path d="M2.5 10h19" /></svg>Salary &amp; Basic Pay</span>
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></svg>Monthly Expenses</span>
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 1.5M9 2h6" /></svg>Focus Timer</span>
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M7 7h10a4 4 0 0 1 4 4l.7 4.6a2.4 2.4 0 0 1-4.2 1.6L15.8 15H8.2l-1.7 2.2a2.4 2.4 0 0 1-4.2-1.6L3 11a4 4 0 0 1 4-4z" /><path d="M8 10v3M6.5 11.5h3" /></svg>Games</span>
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9h8M8 12h5" /></svg>Ledger Chat</span>
+            </div>
+            <div class="lp-dk-sync"><i></i>Synced</div>
+          </aside>
+          <div class="lp-dk-main">
+            <div class="lp-dk-head">
+              <div><strong>Dashboard</strong><small>Cash Flow Overview</small></div>
+              <span class="lp-dk-chip">December 2026</span>
+            </div>
+            <div class="lp-dk-grid">
+              <div class="lp-dk-kpi">
+                <small>Remaining Cash Flow</small>
+                <strong>₱45,830.50</strong>
+                <div class="lp-dk-bar"><i style="width:31%"></i><b style="width:38%"></b></div>
+                <div class="lp-dk-meta"><span><i class="sage"></i>31% spent</span><span><i class="em"></i>69% saved</span><em>Goal 20%</em></div>
+              </div>
+              <div class="lp-dk-stack">
+                <div class="lp-dk-kpi sm"><small>Monthly Net Pay</small><strong>₱64,129.76</strong></div>
+                <div class="lp-dk-kpi sm"><small>Monthly Expenses</small><strong>₱19,799.46</strong></div>
+              </div>
+            </div>
+            <div class="lp-dk-chart">
+              <div class="lp-dk-chart-head"><small>6-Month Cash Flow</small><span><i class="em"></i>Net Salary<i class="mint"></i>Expenses</span></div>
+              <div class="lp-dk-bars">
+                <span style="--a:58%;--b:34%"></span>
+                <span style="--a:66%;--b:38%"></span>
+                <span style="--a:62%;--b:31%"></span>
+                <span style="--a:74%;--b:42%"></span>
+                <span style="--a:70%;--b:36%"></span>
+                <span style="--a:88%;--b:44%"></span>
+              </div>
+            </div>
+          </div>
+          <aside class="lp-dk-right">
+            <div class="lp-dk-cal">
+              <div class="lp-dk-cal-head"><strong>December<small>2026</small></strong><span>‹ ›</span></div>
+              <div class="lp-dk-cal-dow"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+              <div class="lp-dk-cal-grid">
+                <span class="out">29</span><span class="out">30</span><span class="pay">1</span><span class="exp">2</span><span class="exp">3</span><span>4</span><span>5</span>
+                <span>6</span><span>7</span><span class="exp">8</span><span>9</span><span class="exp">10</span><span>11</span><span>12</span>
+                <span>13</span><span>14</span><span class="pay">15</span><span class="pay today">16</span><span>17</span><span class="exp">18</span><span>19</span>
+                <span>20</span><span>21</span><span class="exp">22</span><span>23</span><span>24</span><span>25</span><span>26</span>
+                <span>27</span><span>28</span><span class="exp">29</span><span>30</span><span>31</span><span class="out">1</span><span class="out">2</span>
+              </div>
+            </div>
+            <div class="lp-dk-rec">
+              <div class="lp-dk-rec-head"><small>PAY DATE</small><strong>Dec 15, 2026</strong><em>2 entries</em></div>
+              <div class="lp-dk-rec-grid">
+                <div><small>PERIOD</small><span>Dec 1–15 Cutoff</span></div>
+                <div><small>PAYROLL TOTAL</small><span class="mono">₱37,800.00</span></div>
+              </div>
+            </div>
+          </aside>
+        </div>
       </div>
     </section>
 
@@ -102,33 +237,53 @@
           <div class="lp-row"><i style="width:24%"></i><span>Transport</span><b>11%</b></div>
           <div class="lp-row"><i style="width:19%"></i><span>Subscriptions</span><b>9%</b></div>
         </div>
-        <p class="lp-note">By using your real payslips and expense records to model every cutoff,<br/>ClearLedger turns scattered numbers into one clear picture of your money.</p>
+        <p class="lp-note">By using your real payslips and expense records to model every cutoff, <br/>ClearLedger turns scattered numbers into one clear picture of your money.</p>
         <button type="button" class="lp-pill lp-pill-ghost" data-lp-demo>Explore Demo <span aria-hidden="true">↗</span></button>
-        <div class="lp-acc-art" aria-hidden="true"><svg class="lp-chrome" viewBox="0 0 260 280" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><filter id="lpBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter></defs><g class="lp-float lp-f4"><defs><linearGradient id="s1L" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7c7f86"/><stop offset="1" stop-color="#b4b7be"/></linearGradient><linearGradient id="s1R" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3f4f6"/><stop offset="1" stop-color="#a9adb5"/></linearGradient><linearGradient id="s1T" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d7d9de"/></linearGradient><radialGradient id="s1S" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#fff"/><stop offset="0.55" stop-color="#ddd"/><stop offset="1" stop-color="#999"/></radialGradient></defs>
-<polygon points="12.0,150 50,162 50,262 12.0,262" fill="url(#s1L)"/>
-<polygon points="50,162 88.0,150 88.0,262 50,262" fill="url(#s1R)"/>
-<polygon points="12.0,150 50,162 88.0,150 50,138" fill="url(#s1T)"/>
-<polyline points="12.0,150 50,162 88.0,150" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/><defs><linearGradient id="s2L" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7c7f86"/><stop offset="1" stop-color="#b4b7be"/></linearGradient><linearGradient id="s2R" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3f4f6"/><stop offset="1" stop-color="#a9adb5"/></linearGradient><linearGradient id="s2T" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d7d9de"/></linearGradient><radialGradient id="s2S" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#fff"/><stop offset="0.55" stop-color="#ddd"/><stop offset="1" stop-color="#999"/></radialGradient></defs>
-<polygon points="96.0,70 134,82 134,262 96.0,262" fill="url(#s2L)"/>
-<polygon points="134,82 172.0,70 172.0,262 134,262" fill="url(#s2R)"/>
-<polygon points="96.0,70 134,82 172.0,70 134,58" fill="url(#s2T)"/>
-<polyline points="96.0,70 134,82 172.0,70" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/><defs><linearGradient id="s3L" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7c7f86"/><stop offset="1" stop-color="#b4b7be"/></linearGradient><linearGradient id="s3R" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3f4f6"/><stop offset="1" stop-color="#a9adb5"/></linearGradient><linearGradient id="s3T" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d7d9de"/></linearGradient><radialGradient id="s3S" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#fff"/><stop offset="0.55" stop-color="#ddd"/><stop offset="1" stop-color="#999"/></radialGradient></defs>
-<polygon points="180.0,112 218,124 218,262 180.0,262" fill="url(#s3L)"/>
-<polygon points="218,124 256.0,112 256.0,262 218,262" fill="url(#s3R)"/>
-<polygon points="180.0,112 218,124 256.0,112 218,100" fill="url(#s3T)"/>
-<polyline points="180.0,112 218,124 256.0,112" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/></g></svg><svg class="lp-acc-svg" viewBox="0 0 420 520" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><filter id="lpBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter></defs><g class="lp-float lp-f2"><defs><linearGradient id="aoL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9482a"/><stop offset="1" stop-color="#c9633f"/></linearGradient><linearGradient id="aoR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2906a"/><stop offset="1" stop-color="#cd6a46"/></linearGradient><linearGradient id="aoT" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb18f"/><stop offset="1" stop-color="#ea8660"/></linearGradient><radialGradient id="aoS" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#ff9c70"/><stop offset="0.55" stop-color="#d4572f"/><stop offset="1" stop-color="#8e2f14"/></radialGradient></defs>
-<polygon points="40.0,396 88,411 88,520 40.0,520" fill="url(#aoL)"/>
-<polygon points="88,411 136.0,396 136.0,520 88,520" fill="url(#aoR)"/>
-<polygon points="40.0,396 88,411 136.0,396 88,381" fill="url(#aoT)"/>
-<polyline points="40.0,396 88,411 136.0,396" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/></g><g class="lp-float lp-f3"><defs><linearGradient id="abL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3592"/><stop offset="1" stop-color="#4655c9"/></linearGradient><linearGradient id="abR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a6cf0"/><stop offset="1" stop-color="#3f4fc0"/></linearGradient><linearGradient id="abT" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8c9bff"/><stop offset="1" stop-color="#5668e8"/></linearGradient><radialGradient id="abS" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#8a97ff"/><stop offset="0.55" stop-color="#4254d6"/><stop offset="1" stop-color="#232b82"/></radialGradient></defs>
-<polygon points="142.0,360 190,375 190,520 142.0,520" fill="url(#abL)"/>
-<polygon points="190,375 238.0,360 238.0,520 190,520" fill="url(#abR)"/>
-<polygon points="142.0,360 190,375 238.0,360 190,345" fill="url(#abT)"/>
-<polyline points="142.0,360 190,375 238.0,360" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/></g><g class="lp-float lp-f1"><defs><linearGradient id="atL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d8c78"/><stop offset="1" stop-color="#096556"/></linearGradient><linearGradient id="atR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22c9ac"/><stop offset="1" stop-color="#0f8f7b"/></linearGradient><linearGradient id="atT" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5be8cf"/><stop offset="1" stop-color="#1db79e"/></linearGradient><radialGradient id="atS" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#4fe3c8"/><stop offset="0.55" stop-color="#12a58d"/><stop offset="1" stop-color="#07594d"/></radialGradient></defs>
-<polygon points="248.0,270 312,285 312,520 248.0,520" fill="url(#atL)"/>
-<polygon points="312,285 376.0,270 376.0,520 312,520" fill="url(#atR)"/>
-<polygon points="248.0,270 312,285 376.0,270 312,255" fill="url(#atT)"/>
-<polyline points="248.0,270 312,285 376.0,270" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/></g></svg></div>
+        <div class="lp-acc-art" aria-hidden="true"><svg class="lp-chrome lp-float lp-f4" viewBox="0 0 260 280" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs><linearGradient id="lpcs1L" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f4d45"/><stop offset="1" stop-color="#5a6b61"/></linearGradient><linearGradient id="lpcs1R" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9db3a6"/><stop offset="1" stop-color="#6d8377"/></linearGradient><linearGradient id="lpcs1T" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ecfdf5"/><stop offset="1" stop-color="#b9cfc2"/></linearGradient><radialGradient id="lpcs1S" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#ffffff"/><stop offset="0.55" stop-color="#c2d6ca"/><stop offset="1" stop-color="#6f8579"/></radialGradient></defs>
+<polygon points="16,150 50,160 50,262 16,262" fill="url(#lpcs1L)"/>
+<polygon points="50,160 84,150 84,262 50,262" fill="url(#lpcs1R)"/>
+<polygon points="16,150 50,160 84,150 50,140" fill="url(#lpcs1T)"/>
+<polyline points="16,150 50,160 84,150" fill="none" stroke="#eafff4" stroke-opacity=".22" stroke-width="1.2"/>
+<circle cx="50" cy="133" r="31" fill="url(#lpcs1S)"/>
+<circle cx="41" cy="122" r="6" fill="#ffffff" opacity=".28"/>
+<defs><linearGradient id="lpcs2L" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#166b4f"/><stop offset="1" stop-color="#1f8a66"/></linearGradient><linearGradient id="lpcs2R" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4cd79f"/><stop offset="1" stop-color="#23a578"/></linearGradient><linearGradient id="lpcs2T" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d1fae5"/><stop offset="1" stop-color="#6ee7b7"/></linearGradient><radialGradient id="lpcs2S" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#ffffff"/><stop offset="0.55" stop-color="#6ee7b7"/><stop offset="1" stop-color="#0b6b4b"/></radialGradient></defs>
+<polygon points="98,88 134,99 134,262 98,262" fill="url(#lpcs2L)"/>
+<polygon points="134,99 170,88 170,262 134,262" fill="url(#lpcs2R)"/>
+<polygon points="98,88 134,99 170,88 134,77" fill="url(#lpcs2T)"/>
+<polyline points="98,88 134,99 170,88" fill="none" stroke="#eafff4" stroke-opacity=".22" stroke-width="1.2"/>
+<circle cx="134" cy="71" r="33" fill="url(#lpcs2S)"/>
+<circle cx="124" cy="60" r="7" fill="#ffffff" opacity=".28"/>
+<defs><linearGradient id="lpcs3L" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f4d45"/><stop offset="1" stop-color="#5a6b61"/></linearGradient><linearGradient id="lpcs3R" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9db3a6"/><stop offset="1" stop-color="#6d8377"/></linearGradient><linearGradient id="lpcs3T" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ecfdf5"/><stop offset="1" stop-color="#b9cfc2"/></linearGradient><radialGradient id="lpcs3S" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#ffffff"/><stop offset="0.55" stop-color="#c2d6ca"/><stop offset="1" stop-color="#6f8579"/></radialGradient></defs>
+<polygon points="184,116 218,126 218,262 184,262" fill="url(#lpcs3L)"/>
+<polygon points="218,126 252,116 252,262 218,262" fill="url(#lpcs3R)"/>
+<polygon points="184,116 218,126 252,116 218,106" fill="url(#lpcs3T)"/>
+<polyline points="184,116 218,126 252,116" fill="none" stroke="#eafff4" stroke-opacity=".22" stroke-width="1.2"/>
+<circle cx="218" cy="99" r="31" fill="url(#lpcs3S)"/>
+<circle cx="209" cy="88" r="6" fill="#ffffff" opacity=".28"/>
+</svg><svg class="lp-acc-svg lp-float lp-f2" viewBox="0 0 420 520" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs><linearGradient id="lpac1L" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#166b4f"/><stop offset="1" stop-color="#1f8a66"/></linearGradient><linearGradient id="lpac1R" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4cd79f"/><stop offset="1" stop-color="#23a578"/></linearGradient><linearGradient id="lpac1T" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d1fae5"/><stop offset="1" stop-color="#6ee7b7"/></linearGradient><radialGradient id="lpac1S" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#ffffff"/><stop offset="0.55" stop-color="#6ee7b7"/><stop offset="1" stop-color="#0b6b4b"/></radialGradient></defs>
+<polygon points="44,396 88,409 88,520 44,520" fill="url(#lpac1L)"/>
+<polygon points="88,409 132,396 132,520 88,520" fill="url(#lpac1R)"/>
+<polygon points="44,396 88,409 132,396 88,383" fill="url(#lpac1T)"/>
+<polyline points="44,396 88,409 132,396" fill="none" stroke="#eafff4" stroke-opacity=".22" stroke-width="1.2"/>
+<circle cx="88" cy="375" r="40" fill="url(#lpac1S)"/>
+<circle cx="76" cy="361" r="8" fill="#ffffff" opacity=".28"/>
+<defs><linearGradient id="lpac2L" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f4d45"/><stop offset="1" stop-color="#5a6b61"/></linearGradient><linearGradient id="lpac2R" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9db3a6"/><stop offset="1" stop-color="#6d8377"/></linearGradient><linearGradient id="lpac2T" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ecfdf5"/><stop offset="1" stop-color="#b9cfc2"/></linearGradient><radialGradient id="lpac2S" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#ffffff"/><stop offset="0.55" stop-color="#c2d6ca"/><stop offset="1" stop-color="#6f8579"/></radialGradient></defs>
+<polygon points="144,360 190,374 190,520 144,520" fill="url(#lpac2L)"/>
+<polygon points="190,374 236,360 236,520 190,520" fill="url(#lpac2R)"/>
+<polygon points="144,360 190,374 236,360 190,346" fill="url(#lpac2T)"/>
+<polyline points="144,360 190,374 236,360" fill="none" stroke="#eafff4" stroke-opacity=".22" stroke-width="1.2"/>
+<circle cx="190" cy="338" r="42" fill="url(#lpac2S)"/>
+<circle cx="177" cy="324" r="8" fill="#ffffff" opacity=".28"/>
+<defs><linearGradient id="lpac3L" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#064e3b"/><stop offset="1" stop-color="#0a7a54"/></linearGradient><linearGradient id="lpac3R" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12a06e"/><stop offset="1" stop-color="#0c7d57"/></linearGradient><linearGradient id="lpac3T" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a7f3d0"/><stop offset="1" stop-color="#34f58b"/></linearGradient><radialGradient id="lpac3S" cx="0.36" cy="0.3" r="0.8"><stop offset="0" stop-color="#eafff4"/><stop offset="0.55" stop-color="#34f58b"/><stop offset="1" stop-color="#064e36"/></radialGradient></defs>
+<polygon points="256,270 312,287 312,520 256,520" fill="url(#lpac3L)"/>
+<polygon points="312,287 368,270 368,520 312,520" fill="url(#lpac3R)"/>
+<polygon points="256,270 312,287 368,270 312,253" fill="url(#lpac3T)"/>
+<polyline points="256,270 312,287 368,270" fill="none" stroke="#eafff4" stroke-opacity=".22" stroke-width="1.2"/>
+<circle cx="312" cy="242" r="52" fill="url(#lpac3S)"/>
+<circle cx="296" cy="224" r="10" fill="#ffffff" opacity=".28"/>
+</svg></div>
       </div>
     </section>
 
@@ -167,8 +322,8 @@
           <footer><span class="lp-ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M7 6h10a4 4 0 0 1 4 4l.8 5.6a2.4 2.4 0 0 1-4.2 1.4L16 15H8l-1.6 2a2.4 2.4 0 0 1-4.2-1.4L3 10a4 4 0 0 1 4-4z"/><path d="M8 9.5v3M6.5 11h3"/></svg></span><div><strong>Games</strong><small>Play</small></div></footer>
         </article>
         <article class="lp-fcard">
-          <p>Light and Dark mode, 13 curated color themes, and live Panel Opacity and Glass Blur sliders to make the workspace yours.</p>
-          <footer><span class="lp-ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></span><div><strong>Appearance</strong><small>Themes & glass</small></div></footer>
+          <p>Jump anywhere or log an expense without leaving the keyboard. Press <kbd>⌘K</kbd> for the command palette with Quick Entry built in.</p>
+          <footer><span class="lp-ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M4 6h16M4 12h10M4 18h7"/><path d="m17 15 3 3-3 3"/></svg></span><div><strong>Command Palette</strong><small>⌘K · Quick Entry</small></div></footer>
         </article>
         <article class="lp-fcard">
           <p>Email and password with hashed credentials and HttpOnly sessions, Continue with Google, and Sign Out Other Devices. Every account is isolated.</p>
@@ -203,8 +358,8 @@
           <div class="lp-chrome-bar"><i></i><i></i><i></i><span class="lp-url">app.clearledger</span></div>
           <div class="lp-browser-body">
             <aside>
-              <div class="lp-m-logo"><svg viewBox="0 0 32 32" width="26" height="26" fill="none" aria-hidden="true"><path d="M10 22V15M16 22V10M22 22V13" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></div>
-              <div class="lp-m-item"><span>Dashboard</span></div>
+              <div class="lp-m-logo"><svg viewBox="0 0 32 32" width="26" height="26" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="14.25" stroke="rgba(167,243,208,.38)" stroke-width="1.5" /><path d="M9.5 21.5V15M16 21.5V9.5M22.5 21.5V13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></div>
+              <div class="lp-m-item is-on"><span>Dashboard</span></div>
               <div class="lp-m-item"><span>Salary &amp; Basic Pay</span></div>
               <div class="lp-m-item"><span>Monthly Expenses</span></div>
               <div class="lp-m-date">Dec 2026 | Cutoff 16–31</div>
@@ -381,8 +536,9 @@
 
     <footer class="lp-footer">
       <div class="lp-container lp-footer-in">
-        <a class="lp-brand" href="#lp-top" data-lp-scroll="#lp-top"><svg viewBox="0 0 32 32" width="26" height="26" fill="none" aria-hidden="true"><path d="M10 22V15M16 22V10M22 22V13" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>ClearLedger</span></a>
+        <a class="lp-brand" href="#lp-top" data-lp-scroll="#lp-top"><svg class="lp-brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="14.25" stroke="rgba(167,243,208,.38)" stroke-width="1.5" /><path d="M9.5 21.5V15M16 21.5V9.5M22.5 21.5V13" stroke="#A7F3D0" stroke-width="2.2" stroke-linecap="round" /></svg><span>ClearLedger</span></a>
         <span>Personal salary, payslip and expense ledger.</span>
+        <span class="lp-footer-mono">Obsidian &amp; emerald · Built for clarity</span>
       </div>
     </footer>
   </section>
@@ -503,130 +659,162 @@
       </svg>
     </div>
 
+    <!-- Reflect shell: atmosphere layers are injected by /js/reflect/portal.js into #rf-stage -->
+    <div id="rf-stage" class="rf-stage" aria-hidden="true"></div>
+
     <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
 
-    <!-- Clean Light Sidebar -->
-    <aside id="sidebar" class="sidebar">
-      <div class="sidebar-header">
-        <button type="button" id="sidebar-brand-btn" class="brand-lockup compact brand-home-btn" title="Go to Dashboard" aria-label="ClearLedger — Go to Dashboard">
-          <div class="brand-icon" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none">
-              <rect width="32" height="32" rx="8" fill="var(--brand-bg)" />
-              <path d="M10 22V15M16 22V10M22 22V13" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" />
-            </svg>
-          </div>
-          <div class="brand-text">
-            <span class="brand-name">ClearLedger</span>
-            <span class="brand-tag">Personal Finance</span>
-          </div>
+    <!-- ============ TOP NAVIGATION ============ -->
+    <header class="rf-nav" id="rf-nav">
+      <button type="button" id="sidebar-brand-btn" class="rf-brand" title="Go to Dashboard" aria-label="ClearLedger — Go to Dashboard">
+        <svg class="rf-brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <circle cx="16" cy="16" r="14.25" stroke="rgba(167,243,208,.38)" stroke-width="1.5" />
+          <path d="M9.5 21.5V15M16 21.5V9.5M22.5 21.5V13" stroke="#A7F3D0" stroke-width="2.2" stroke-linecap="round" />
+        </svg>
+        <span class="rf-brand-word">ClearLedger</span>
+      </button>
+
+      <nav class="rf-pill" id="rf-pill" aria-label="Primary">
+        <span class="rf-pill-glider" id="rf-pill-glider" aria-hidden="true"></span>
+        <button type="button" class="rf-pill-item" data-go="dashboard" data-group="dashboard">Dashboard</button>
+        <button type="button" class="rf-pill-item" data-go="salary" data-group="salary expenses">Cash Flow</button>
+        <button type="button" class="rf-pill-item" data-go="chat" data-group="chat">Ledger Chat<i id="rf-pill-dot" class="rf-pill-dot hidden"></i></button>
+        <button type="button" class="rf-pill-item" data-go="timer" data-group="timer">Focus Timer</button>
+        <button type="button" class="rf-pill-item" data-go="games" data-group="games">Games</button>
+      </nav>
+
+      <div class="rf-actions">
+        <button type="button" id="theme-toggle-btn" data-rf-own class="rf-icon-btn" title="Ambient effects" aria-label="Toggle ambient effects" aria-pressed="true">
+          <svg id="theme-icon-sun" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="4" /></svg>
+          <svg id="theme-icon-moon" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
+          <svg class="rf-fx-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 12h2.5M8 8v8M12 4v16M16 8v8M18.5 12H21" /></svg>
         </button>
-        <button type="button" id="sidebar-collapse-btn" class="icon-btn sidebar-collapse-btn desktop-only" title="Collapse sidebar" aria-label="Collapse sidebar" aria-expanded="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>
-        </button>
-        <button type="button" id="close-sidebar-btn" class="icon-btn sidebar-close" aria-label="Close navigation">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>
+
+        <div class="profile-menu-wrap">
+          <button type="button" id="profile-menu-btn" class="rf-login" title="Account &amp; Profile" aria-label="Open profile menu" aria-haspopup="true" aria-expanded="false">
+            <span id="user-avatar" class="rf-login-avatar">CL</span>
+            <span id="rf-login-name" class="rf-login-name">Account</span>
+          </button>
+          <div id="profile-menu" class="profile-dropdown hidden" role="menu">
+            <div class="profile-dropdown-head">
+              <div id="profile-menu-avatar" class="profile-dropdown-avatar">CL</div>
+              <div id="user-display-name" class="profile-dropdown-name">Loading...</div>
+              <div id="user-display-email" class="profile-dropdown-email">...</div>
+            </div>
+            <div class="profile-dropdown-group">
+              <button type="button" class="profile-dropdown-item" data-profile-nav="profile" role="menuitem">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+                <span>My Profile</span>
+              </button>
+              <button type="button" class="profile-dropdown-item" data-profile-nav="settings" role="menuitem">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
+                <span>Settings</span>
+              </button>
+            </div>
+            <div class="profile-dropdown-group profile-dropdown-footer">
+              <button type="button" id="logout-btn" class="profile-dropdown-item danger" role="menuitem">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
+                <span>Sign Out</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="quick-add-wrap">
+          <button type="button" id="quick-add-btn" data-rf-own class="rf-quick" aria-haspopup="dialog" aria-expanded="false"><span class="rf-quick-plus" aria-hidden="true">+</span> Quick Entry</button>
+          <!-- Kept for the existing quick-entry handlers; the palette triggers these programmatically. -->
+          <div id="quick-add-menu" class="dropdown-menu hidden" aria-hidden="true">
+            <button type="button" data-quick="salary" tabindex="-1">Add Salary / Payslip</button>
+            <button type="button" data-quick="expense" tabindex="-1">Log Monthly Expense</button>
+          </div>
+        </div>
+
+        <button type="button" id="menu-toggle-btn" class="rf-icon-btn rf-menu-btn" aria-label="Open navigation">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="17" x2="14" y2="17" /></svg>
         </button>
       </div>
+    </header>
 
-      <nav class="sidebar-nav" aria-label="Main navigation">
-        <div class="nav-section-label">Overview</div>
-        <button type="button" class="nav-item active" data-view="dashboard" data-tooltip="Dashboard" aria-label="Dashboard" aria-current="page">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg>
-          <span>Dashboard</span>
+    <!-- ============ HERO ============ -->
+    <section class="rf-hero" id="rf-hero">
+      <span class="rf-badge">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9z" /></svg>
+        Personal Finance &amp; Shared Ledger
+      </span>
+      <h1 class="rf-title">Think clearer with ClearLedger</h1>
+      <p class="rf-sub">Track cash flow, share records, and never miss a transaction.</p>
+    </section>
+
+    <!-- ============ 3-PANE GLASS DOCK ============ -->
+    <div class="rf-dock" id="rf-dock" data-view="dashboard">
+      <span class="rf-dock-sheen" aria-hidden="true"></span>
+
+      <!-- Left pane: search + vertical nav -->
+      <aside id="sidebar" class="sidebar rf-pane rf-left">
+        <button type="button" id="close-sidebar-btn" class="rf-icon-btn rf-drawer-close" aria-label="Close navigation">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+        <button type="button" id="sidebar-collapse-btn" class="hidden" aria-hidden="true" tabindex="-1"></button>
+
+        <button type="button" id="rf-search-btn" class="rf-search" aria-label="Search anything (Ctrl or Command K)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+          <span>Search anything...</span>
+          <kbd>⌘K</kbd>
         </button>
 
-        <div class="nav-section-label">Cash Flow</div>
-        <button type="button" class="nav-item" data-view="salary" data-tooltip="Salary & Basic Pay" aria-label="Salary & Basic Pay">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6 12h.01M18 12h.01" /></svg>
-          <span>Salary &amp; Basic Pay</span>
-        </button>
-        <button type="button" class="nav-item" data-view="expenses" data-tooltip="Monthly Expenses" aria-label="Monthly Expenses">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><line x1="3" y1="6" x2="21" y2="6" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>
-          <span>Monthly Expenses</span>
-        </button>
-
-        <div class="nav-section-label">Focus</div>
-        <button type="button" class="nav-item" data-view="timer" data-tooltip="Timer" aria-label="Timer">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="10" y1="2" x2="14" y2="2" /><line x1="12" y1="14" x2="15" y2="11" /><circle cx="12" cy="14" r="8" /></svg>
-          <span>Timer</span>
-        </button>
-
-        <div class="nav-section-label">Play</div>
-        <button type="button" class="nav-item" data-view="games" data-tooltip="Games" aria-label="Games">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6h10a4 4 0 0 1 4 4l.8 5.6a2.4 2.4 0 0 1-4.2 1.4L16 15H8l-1.6 2a2.4 2.4 0 0 1-4.2-1.4L3 10a4 4 0 0 1 4-4z" /><path d="M8 9.5v3M6.5 11h3" /><circle cx="15.5" cy="10.5" r=".7" fill="currentColor" /><circle cx="17.5" cy="12.5" r=".7" fill="currentColor" /></svg>
-          <span>Games</span>
-        </button>
-
-        <div class="nav-section-label">Connect</div>
-        <button type="button" class="nav-item" data-view="chat" data-tooltip="Ledger Chat" aria-label="Ledger Chat">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9h8M8 12h5" /></svg>
-          <span>Ledger Chat</span>
-          <b id="nav-chat-badge" class="nav-badge hidden" aria-hidden="true"></b>
-        </button>
-      </nav>
-    </aside>
-
-    <!-- Main Workspace -->
-    <div class="workspace">
-      <header class="topbar">
-        <div class="topbar-left">
-          <button type="button" id="menu-toggle-btn" class="icon-btn mobile-only" aria-label="Open navigation">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>
+        <nav class="rf-vnav sidebar-nav" id="rf-vnav" aria-label="Workspace">
+          <span class="rf-vnav-glider" id="rf-vnav-glider" aria-hidden="true"></span>
+          <button type="button" class="nav-item active" data-view="dashboard" aria-label="Overview" aria-current="page">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="9" rx="1.6" /><rect x="13.5" y="3.5" width="7" height="5" rx="1.6" /><rect x="13.5" y="12.5" width="7" height="8" rx="1.6" /><rect x="3.5" y="16.5" width="7" height="4" rx="1.6" /></svg>
+            <span>Overview</span>
           </button>
-          <div>
-            <h2 id="page-title" class="page-title">Dashboard</h2>
-            <p id="page-subtitle" class="page-subtitle">Cash Flow Overview</p>
-          </div>
+          <button type="button" class="nav-item" data-view="salary" aria-label="Salary and Basic Pay">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2.2" /><circle cx="12" cy="12" r="2.6" /><path d="M6 12h.01M18 12h.01" stroke-linecap="round" /></svg>
+            <span>Salary &amp; Basic Pay</span>
+          </button>
+          <button type="button" class="nav-item" data-view="expenses" aria-label="Monthly Expenses">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M6 2.8L3.5 6.2V19a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2V6.2L18 2.8z" /><path d="M3.5 6.2h17" /><path d="M15.5 10a3.5 3.5 0 0 1-7 0" /></svg>
+            <span>Monthly Expenses</span>
+          </button>
+          <button type="button" class="nav-item" data-view="timer" aria-label="Focus Timer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5h4" /><path d="M12 14l3-3" /><circle cx="12" cy="14" r="7.5" /></svg>
+            <span>Focus Timer</span>
+          </button>
+          <button type="button" class="nav-item" data-view="games" aria-label="Games">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6.5h10a4 4 0 0 1 4 4l.8 5.4a2.4 2.4 0 0 1-4.2 1.5L16 15.5H8l-1.6 1.9a2.4 2.4 0 0 1-4.2-1.5L3 10.5a4 4 0 0 1 4-4z" /><path d="M8 9.5v3M6.5 11h3" /></svg>
+            <span>Games</span>
+          </button>
+          <button type="button" class="nav-item" data-view="chat" aria-label="Ledger Chat">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h16v11H9.5L4 20z" /><path d="M8 9h8M8 12h5" /></svg>
+            <span>Ledger Chat</span>
+            <b id="nav-chat-badge" class="nav-badge hidden" aria-hidden="true"></b>
+          </button>
+        </nav>
+
+        <div class="rf-left-foot">
+          <span class="rf-live-dot" aria-hidden="true"></span>
+          <span id="rf-sync-label">Synced</span>
         </div>
+      </aside>
 
-        <div class="topbar-actions">
-          <button type="button" id="theme-toggle-btn" class="icon-btn" title="Toggle Light / Dark Theme" aria-label="Toggle theme">
-            <svg id="theme-icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="hidden"><circle cx="12" cy="12" r="5" /><line x1="12" y1="1" x2="12" y2="3" /><line x1="12" y1="21" x2="12" y2="23" /><line x1="4.22" y1="4.22" x2="5.64" y2="5.64" /><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" /><line x1="1" y1="12" x2="3" y2="12" /><line x1="21" y1="12" x2="23" y2="12" /><line x1="4.22" y1="19.78" x2="5.64" y2="18.36" /><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" /></svg>
-            <svg id="theme-icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg>
-          </button>
-
-          <div class="quick-add-wrap">
-            <button type="button" id="quick-add-btn" class="btn btn-primary" aria-haspopup="menu" aria-expanded="false">+ Quick Entry</button>
-            <div id="quick-add-menu" class="dropdown-menu hidden">
-              <button type="button" data-quick="salary">Add Salary / Payslip</button>
-              <button type="button" data-quick="expense">Log Monthly Expense</button>
+      <!-- Center pane: active workspace -->
+      <div class="workspace rf-pane rf-center">
+        <header class="topbar rf-pane-head">
+          <div class="topbar-left">
+            <div>
+              <h2 id="page-title" class="page-title">Dashboard</h2>
+              <p id="page-subtitle" class="page-subtitle">Cash Flow Overview</p>
             </div>
           </div>
+        </header>
+        <main id="main-content" class="main-content">
+          <!-- Rendered dynamically per active view -->
+        </main>
+        <div id="rf-boot" class="rf-boot" aria-hidden="true"></div>
+      </div>
 
-          <div class="profile-menu-wrap">
-            <button type="button" id="profile-menu-btn" class="profile-avatar-btn" title="Account &amp; Profile" aria-label="Open profile menu" aria-haspopup="true" aria-expanded="false">
-              <span id="user-avatar">CL</span>
-            </button>
-            <div id="profile-menu" class="profile-dropdown hidden" role="menu">
-              <div class="profile-dropdown-head">
-                <div id="profile-menu-avatar" class="profile-dropdown-avatar">CL</div>
-                <div id="user-display-name" class="profile-dropdown-name">Loading...</div>
-                <div id="user-display-email" class="profile-dropdown-email">...</div>
-              </div>
-              <div class="profile-dropdown-group">
-                <button type="button" class="profile-dropdown-item" data-profile-nav="profile" role="menuitem">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
-                  <span>My Profile</span>
-                </button>
-                <button type="button" class="profile-dropdown-item" data-profile-nav="settings" role="menuitem">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
-                  <span>Settings</span>
-                </button>
-              </div>
-              <div class="profile-dropdown-group profile-dropdown-footer">
-                <button type="button" id="logout-btn" class="profile-dropdown-item danger" role="menuitem">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
-                  <span>Sign Out</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <main id="main-content" class="main-content">
-        <!-- Rendered dynamically per active view -->
-      </main>
+      <!-- Right pane: payroll calendar + shared records / contacts -->
+      <aside id="rf-rail" class="rf-pane rf-right" aria-label="Calendar and shared records"></aside>
     </div>
   </div>
 
@@ -651,11 +839,13 @@
     "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
       "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-      "cannon-es": "https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"
+      "cannon-es": "https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js",
+      "motion": "/js/vendor/motion.js"
     }
   }
   </script>
   <script type="module" src="/js/app.js"></script>
+  <script type="module" src="/js/reflect/boot.js"></script>
     <script src="/js/calculator.js"></script>
   <script src="/js/landing.js"></script>
 </body>

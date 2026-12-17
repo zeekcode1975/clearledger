@@ -16,13 +16,15 @@ import { avatarSVG } from './avatars.js';
 import { openEmojiPicker, closeEmojiPicker, isEmojiPickerOpen, insertAtCursor } from './emoji-picker.js';
 import { openGifPicker, closeGifPicker, isGifPickerOpen } from './gif-picker.js';
 import { openImageViewer, closeImageViewer } from './image-viewer.js';
+import { getAchievement, achievementIcon, loadAchievements } from './achievements.js';
 
 // ----------------------------------------------------------------------------
 // 1. SETTINGS & DATA
 // ----------------------------------------------------------------------------
-const CHAT_VERSION = 'Chat version 9';
+const CHAT_VERSION = 'Chat version 10';
 const POLL_MS = 4000;
 const FILE_MAX = 1000000;
+const MAX_FILES = 8;
 const MAX_MESSAGE_CHARS = 1000;
 const GROUP_GAP_MS = 5 * 60 * 1000;
 const QUICK_REACTIONS_KEY = 'cl_chat_quick_reactions_v1';
@@ -219,6 +221,18 @@ const ICON_PATHS = {
   download: '<path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" />',
   zoom: '<circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3M11 8v6M8 11h6" />',
   retry: '<polyline points="23 4 23 10 17 10" /><path d="M20.5 15a9 9 0 11-2.1-9.36L23 10" />',
+  users: '<path d="M16 20v-1.5a3.5 3.5 0 00-3.5-3.5h-5A3.5 3.5 0 004 18.5V20" /><circle cx="10" cy="8" r="3.2" /><path d="M20 20v-1.5a3.5 3.5 0 00-2.6-3.4" /><path d="M15.6 5.1a3.2 3.2 0 010 5.8" />',
+  usersPlus: '<path d="M15 20v-1.5a3.5 3.5 0 00-3.5-3.5h-4A3.5 3.5 0 004 18.5V20" /><circle cx="9.5" cy="8" r="3.2" /><path d="M19 8v6M16 11h6" />',
+  note: '<path d="M5 4h14v16H5z" /><path d="M8.5 9h7M8.5 13h7M8.5 17h4" />',
+};
+
+const isGroupPerson = (p) => Boolean(p && (p.is_group || Number(p.id) < 0));
+const isSelfPerson = (p) => Boolean(p && p.is_self);
+const groupIdOf = (p) => (isGroupPerson(p) ? Number(p.group_id) || Math.abs(Number(p.id)) : 0);
+const filesOf = (m) => {
+  if (!m) return [];
+  if (Array.isArray(m.files) && m.files.length) return m.files;
+  return m.file ? [m.file] : [];
 };
 
 function icon(name) {
@@ -236,8 +250,47 @@ function avatarHTML(person) {
   </span>`;
 }
 
+function groupInitials(name) {
+  const parts = String(name || 'Group').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return 'G';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function groupAvatarHTML(name, sizeClass = '') {
+  return `<span class="chat-avatar-wrap">
+    <span class="chat-avatar chat-group-avatar${sizeClass ? ` ${sizeClass}` : ''}" aria-hidden="true">${escapeHtml(groupInitials(name))}</span>
+  </span>`;
+}
+
+// Avatar for a conversation header or thread row: people, private notes, or a group.
+function personAvatarHTML(person, me) {
+  if (isGroupPerson(person)) return groupAvatarHTML(person.full_name);
+  if (isSelfPerson(person)) {
+    return `<span class="chat-avatar-wrap is-self" title="Only visible to you">
+      <span class="chat-avatar">${avatarSVG(person.avatar || me.avatar, me.id, 'Notes to self')}</span>
+      <span class="chat-presence self" aria-hidden="true"></span>
+    </span>`;
+  }
+  return avatarHTML(person);
+}
+
 function recordCardHTML(record) {
   if (!record) return '';
+  if (record.kind === 'achievement') {
+    const ach = getAchievement(record.id);
+    const name = ach ? ach.name : 'Achievement';
+    const game = ach ? ach.game : 'ClearLedger';
+    const desc = ach ? ach.description : 'Unlocked in ClearLedger';
+    return `<article class="chat-ach-card" aria-label="Shared achievement: ${escapeHtml(name)}">
+      <span class="chat-ach-icon">${achievementIcon(record.id)}</span>
+      <span class="chat-ach-text">
+        <small>Achievement unlocked</small>
+        <strong>${escapeHtml(name)}</strong>
+        <em>${escapeHtml(game)} · ${escapeHtml(desc)}</em>
+      </span>
+    </article>`;
+  }
   if (record.kind === 'gif' && record.url) {
     const safeUrl = escapeHtml(record.url);
     const safePreview = escapeHtml(record.preview || record.url);
@@ -250,11 +303,29 @@ function recordCardHTML(record) {
     </div>`;
   }
   const isSalary = record.kind === 'salary';
-  return `<div class="chat-record ${isSalary ? 'salary' : 'expense'}">
-    <span class="chat-record-icon">${icon(isSalary ? 'wallet' : 'receipt')}</span>
+  if (isSalary) {
+    const entries = Number(record.entries) > 0 ? Number(record.entries) : 1;
+    const period = record.period || record.title || '—';
+    const freq = record.frequency || 'Semi-Monthly';
+    const employer = record.employer ? `${record.employer} / ${freq}` : freq;
+    return `<article class="rf-pay" aria-label="Shared payroll record">
+      <header class="rf-pay-top">
+        <span class="rf-pay-date"><small>PAY DATE</small> ${escapeHtml(record.date)}</span>
+        <span class="rf-pay-badge">${entries} ${entries === 1 ? 'entry' : 'entries'}</span>
+      </header>
+      <dl class="rf-pay-grid">
+        <div><dt>Period</dt><dd>${escapeHtml(period)}<em>${escapeHtml(freq)}</em></dd></div>
+        <div><dt>Employer / Type</dt><dd>${escapeHtml(employer)}</dd></div>
+        <div><dt>Payroll Total</dt><dd class="rf-pay-total">${escapeHtml(record.amount)}</dd></div>
+        <div><dt>Status</dt><dd><i class="rf-pay-status"></i>${escapeHtml(record.status || 'Recorded')}</dd></div>
+      </dl>
+    </article>`;
+  }
+  return `<div class="chat-record expense">
+    <span class="chat-record-icon">${icon('receipt')}</span>
     <span class="chat-record-text">
       <strong>${escapeHtml(record.title)}</strong>
-      <small>${isSalary ? 'Payslip' : 'Expense'} · ${escapeHtml(record.date)}</small>
+      <small>Expense · ${escapeHtml(record.date)}</small>
     </span>
     <span class="chat-record-amount">${escapeHtml(record.amount)}</span>
   </div>`;
@@ -270,7 +341,7 @@ function fileInnerHTML(file, hint) {
 }
 
 function fileHTML(file) {
-  if (!file) return '';
+  if (!file || !file.url) return '';
   const url = escapeHtml(file.url);
   if (file.type && file.type.startsWith('image/')) {
     const editable = file.type !== 'image/svg+xml';
@@ -280,6 +351,20 @@ function fileHTML(file) {
     return `<span class="chat-img-wrap"><a class="chat-img-link" href="${url}" target="_blank" rel="noopener"><img class="chat-img" src="${url}" alt="${escapeHtml(file.name)}" loading="lazy" onerror="this.closest('.chat-img-wrap')?.querySelector('[data-edit-image]')?.remove(); this.style.display='none'; this.parentElement.innerHTML='<div class=\\'chat-media-fallback\\'>Image unavailable</div>';" /></a>${editBtn}</span>`;
   }
   return `<a class="chat-file" href="${url}" target="_blank" rel="noopener" download="${escapeHtml(file.name)}">${fileInnerHTML(file, 'Download')}</a>`;
+}
+
+// One file renders as before; several images become a compact gallery with document links below.
+function mediaHTML(files) {
+  const list = (files || []).filter(Boolean);
+  if (!list.length) return '';
+  if (list.length === 1) return fileHTML(list[0]);
+  const images = list.filter((f) => String(f.type || '').startsWith('image/'));
+  const docs = list.filter((f) => !String(f.type || '').startsWith('image/'));
+  const more = images.length > 4 ? `<span class="chat-gallery-more">+${images.length - 4}</span>` : '';
+  const grid = images.length
+    ? `<div class="chat-gallery n${Math.min(images.length, 4)}" data-count="${images.length}">${images.map((f) => fileHTML(f)).join('')}${more}</div>`
+    : '';
+  return `${grid}${docs.map((f) => fileHTML(f)).join('')}`;
 }
 
 function emptyHTML(title, hint) {
@@ -401,6 +486,135 @@ function openConfirmDialog({ title, message, confirmText = 'Confirm', danger = f
   });
 }
 
+// Accessible form dialog for group creation, renaming and adding members.
+function openFormDialog({ title, intro = '', fields = [], confirmText = 'Save', opener = null, validate = null, onSubmit }) {
+  return new Promise((resolve) => {
+    const existing = document.querySelector('.chat-confirm-overlay');
+    if (existing) existing.remove();
+
+    const overlay = document.createElement('div');
+    overlay.className = 'chat-confirm-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'chat-form-title');
+    const fieldHTML = fields.map((f) => {
+      if (f.type === 'checkboxes') {
+        const options = f.options || [];
+        return `<fieldset class="chat-form-field chat-form-members">
+          <legend>${escapeHtml(f.label)}</legend>
+          <div class="chat-form-member-list">
+            ${options.length ? options.map((o) => `<label class="chat-form-member">
+              <input type="checkbox" name="${escapeHtml(f.name)}" value="${escapeHtml(String(o.value))}" ${o.checked ? 'checked' : ''} />
+              <span class="chat-avatar chat-form-avatar">${avatarSVG(o.avatar, Number(o.value) || 0, o.label)}</span>
+              <span class="chat-form-member-name">${escapeHtml(o.label)}</span>
+            </label>`).join('') : `<p class="chat-form-empty">${escapeHtml(f.emptyText || 'No one to add yet.')}</p>`}
+          </div>
+        </fieldset>`;
+      }
+      return `<label class="chat-form-field">
+        <span>${escapeHtml(f.label)}</span>
+        <input type="text" name="${escapeHtml(f.name)}" value="${escapeHtml(f.value || '')}" placeholder="${escapeHtml(f.placeholder || '')}" maxlength="${Number(f.maxLength) || 60}" autocomplete="off" />
+      </label>`;
+    }).join('');
+    overlay.innerHTML = `<form class="chat-confirm-dialog chat-form-dialog" novalidate>
+      <h4 id="chat-form-title">${escapeHtml(title)}</h4>
+      ${intro ? `<p>${escapeHtml(intro)}</p>` : ''}
+      ${fieldHTML}
+      <p class="chat-form-error hidden" role="alert"></p>
+      <div class="chat-confirm-actions">
+        <button type="button" class="chat-pill" data-form-choice="cancel">Cancel</button>
+        <button type="submit" class="chat-pill accept">${escapeHtml(confirmText)}</button>
+      </div>
+    </form>`;
+    const form = overlay.querySelector('form');
+    const errorEl = overlay.querySelector('.chat-form-error');
+    const submitBtn = overlay.querySelector('button[type="submit"]');
+    const cancelBtn = overlay.querySelector('[data-form-choice="cancel"]');
+    let working = false;
+
+    const focusables = () => Array.from(overlay.querySelectorAll('input:not([disabled]), button:not([disabled])'));
+    const close = (result) => {
+      document.removeEventListener('keydown', onKey, true);
+      overlay.remove();
+      if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+      resolve(result);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!working) close(false);
+        return;
+      }
+      if (e.key === 'Tab') {
+        const items = focusables();
+        if (!items.length) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay && !working) close(false);
+    });
+    cancelBtn.addEventListener('click', () => { if (!working) close(false); });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (working) return;
+      errorEl.classList.add('hidden');
+      const values = {};
+      for (const f of fields) {
+        if (f.type === 'checkboxes') {
+          values[f.name] = Array.from(form.querySelectorAll(`input[name="${f.name}"]:checked`)).map((el) => Number(el.value));
+        } else {
+          values[f.name] = String(form.querySelector(`input[name="${f.name}"]`)?.value || '').trim();
+        }
+      }
+      const invalid = typeof validate === 'function' ? validate(values) : '';
+      if (invalid) {
+        errorEl.textContent = invalid;
+        errorEl.classList.remove('hidden');
+        form.querySelector('input[type="text"]')?.focus();
+        return;
+      }
+      working = true;
+      cancelBtn.disabled = true;
+      const restore = setBusy(submitBtn, 'Working...');
+      try {
+        const res = await onSubmit(values);
+        if (res === false) {
+          working = false;
+          cancelBtn.disabled = false;
+          restore();
+          return;
+        }
+        document.removeEventListener('keydown', onKey, true);
+        overlay.remove();
+        if (opener && opener.isConnected) opener.focus({ preventScroll: true });
+        resolve(true);
+      } catch (err) {
+        working = false;
+        cancelBtn.disabled = false;
+        restore();
+        errorEl.textContent = err?.message || 'Something went wrong.';
+        errorEl.classList.remove('hidden');
+      }
+    });
+
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(overlay);
+    const firstInput = overlay.querySelector('input[type="text"], input[type="checkbox"]');
+    firstInput?.focus({ preventScroll: true });
+  });
+}
+
 // ----------------------------------------------------------------------------
 // 6. IN-MEMORY SESSION CACHE (never paints unverified sessionStorage lists)
 // ----------------------------------------------------------------------------
@@ -475,7 +689,7 @@ export function createChat(root, user, opts = {}) {
     seenShown: 0,
     sig: '',
     record: null,
-    file: null,
+    files: [],
     replyTo: null,
     drafts: {},
     pending: [],
@@ -514,19 +728,40 @@ export function createChat(root, user, opts = {}) {
   const isMounted = () => !closed && root.isConnected && frame !== null && $('#chat-root') === frame;
   const isActiveNow = () => !closed && !paused && root.isConnected && (!opts.isActive || opts.isActive());
   const notify = opts.notify || ((message) => console.error(message));
-  const nameOf = (m) => (m.from_id === user.id ? 'You' : (chat.partner ? chat.partner.full_name : 'Friend'));
+  const nameOf = (m) => {
+    if (!m) return 'Friend';
+    if (m.from_id === user.id) return 'You';
+    if (chat.partner && isGroupPerson(chat.partner)) return m.sender_name || 'Member';
+    if (chat.partner && isSelfPerson(chat.partner)) return 'You';
+    return chat.partner ? chat.partner.full_name : 'Friend';
+  };
   const online = (person) => Number(person.online) === 1;
+  const recordLabel = (raw) => {
+    const rec = parseJson(raw);
+    if (!rec) return 'Shared a record';
+    if (rec.kind === 'gif') return 'Sent a GIF';
+    if (rec.kind === 'achievement') {
+      const ach = getAchievement(rec.id);
+      return ach ? `Shared achievement: ${ach.name}` : 'Shared an achievement';
+    }
+    return 'Shared a record';
+  };
   const preview = (m) => {
+    if (!m) return '';
     if (m.deleted) return 'Message removed';
     if (m.body) return m.body.slice(0, 60);
+    const files = filesOf(m);
+    if (files.length) return (files.length > 1 ? `${files[0].name} +${files.length - 1}` : files[0].name).slice(0, 60);
     if (m.file) return m.file.name.slice(0, 60);
-    const rec = parseJson(m.attachment);
-    return (rec?.kind === 'gif' ? 'Sent a GIF' : 'Shared a record').slice(0, 60);
+    return recordLabel(m.attachment).slice(0, 60);
   };
 
-  function revokePendingPreview(fileObj) {
-    if (fileObj && fileObj.previewUrl && fileObj.previewUrl.startsWith('blob:')) {
-      URL.revokeObjectURL(fileObj.previewUrl);
+  function revokePendingPreview(fileOrList) {
+    const list = Array.isArray(fileOrList) ? fileOrList : (fileOrList ? [fileOrList] : []);
+    for (const fileObj of list) {
+      if (fileObj && fileObj.previewUrl && fileObj.previewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(fileObj.previewUrl);
+      }
     }
   }
 
@@ -538,7 +773,7 @@ export function createChat(root, user, opts = {}) {
     if (!input || !sendBtn) return;
 
     const len = input.value.length;
-    const hasContent = Boolean(input.value.trim() || chat.record || chat.file);
+    const hasContent = Boolean(input.value.trim() || chat.record || chat.files.length);
     sendBtn.disabled = !chat.partner || !hasContent;
 
     if (counter) {
@@ -661,7 +896,10 @@ export function createChat(root, user, opts = {}) {
 
         <aside class="chat-rail">
           <div class="chat-rail-head">
-            <h3 class="chat-rail-title" title="${CHAT_VERSION}">Messages</h3>
+            <div class="chat-rail-top">
+              <h3 class="chat-rail-title" title="${CHAT_VERSION}">Messages</h3>
+              <button type="button" id="chat-new-group" class="chat-icon-btn" title="New group" aria-label="New group">${icon('usersPlus')}</button>
+            </div>
             <div class="chat-search">
               ${icon('search')}
               <input id="chat-search" type="text" autocomplete="off" placeholder="Filter or find people by name or email" aria-label="Filter conversations or find people" />
@@ -697,8 +935,8 @@ export function createChat(root, user, opts = {}) {
           <div id="chat-drop-overlay" class="chat-drop-overlay hidden" aria-hidden="true">
             <div class="chat-drop-box">
               ${icon('clip')}
-              <strong>Drop file to attach</strong>
-              <small>Images are compressed automatically · PDF, TXT, DOCX, XLSX up to 1 MB</small>
+              <strong>Drop files to attach</strong>
+              <small>Up to ${MAX_FILES} files · images compressed automatically · PDF, TXT, DOCX, XLSX up to 1 MB</small>
             </div>
           </div>
 
@@ -712,7 +950,7 @@ export function createChat(root, user, opts = {}) {
                 <button type="button" id="chat-file-btn" class="chat-tool" title="Attach a file or image" aria-label="Attach a file">${icon('clip')}</button>
                 <button type="button" id="chat-emoji-btn" class="chat-tool" title="Emoji" aria-label="Emoji">${icon('smile')}</button>
                 <button type="button" id="chat-gif-btn" class="chat-tool chat-tool-gif" title="Send a GIF" aria-label="Send a GIF">GIF</button>
-                <input type="file" id="chat-file" class="hidden" accept="${Object.keys(FILE_TYPES).map((ext) => `.${ext}`).join(',')}" />
+                <input type="file" id="chat-file" class="hidden" multiple accept="${Object.keys(FILE_TYPES).map((ext) => `.${ext}`).join(',')}" />
               </div>
               <textarea id="chat-input" class="chat-input" rows="1" maxlength="${MAX_MESSAGE_CHARS}" placeholder="Write a message" aria-label="Message"></textarea>
               <span id="chat-char-count" class="chat-char-count hidden" aria-live="polite"></span>
@@ -759,6 +997,18 @@ export function createChat(root, user, opts = {}) {
     else box.innerHTML = threadsListHTML();
   }
 
+  function threadPreviewText(t) {
+    if (t.deleted) return 'Message removed';
+    if (t.body) return t.body;
+    if (t.file_name) return 'Sent a file';
+    return recordLabel(t.attachment);
+  }
+
+  function threadPrefix(t) {
+    if (t.is_self || t.is_group) return '';
+    return t.from_id === user.id ? 'You: ' : '';
+  }
+
   function threadsListHTML() {
     if (!chat.threads.length && chat.loadingThreads) return threadsSkeletonHTML(5);
     if (!chat.threads.length && chat.threadsError) {
@@ -773,13 +1023,16 @@ export function createChat(root, user, opts = {}) {
     if (!list.length) return emptyHTML('No matching chats', 'Check the search dropdown above to find new people.');
 
     return list.map((t) => {
-      const text = t.deleted ? 'Message removed' : t.body || (t.file_name ? 'Sent a file' : 'Shared a record');
+      const hasHistory = Boolean(t.created_at && (t.body || t.file_name || t.attachment || t.deleted));
+      const text = t.is_self && !hasHistory ? 'Jot a note, link or photo for yourself' : threadPreviewText(t);
       const isActive = chat.partner && chat.partner.id === t.id;
-      return `<button type="button" class="chat-thread${isActive ? ' active' : ''}${t.unread ? ' unread' : ''}" data-id="${t.id}"${isActive ? ' aria-current="true"' : ''}>
-        ${avatarHTML(t)}
+      const time = hasHistory ? `<time>${listTime(t.created_at)}</time>` : '';
+      const previewLine = t.is_group && !hasHistory ? `${Number(t.member_count) || 0} members · No messages yet` : `${threadPrefix(t)}${escapeHtml(text.slice(0, 60))}`;
+      return `<button type="button" class="chat-thread${isActive ? ' active' : ''}${t.unread ? ' unread' : ''}${t.is_self ? ' is-self' : ''}${t.is_group ? ' is-group' : ''}" data-id="${t.id}"${isActive ? ' aria-current="true"' : ''}>
+        ${personAvatarHTML(t, user)}
         <span class="chat-thread-text">
-          <span class="chat-thread-top"><strong>${escapeHtml(t.full_name)}</strong><time>${listTime(t.created_at)}</time></span>
-          <span class="chat-thread-bottom"><small>${t.from_id === user.id ? 'You: ' : ''}${escapeHtml(text.slice(0, 60))}</small>${t.unread ? `<b class="chat-badge">${t.unread > 99 ? '99+' : t.unread}</b>` : ''}</span>
+          <span class="chat-thread-top"><strong>${escapeHtml(t.full_name)}${t.is_group ? `<span class="chat-thread-members"> · ${Number(t.member_count) || 0}</span>` : ''}</strong>${time}</span>
+          <span class="chat-thread-bottom"><small>${t.is_group && !hasHistory ? previewLine : `${threadPrefix(t)}${escapeHtml(text.slice(0, 60))}`}</small>${t.unread ? `<b class="chat-badge">${t.unread > 99 ? '99+' : t.unread}</b>` : ''}</span>
         </span>
       </button>`;
     }).join('');
@@ -844,29 +1097,61 @@ export function createChat(root, user, opts = {}) {
     const head = $('#chat-head');
     const partner = chat.partner;
     $('#chat-root').classList.toggle('has-partner', Boolean(partner));
+    const input = $('#chat-input');
     if (!partner) {
       head.innerHTML = '';
       $('#chat-convo-search')?.classList.add('hidden');
       chat.convoSearchOpen = false;
+      if (input) {
+        input.placeholder = 'Write a message';
+        input.setAttribute('aria-label', 'Message');
+      }
       updateComposerState();
       return;
     }
 
+    const group = isGroupPerson(partner);
+    const self = isSelfPerson(partner);
+    const avatar = personAvatarHTML(partner, user);
+    let title = escapeHtml(partner.full_name);
+    let sub = '';
+    let menuInner = '';
+    if (self) {
+      sub = '<span class="chat-dot self"></span>Only visible to you';
+      title = 'Notes to self';
+    } else if (group) {
+      const members = Array.isArray(partner.members) ? partner.members : [];
+      const onlineCount = members.filter((m) => online(m) && Number(m.id) !== Number(user.id)).length;
+      const count = Number(partner.member_count) || members.length;
+      const names = members.map((m) => `${m.full_name}${Number(m.id) === Number(user.id) ? ' (you)' : ''}`).join(', ');
+      sub = `<span class="chat-dot group"></span>${count} ${count === 1 ? 'member' : 'members'}${onlineCount ? ` · ${onlineCount} online` : ''}`;
+      menuInner = `
+        <button type="button" role="menuitem" data-group-add>Add members</button>
+        <button type="button" role="menuitem" data-group-rename>Rename group</button>
+        <button type="button" role="menuitem" class="danger" data-group-leave>Leave group</button>`;
+      if (names) title = `${escapeHtml(partner.full_name)} — ${escapeHtml(names)}`;
+    } else {
+      sub = `<span class="chat-dot ${online(partner) ? 'online' : 'offline'}"></span>${online(partner) ? 'Online' : 'Offline'}`;
+      menuInner = `<button type="button" role="menuitem" class="danger" data-remove-friend="${partner.id}">Remove friend</button>`;
+    }
+    if (input) {
+      input.placeholder = self ? 'Write a note to yourself' : (group ? `Message ${partner.full_name}` : 'Write a message');
+      input.setAttribute('aria-label', self ? 'Note to yourself' : 'Message');
+    }
+
     head.innerHTML = `
       <button type="button" id="chat-back" class="chat-back" aria-label="Back to conversations" title="Back">${icon('back')}</button>
-      ${avatarHTML(partner)}
-      <div class="chat-head-text">
+      ${avatar}
+      <div class="chat-head-text"${group ? ` title="${title}"` : ''}>
         <strong>${escapeHtml(partner.full_name)}</strong>
-        <small><span class="chat-dot ${online(partner) ? 'online' : 'offline'}"></span>${online(partner) ? 'Online' : 'Offline'}</small>
+        <small>${sub}</small>
       </div>
       <div class="chat-head-actions">
         <button type="button" id="chat-convo-search-btn" class="chat-icon-btn${chat.convoSearchOpen ? ' on' : ''}" title="Search in conversation" aria-label="Search in conversation" aria-expanded="${chat.convoSearchOpen}">${icon('search')}</button>
-        <div class="chat-head-more">
+        ${self ? '' : `<div class="chat-head-more">
           <button type="button" id="chat-more" class="chat-icon-btn" aria-label="More options" aria-haspopup="menu" aria-expanded="${chat.headMenu}">${icon('more')}</button>
-          <div class="chat-menu${chat.headMenu ? '' : ' hidden'}" role="menu">
-            <button type="button" role="menuitem" class="danger" data-remove-friend="${partner.id}">Remove friend</button>
-          </div>
-        </div>
+          <div class="chat-menu${chat.headMenu ? '' : ' hidden'}" role="menu">${menuInner}</div>
+        </div>`}
       </div>`;
     updateComposerState();
   }
@@ -882,7 +1167,9 @@ export function createChat(root, user, opts = {}) {
   function messageHTML(m, index) {
     const mine = m.from_id === user.id;
     const { first, last } = groupFlags(index);
-    const seen = mine && m.id === chat.seenShown ? ' · Seen' : '';
+    const partnerGroup = isGroupPerson(chat.partner);
+    const partnerSelf = isSelfPerson(chat.partner);
+    const seen = mine && !partnerGroup && !partnerSelf && m.id === chat.seenShown ? ' · Seen' : '';
     const editedTag = !m.deleted && m.edited_at
       ? `<span class="msg-edited" title="${escapeHtml(`Edited ${fullTimestamp(m.edited_at)}`)}">(edited)</span>`
       : '';
@@ -906,7 +1193,11 @@ export function createChat(root, user, opts = {}) {
       : '';
 
     const record = parseJson(m.attachment);
-    const bare = !isEditing && !m.body && !quote && (record || m.file);
+    const filesList = filesOf(m);
+    const bare = !isEditing && !m.body && !quote && (record || filesList.length);
+    const senderTag = !mine && first && partnerGroup
+      ? `<span class="msg-sender">${escapeHtml(m.sender_name || 'Member')}</span>`
+      : '';
 
     const groups = {};
     (m.reactions || []).forEach((r) => { (groups[r.emoji] = groups[r.emoji] || []).push(r.user_id); });
@@ -939,11 +1230,12 @@ export function createChat(root, user, opts = {}) {
       : (m.body ? `<p class="msg-text">${linkifyText(m.body)}</p>` : '');
 
     return `<div class="${rowClass}" data-id="${m.id}"><div class="msg-stack">
+      ${senderTag}
       <div class="msg-line">
         <div class="msg-bubble${bare ? ' bare' : ''}${isEditing ? ' is-editing' : ''}" title="${tooltip}">
           ${quote}
           ${bodyContent}
-          ${recordCardHTML(record)}${fileHTML(m.file)}
+          ${recordCardHTML(record)}${mediaHTML(filesList)}
         </div>
         ${toolbar}
       </div>
@@ -959,7 +1251,10 @@ export function createChat(root, user, opts = {}) {
     return chat.messages.some((m) => {
       if (m.id <= p.afterId || m.from_id !== user.id) return false;
       if ((m.body || '') !== (p.body || '')) return false;
-      if (p.file) return Boolean(m.file && m.file.name === p.file.name);
+      if (p.files && p.files.length) {
+        const mf = filesOf(m);
+        return mf.length === p.files.length && Boolean(mf[0] && mf[0].name === p.files[0].name);
+      }
       if (p.record) {
         const rec = parseJson(m.attachment);
         return Boolean(rec && rec.kind === p.record.kind && rec.title === p.record.title && Number(rec.amount) === Number(p.record.amount));
@@ -973,16 +1268,30 @@ export function createChat(root, user, opts = {}) {
     return chat.pending.filter((p) => p.to_id === chat.partner.id && !isPendingSaved(p));
   }
 
+  function pendingFilesHTML(list) {
+    if (!list || !list.length) return '';
+    const isImg = (f) => f.previewUrl && String(f.type || '').startsWith('image/');
+    if (list.length === 1) {
+      const f = list[0];
+      // An image that is still sending shows as the image itself, like it will once delivered.
+      if (isImg(f)) return `<span class="chat-img-wrap"><img class="chat-img" src="${escapeHtml(f.previewUrl)}" alt="${escapeHtml(f.name)}" /></span>`;
+      return `<div class="chat-file">${fileInnerHTML(f)}</div>`;
+    }
+    const images = list.filter(isImg);
+    const docs = list.filter((f) => !isImg(f));
+    const grid = images.length
+      ? `<div class="chat-gallery n${Math.min(images.length, 4)}">${images.map((f) => `<span class="chat-img-wrap"><img class="chat-img" src="${escapeHtml(f.previewUrl)}" alt="${escapeHtml(f.name)}" /></span>`).join('')}</div>`
+      : '';
+    return grid + docs.map((f) => `<div class="chat-file">${fileInnerHTML(f)}</div>`).join('');
+  }
+
   function pendingHTML(p) {
     const quote = p.replyTo
       ? `<div class="msg-quote"><b>${escapeHtml(nameOf(p.replyTo))}</b><span>${escapeHtml(preview(p.replyTo))}</span></div>` : '';
     const record = p.record ? recordCardHTML(p.record) : '';
-    // An image that is still sending shows as the image itself, like it will once delivered.
-    const isImage = p.file && p.file.previewUrl && String(p.file.type || '').startsWith('image/');
-    const file = !p.file ? ''
-      : isImage ? `<img class="chat-img" src="${escapeHtml(p.file.previewUrl)}" alt="${escapeHtml(p.file.name)}" />`
-      : `<div class="chat-file">${fileInnerHTML(p.file)}</div>`;
-    const bare = !p.body && !quote && (p.record || p.file);
+    const pendingList = Array.isArray(p.files) ? p.files : (p.file ? [p.file] : []);
+    const file = pendingFilesHTML(pendingList);
+    const bare = !p.body && !quote && (p.record || pendingList.length);
 
     if (p.failed) {
       return `<div class="msg mine first last pending failed" data-pending-key="${p.key}"><div class="msg-stack">
@@ -1007,7 +1316,7 @@ export function createChat(root, user, opts = {}) {
     if (!chat.partner) {
       log.innerHTML = chat.startingUp
         ? messagesSkeletonHTML()
-        : emptyHTML('Select a conversation', 'Pick someone from the list, or add a friend to start chatting.');
+        : emptyHTML('Select a conversation', 'Pick someone from the list, start a group, or jot a note to yourself.');
       updateJumpPill();
       return;
     }
@@ -1023,7 +1332,12 @@ export function createChat(root, user, opts = {}) {
       return;
     }
     if (!chat.messages.length && !waiting.length) {
-      log.innerHTML = emptyHTML(`Say hello to ${chat.partner.full_name}`, 'Send a message, or share a payslip or expense.');
+      const empty = isSelfPerson(chat.partner)
+        ? emptyHTML('Notes to self', 'Jot down a reminder, a link or a photo. Only you can see this.')
+        : isGroupPerson(chat.partner)
+          ? emptyHTML(`Say hello to ${chat.partner.full_name}`, 'Send a message or share a payslip, expense or achievement.')
+          : emptyHTML(`Say hello to ${chat.partner.full_name}`, 'Send a message, or share a payslip or expense.');
+      log.innerHTML = empty;
       updateJumpPill();
       return;
     }
@@ -1056,12 +1370,22 @@ export function createChat(root, user, opts = {}) {
          <button type="button" id="chat-reply-clear" class="chat-icon-btn" aria-label="Cancel reply">${icon('close')}</button>` : '';
 
     const attach = $('#chat-attach-bar');
-    const pending = chat.record
-      ? recordCardHTML(chat.record)
-      : chat.file ? `<div class="chat-file">${fileInnerHTML(chat.file, chat.file.compressed ? 'Compressed' : '')}</div>` : '';
+    let pending = '';
+    if (chat.record) {
+      pending = recordCardHTML(chat.record);
+    } else if (chat.files.length) {
+      pending = `<div class="chat-attach-files">${chat.files.map((f, i) => {
+        const ext = (f.name.split('.').pop() || 'FILE').toUpperCase().slice(0, 4);
+        const thumb = f.previewUrl
+          ? `<img class="chat-pending-thumb" src="${escapeHtml(f.previewUrl)}" alt="" />`
+          : `<span class="chat-file-icon">${escapeHtml(ext)}</span>`;
+        return `<div class="chat-attach-item">${thumb}<span class="chat-file-text"><strong>${escapeHtml(f.name)}</strong><small>${niceSize(f.size)}${f.compressed ? ' · Compressed' : ''}</small></span><button type="button" class="chat-attach-x" data-remove-file="${i}" aria-label="Remove ${escapeHtml(f.name)}" title="Remove">${icon('close')}</button></div>`;
+      }).join('')}</div>`;
+    }
     attach.classList.toggle('hidden', !pending);
+    attach.classList.toggle('is-files', !chat.record && chat.files.length > 0);
     attach.innerHTML = pending
-      ? `${pending}<button type="button" id="chat-attach-clear" class="chat-icon-btn" aria-label="Remove attachment">${icon('close')}</button>` : '';
+      ? `${pending}<button type="button" id="chat-attach-clear" class="chat-icon-btn" aria-label="Remove all attachments" title="Remove all">${icon('close')}</button>` : '';
     updateComposerState();
   }
 
@@ -1589,13 +1913,14 @@ export function createChat(root, user, opts = {}) {
   async function sendMessage() {
     const input = $('#chat-input');
     const body = input.value.trim();
-    if (!chat.partner || (!body && !chat.record && !chat.file)) return;
+    if (!chat.partner || (!body && !chat.record && !chat.files.length)) return;
     const partner = chat.partner;
-    const kept = { record: chat.record, file: chat.file, replyTo: chat.replyTo };
+    const kept = { record: chat.record, files: chat.files.slice(), replyTo: chat.replyTo };
 
     const pending = {
       key: `p_${++pendingSeq}`,
-      to_id: partner.id,
+      to_id: isGroupPerson(partner) ? 0 : partner.id,
+      group_id: groupIdOf(partner),
       partner,
       body,
       afterId: chat.lastId,
@@ -1603,13 +1928,13 @@ export function createChat(root, user, opts = {}) {
       failed: false,
       error: '',
       record: kept.record,
-      file: kept.file,
+      files: kept.files,
       replyTo: kept.replyTo,
     };
     chat.pending.push(pending);
     input.value = '';
     chat.drafts[partner.id] = '';
-    Object.assign(chat, { record: null, file: null, replyTo: null });
+    Object.assign(chat, { record: null, files: [], replyTo: null });
     autoGrow();
     renderBars();
     closePanels();
@@ -1742,7 +2067,7 @@ export function createChat(root, user, opts = {}) {
     const currency = user.currency || 'PHP';
     const [pay, exp] = await Promise.all([apiRequest('/api/salaries'), apiRequest('/api/expenses')]);
     const options = [
-      ...(pay.items || []).slice(0, 5).map((s) => ({ kind: 'salary', title: s.period_label, date: formatDate(s.pay_date), amount: formatMoney(s.net_pay, currency) })),
+      ...(pay.items || []).slice(0, 5).map((s) => ({ kind: 'salary', title: s.period_label, date: formatDate(s.pay_date), amount: formatMoney(s.net_pay, currency), period: s.period_label, frequency: s.pay_frequency, employer: s.employer, status: 'Recorded', entries: (pay.items || []).filter((x) => x.pay_date === s.pay_date).length })),
       ...(exp.items || []).slice(0, 5).map((e) => ({ kind: 'expense', title: e.description || e.category, date: formatDate(e.expense_date), amount: formatMoney(e.amount, currency) })),
     ];
     picker.innerHTML = options.length
@@ -1827,38 +2152,48 @@ export function createChat(root, user, opts = {}) {
     btn.classList.toggle('on', Boolean(opened));
   }
 
-  async function chooseFile(rawFile) {
-    if (!rawFile) return;
-    const ext = (rawFile.name.split('.').pop() || '').toLowerCase();
-    const detectedMime = FILE_TYPES[ext] || (rawFile.type && rawFile.type.startsWith('image/') ? rawFile.type : '');
-    if (!detectedMime) {
-      throw new Error('That file type is not allowed. Use an image, PDF, TXT, DOCX or XLSX.');
+  async function chooseFile(rawFiles) {
+    if (!rawFiles) return;
+    const list = rawFiles instanceof FileList ? Array.from(rawFiles) : (Array.isArray(rawFiles) ? rawFiles : [rawFiles]);
+    const remaining = MAX_FILES - chat.files.length;
+    if (remaining <= 0) throw new Error(`You can attach up to ${MAX_FILES} files per message.`);
+    if (list.length > remaining) throw new Error(`You can add ${remaining} more ${remaining === 1 ? 'file' : 'files'} to this message.`);
+
+    const prepared = [];
+    for (const rawFile of list.filter(Boolean)) {
+      const ext = (rawFile.name.split('.').pop() || '').toLowerCase();
+      const detectedMime = FILE_TYPES[ext] || (rawFile.type && rawFile.type.startsWith('image/') ? rawFile.type : '');
+      if (!detectedMime) {
+        revokePendingPreview(prepared);
+        throw new Error('That file type is not allowed. Use an image, PDF, TXT, DOCX or XLSX.');
+      }
+
+      let finalFile = rawFile;
+      let finalMime = detectedMime;
+      let compressed = false;
+      if (detectedMime.startsWith('image/') && rawFile.size > FILE_MAX && detectedMime !== 'image/gif') {
+        const res = await compressImageIfNeeded(rawFile, detectedMime);
+        finalFile = res.file;
+        finalMime = res.mimeType;
+        compressed = res.compressed;
+      }
+      if (finalFile.size > FILE_MAX) {
+        revokePendingPreview(prepared);
+        throw new Error(`${rawFile.name} is too big. The limit is 1 MB per file.`);
+      }
+
+      const base64 = await readFileAsBase64(finalFile);
+      prepared.push({
+        name: finalFile.name,
+        type: finalMime,
+        size: finalFile.size,
+        data: base64,
+        previewUrl: finalMime.startsWith('image/') ? URL.createObjectURL(finalFile) : '',
+        compressed,
+      });
     }
 
-    let finalFile = rawFile;
-    let finalMime = detectedMime;
-    let compressed = false;
-
-    if (detectedMime.startsWith('image/') && rawFile.size > FILE_MAX) {
-      const res = await compressImageIfNeeded(rawFile, detectedMime);
-      finalFile = res.file;
-      finalMime = res.mimeType;
-      compressed = res.compressed;
-    } else if (rawFile.size > FILE_MAX) {
-      throw new Error('That file is too big. The limit is 1 MB.');
-    }
-
-    const base64 = await readFileAsBase64(finalFile);
-    revokePendingPreview(chat.file);
-    const previewUrl = finalMime.startsWith('image/') ? URL.createObjectURL(finalFile) : '';
-    chat.file = {
-      name: finalFile.name,
-      type: finalMime,
-      size: finalFile.size,
-      data: base64,
-      previewUrl,
-      compressed,
-    };
+    chat.files = [...chat.files, ...prepared];
     chat.record = null;
     renderBars();
   }
@@ -2051,7 +2386,8 @@ export function createChat(root, user, opts = {}) {
           return;
         }
 
-        const viewButton = t.closest('[data-view]');
+        // Role-qualified: the Reflect dock also carries a data-view attribute.
+        const viewButton = t.closest('[role="tab"][data-view]');
         if (viewButton) {
           chat.view = viewButton.dataset.view;
           renderNavigation();

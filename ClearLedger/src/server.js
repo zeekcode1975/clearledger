@@ -29,6 +29,7 @@ import {
   buildClearSessionCookie,
 } from './auth.js';
 import { generateFinancialWorkbook } from './xlsx.js';
+import { ACHIEVEMENTS, ACHIEVEMENT_IDS } from './achievements.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -464,8 +465,6 @@ function serveStatic(req, res, pathname) {
     res.writeHead(200, {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
       ...SECURITY_HEADERS,
-      // Embedded games are framed by our own Games page; everything else stays un-frameable.
-      ...(resolved.startsWith(path.join(PUBLIC_DIR, 'games') + path.sep) ? { 'X-Frame-Options': 'SAMEORIGIN' } : {}),
     });
     res.end(content);
   });
@@ -518,10 +517,22 @@ function cleanChatAttachment(a) {
     const title = String(a.title ?? 'GIF').slice(0, 80);
     return JSON.stringify({ kind: 'gif', url, preview, title });
   }
+  if (a.kind === 'achievement') {
+    const id = String(a.id ?? '').trim();
+    return ACHIEVEMENT_IDS.has(id) ? JSON.stringify({ kind: 'achievement', id }) : '';
+  }
   const kind = a.kind === 'salary' ? 'salary' : a.kind === 'expense' ? 'expense' : null;
   if (!kind) return '';
   const text = (v) => String(v ?? '').slice(0, 80);
-  return JSON.stringify({ kind, title: text(a.title), date: text(a.date), amount: text(a.amount) });
+  const out = { kind, title: text(a.title), date: text(a.date), amount: text(a.amount) };
+  // Optional payroll-card details (older clients omit them; the card falls back gracefully).
+  for (const key of ['period', 'frequency', 'employer', 'status']) {
+    const v = text(a[key]).trim();
+    if (v) out[key] = v;
+  }
+  const entries = Math.floor(Number(a.entries));
+  if (Number.isFinite(entries) && entries > 0 && entries < 1000) out.entries = entries;
+  return JSON.stringify(out);
 }
 
 function cleanChatFile(f) {
@@ -535,23 +546,73 @@ function cleanChatFile(f) {
   return { name, type, size, data };
 }
 
-function chatEntry(r) {
+const CHAT_MAX_FILES = 8;
+
+function chatEntry(r, fileRows = [], sender = null) {
   const base = {
     id: r.id,
     from_id: r.from_id,
     to_id: r.to_id,
+    group_id: Number(r.group_id) || 0,
     created_at: chatTime(r.created_at),
     edited_at: r.edited_at ? chatTime(r.edited_at) : null,
   };
-  if (r.deleted) return { ...base, reply_to: null, deleted: 1, body: '', attachment: '', file: null };
+  if (sender) {
+    base.sender_name = sender.full_name || '';
+    base.sender_avatar = sender.avatar || '';
+  }
+  if (r.deleted) return { ...base, reply_to: null, deleted: 1, body: '', attachment: '', file: null, files: [] };
+  const files = (fileRows || []).map((f) => ({
+    id: f.id,
+    name: f.name,
+    type: f.type,
+    size: f.size,
+    url: `/api/chat/file?f=${f.id}`,
+  }));
+  // Old rows stored one file in chat_messages columns; new rows keep every file in chat_message_files.
+  const legacyFile = !files.length && r.file_name
+    ? { name: r.file_name, type: r.file_type, size: r.file_size, url: `/api/chat/file?id=${r.id}` }
+    : null;
   return {
     ...base,
     reply_to: r.reply_to || null,
     deleted: 0,
     body: r.body,
     attachment: r.attachment,
-    file: r.file_name ? { name: r.file_name, type: r.file_type, size: r.file_size, url: `/api/chat/file?id=${r.id}` } : null,
+    file: legacyFile,
+    files,
   };
+}
+
+async function loadChatFilesByMessage(supabase, messageIds) {
+  const map = new Map();
+  if (!messageIds.length) return map;
+  const { data, error } = await soft(
+    supabase
+      .from('chat_message_files')
+      .select('id, message_id, name, type, size, sort')
+      .in('message_id', messageIds),
+    'load message files'
+  );
+  if (error || !Array.isArray(data)) return map;
+  for (const f of data) {
+    if (!map.has(f.message_id)) map.set(f.message_id, []);
+    map.get(f.message_id).push(f);
+  }
+  for (const rows of map.values()) rows.sort((a, b) => (a.sort || 0) - (b.sort || 0));
+  return map;
+}
+
+function sendChatFile(res, name, type, data) {
+  const safeType = CHAT_FILE_TYPES.has(String(type || '')) ? type : 'application/octet-stream';
+  res.writeHead(200, {
+    'Content-Type': safeType,
+    'Content-Disposition': `${safeType.startsWith('image/') ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(String(name || 'file'))}`,
+    ...SECURITY_HEADERS,
+    'Content-Security-Policy': "default-src 'none'; sandbox",
+    'Cache-Control': 'private, max-age=3600',
+  });
+  return res.end(Buffer.from(String(data || ''), 'base64'));
 }
 
 async function handleApi(req, res, urlObj) {
@@ -770,6 +831,56 @@ async function handleApi(req, res, urlObj) {
   if (!auth) return sendJson(res, 401, { error: 'Authentication required.' });
   const userId = auth.user.id;
 
+  if (pathname === '/api/achievements' && method === 'GET') {
+    const { data: rows, error } = await supabase
+      .from('user_achievements')
+      .select('achievement_id, unlocked_at')
+      .eq('user_id', userId);
+    if (error) throw error;
+    const unlocked = new Map((rows || []).map((r) => [r.achievement_id, chatTime(r.unlocked_at)]));
+    const items = ACHIEVEMENTS.map((a) => ({
+      ...a,
+      unlocked: unlocked.has(a.id),
+      unlocked_at: unlocked.get(a.id) || null,
+    }));
+    return sendJson(res, 200, { items, unlocked_count: items.filter((i) => i.unlocked).length, total: items.length });
+  }
+
+  if (pathname === '/api/achievements/unlock' && method === 'POST') {
+    const data = await readJsonBody(req);
+    const id = String(data.achievement_id || '').trim();
+    const catalogItem = ACHIEVEMENTS.find((a) => a.id === id);
+    if (!catalogItem) return sendJson(res, 400, { error: 'Unknown achievement.' });
+    let newlyUnlocked = false;
+    let unlockedAt = null;
+    const { data: inserted, error } = await supabase
+      .from('user_achievements')
+      .insert({ user_id: userId, achievement_id: id })
+      .select('unlocked_at')
+      .single();
+    if (error) {
+      if (String(error.code || '') === '23505' || /duplicate key/i.test(String(error.message || ''))) {
+        const { data: existing } = await supabase
+          .from('user_achievements')
+          .select('unlocked_at')
+          .eq('user_id', userId)
+          .eq('achievement_id', id)
+          .maybeSingle();
+        unlockedAt = chatTime(existing?.unlocked_at || null) || null;
+      } else {
+        throw error;
+      }
+    } else {
+      newlyUnlocked = true;
+      unlockedAt = chatTime(inserted?.unlocked_at || new Date().toISOString());
+    }
+    return sendJson(res, 200, {
+      newly_unlocked: newlyUnlocked,
+      unlocked_at: unlockedAt,
+      achievement: { ...catalogItem, unlocked: true, unlocked_at: unlockedAt },
+    });
+  }
+
   if (pathname.startsWith('/api/chat/')) {
     if (auth.user.email === DEMO_EMAIL) {
       return sendJson(res, 403, { error: 'Chat is not available on the demo account.' });
@@ -788,6 +899,175 @@ async function handleApi(req, res, urlObj) {
       if (error) throw error;
       return Boolean(data && data.length);
     };
+
+    const isGroupMember = async (groupId) => {
+      const gid = Number(groupId) || 0;
+      if (!gid) return false;
+      const { data, error } = await supabase
+        .from('chat_group_members')
+        .select('group_id')
+        .eq('group_id', gid)
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (error) throw error;
+      return Boolean(data);
+    };
+
+    const loadGroupMembers = async (groupIds) => {
+      const ids = [...new Set(groupIds)];
+      if (!ids.length) return { byGroup: new Map(), users: new Map(), presence: new Map() };
+      const { data: rows, error } = await supabase
+        .from('chat_group_members')
+        .select('group_id, user_id, joined_at')
+        .in('group_id', ids)
+        .order('joined_at', { ascending: true });
+      if (error) throw error;
+      const userIds = [...new Set((rows || []).map((r) => r.user_id))];
+      const [{ data: users }, { data: pres }] = await Promise.all([
+        userIds.length ? supabase.from('users').select('id, full_name, avatar').in('id', userIds) : Promise.resolve({ data: [] }),
+        userIds.length ? supabase.from('chat_presence').select('user_id, last_seen').in('user_id', userIds) : Promise.resolve({ data: [] }),
+      ]);
+      const usersMap = new Map((users || []).map((u) => [u.id, u]));
+      usersMap.set(userId, { id: userId, full_name: auth.user.full_name, avatar: auth.user.avatar || '' });
+      const presMap = new Map((pres || []).map((p) => [p.user_id, p.last_seen]));
+      const byGroup = new Map();
+      for (const row of rows || []) {
+        if (!byGroup.has(row.group_id)) byGroup.set(row.group_id, []);
+        const u = usersMap.get(row.user_id) || { full_name: 'Member', avatar: '' };
+        byGroup.get(row.group_id).push({
+          id: row.user_id,
+          full_name: u.full_name,
+          avatar: u.avatar,
+          online: isOnline(presMap.get(row.user_id) || null),
+        });
+      }
+      return { byGroup, users: usersMap, presence: presMap };
+    };
+
+    // true when the signed-in user may open/react/edit/unsend/download this message
+    const canOpenMessage = async (msg) => {
+      if (!msg) return false;
+      if (msg.group_id) return isGroupMember(msg.group_id);
+      if (msg.from_id !== userId && msg.to_id !== userId) return false;
+      if (msg.from_id === userId && msg.to_id === userId) return true; // Notes to self
+      const other = msg.from_id === userId ? msg.to_id : msg.from_id;
+      return friendshipAllowed(other);
+    };
+
+    const privateThreadFilter = (other) => (
+      other === userId
+        ? `and(from_id.eq.${userId},to_id.eq.${userId},group_id.eq.0)`
+        : `and(from_id.eq.${userId},to_id.eq.${other},group_id.eq.0),and(from_id.eq.${other},to_id.eq.${userId},group_id.eq.0)`
+    );
+
+    if (pathname === '/api/chat/groups' && method === 'POST') {
+      const data = await readJsonBody(req);
+      const name = String(data.name || '').trim().slice(0, 60);
+      if (!name) return sendJson(res, 400, { error: 'Give the group a name.' });
+      const wanted = [...new Set((Array.isArray(data.member_ids) ? data.member_ids : [])
+        .map(Number)
+        .filter((id) => Number.isInteger(id) && id > 0 && id !== userId))];
+      if (!wanted.length) return sendJson(res, 400, { error: 'Pick at least one friend for the group.' });
+      const allowedIds = [];
+      for (const id of wanted) {
+        if (await friendshipAllowed(id)) allowedIds.push(id);
+      }
+      const { data: targetUsers } = allowedIds.length
+        ? await supabase.from('users').select('id, email').in('id', allowedIds)
+        : { data: [] };
+      const memberIds = (targetUsers || []).filter((u) => u.email !== DEMO_EMAIL).map((u) => u.id);
+      if (!memberIds.length) return sendJson(res, 400, { error: 'You can only add accepted friends to a group.' });
+      const { data: group, error: groupErr } = await supabase
+        .from('chat_groups')
+        .insert({ name, created_by: userId })
+        .select('id, name, created_by')
+        .single();
+      if (groupErr) throw groupErr;
+      const { error: memberErr } = await supabase
+        .from('chat_group_members')
+        .insert([userId, ...memberIds].map((uid) => ({ group_id: group.id, user_id: uid })));
+      if (memberErr) {
+        soft(await supabase.from('chat_groups').delete().eq('id', group.id), 'rollback group');
+        throw memberErr;
+      }
+      return sendJson(res, 201, { id: group.id, group: { id: group.id, name: group.name, created_by: group.created_by, is_group: 1 } });
+    }
+
+    if (pathname === '/api/chat/groups/rename' && method === 'POST') {
+      const data = await readJsonBody(req);
+      const groupId = Number(data.group_id);
+      const name = String(data.name || '').trim().slice(0, 60);
+      if (!name) return sendJson(res, 400, { error: 'Give the group a name.' });
+      if (!(await isGroupMember(groupId))) return sendJson(res, 403, { error: 'You are no longer in this group.' });
+      must(await supabase.from('chat_groups').update({ name, updated_at: new Date().toISOString() }).eq('id', groupId));
+      return sendJson(res, 200, { ok: true, name });
+    }
+
+    if (pathname === '/api/chat/groups/add-members' && method === 'POST') {
+      const data = await readJsonBody(req);
+      const groupId = Number(data.group_id);
+      if (!(await isGroupMember(groupId))) return sendJson(res, 403, { error: 'You are no longer in this group.' });
+      const wanted = [...new Set((Array.isArray(data.member_ids) ? data.member_ids : [])
+        .map(Number)
+        .filter((id) => Number.isInteger(id) && id > 0 && id !== userId))];
+      if (!wanted.length) return sendJson(res, 400, { error: 'Pick at least one friend to add.' });
+      const { data: existingRows } = await supabase.from('chat_group_members').select('user_id').eq('group_id', groupId);
+      const existing = new Set((existingRows || []).map((r) => r.user_id));
+      const added = [];
+      for (const id of wanted) {
+        if (existing.has(id)) continue;
+        if (!(await friendshipAllowed(id))) continue;
+        const { data: target } = await supabase.from('users').select('id, email').eq('id', id).maybeSingle();
+        if (!target || target.email === DEMO_EMAIL) continue;
+        added.push(id);
+      }
+      if (!added.length) return sendJson(res, 400, { error: 'Those friends are already in the group or not accepted friends.' });
+      must(await supabase.from('chat_group_members').insert(added.map((uid) => ({ group_id: groupId, user_id: uid }))));
+      soft(await supabase.from('chat_groups').update({ updated_at: new Date().toISOString() }).eq('id', groupId), 'touch group');
+      return sendJson(res, 200, { ok: true, added: added.length });
+    }
+
+    if (pathname === '/api/chat/groups/remove-member' && method === 'POST') {
+      const data = await readJsonBody(req);
+      const groupId = Number(data.group_id);
+      const targetId = Number(data.user_id);
+      if (!(await isGroupMember(groupId))) return sendJson(res, 403, { error: 'You are no longer in this group.' });
+      const { data: group } = await supabase.from('chat_groups').select('id, created_by').eq('id', groupId).maybeSingle();
+      if (!group) return sendJson(res, 404, { error: 'Group not found.' });
+      if (targetId !== userId && group.created_by !== userId) {
+        return sendJson(res, 403, { error: 'Only the group creator can remove members.' });
+      }
+      if (targetId === group.created_by && targetId !== userId) {
+        return sendJson(res, 400, { error: 'The group creator cannot be removed.' });
+      }
+      must(await supabase.from('chat_group_members').delete().eq('group_id', groupId).eq('user_id', targetId));
+      soft(await supabase.from('chat_group_reads').delete().eq('group_id', groupId).eq('user_id', targetId), 'clear group read');
+      return sendJson(res, 200, { ok: true });
+    }
+
+    if (pathname === '/api/chat/groups/leave' && method === 'POST') {
+      const data = await readJsonBody(req);
+      const groupId = Number(data.group_id);
+      if (!(await isGroupMember(groupId))) return sendJson(res, 404, { error: 'Group not found.' });
+      const { data: group } = await supabase.from('chat_groups').select('id, created_by').eq('id', groupId).maybeSingle();
+      must(await supabase.from('chat_group_members').delete().eq('group_id', groupId).eq('user_id', userId));
+      soft(await supabase.from('chat_group_reads').delete().eq('group_id', groupId).eq('user_id', userId), 'clear group read');
+      const { data: remaining } = await supabase
+        .from('chat_group_members')
+        .select('user_id, joined_at')
+        .eq('group_id', groupId)
+        .order('joined_at', { ascending: true });
+      if (!remaining || !remaining.length) {
+        const { data: msgRows } = await supabase.from('chat_messages').select('id').eq('group_id', groupId);
+        const msgIds = (msgRows || []).map((m) => m.id);
+        if (msgIds.length) soft(await supabase.from('chat_message_files').delete().in('message_id', msgIds), 'clear group files');
+        soft(await supabase.from('chat_messages').delete().eq('group_id', groupId), 'clear group messages');
+        soft(await supabase.from('chat_groups').delete().eq('id', groupId), 'clear group');
+      } else if (group && group.created_by === userId) {
+        soft(await supabase.from('chat_groups').update({ created_by: remaining[0].user_id, updated_at: new Date().toISOString() }).eq('id', groupId), 'transfer group');
+      }
+      return sendJson(res, 200, { ok: true });
+    }
 
 
     if (pathname === '/api/chat/gifs' && method === 'GET') {
@@ -1029,117 +1309,203 @@ async function handleApi(req, res, urlObj) {
     }
 
     if (pathname === '/api/chat/threads' && method === 'GET') {
-      const { data: reqs, error: reqsErr } = await supabase
-        .from('chat_friend_requests')
-        .select('sender_id, receiver_id')
-        .eq('status', 'accepted')
-        .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`);
+      const [{ data: reqs, error: reqsErr }, { data: memRows, error: memErr }] = await Promise.all([
+        supabase
+          .from('chat_friend_requests')
+          .select('sender_id, receiver_id')
+          .eq('status', 'accepted')
+          .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`),
+        supabase.from('chat_group_members').select('group_id').eq('user_id', userId),
+      ]);
       if (reqsErr) throw reqsErr;
+      if (memErr) throw memErr;
 
-      const friendIds = (reqs || []).map((r) => (r.sender_id === userId ? r.receiver_id : r.sender_id));
-      if (!friendIds.length) return sendJson(res, 200, { items: [] });
+      const friendIds = [...new Set((reqs || []).map((r) => (r.sender_id === userId ? r.receiver_id : r.sender_id)))];
+      const groupIds = [...new Set((memRows || []).map((r) => r.group_id))];
 
-      const [{ data: users, error: usersErr }, { data: pres }, { data: msgs, error: msgsErr }] = await Promise.all([
-        supabase.from('users').select('id, full_name, avatar').in('id', friendIds),
-        supabase.from('chat_presence').select('user_id, last_seen').in('user_id', friendIds),
+      const [
+        { data: users, error: usersErr },
+        { data: pres },
+        { data: msgs, error: msgsErr },
+        { data: groups },
+        groupMembers,
+        { data: groupReads },
+        { data: groupMsgs },
+      ] = await Promise.all([
+        friendIds.length ? supabase.from('users').select('id, full_name, avatar').in('id', friendIds) : Promise.resolve({ data: [] }),
+        friendIds.length ? supabase.from('chat_presence').select('user_id, last_seen').in('user_id', friendIds) : Promise.resolve({ data: [] }),
         supabase
           .from('chat_messages')
-          .select('id, from_id, to_id, body, attachment, created_at, deleted, file_name, read_at')
+          .select('id, from_id, to_id, group_id, body, attachment, created_at, deleted, file_name, read_at')
+          .eq('group_id', 0)
           .or(`from_id.eq.${userId},to_id.eq.${userId}`)
           .order('id', { ascending: false })
           .limit(500),
+        groupIds.length ? supabase.from('chat_groups').select('id, name, created_by, created_at').in('id', groupIds) : Promise.resolve({ data: [] }),
+        loadGroupMembers(groupIds),
+        groupIds.length
+          ? supabase.from('chat_group_reads').select('group_id, last_read_id').eq('user_id', userId).in('group_id', groupIds)
+          : Promise.resolve({ data: [] }),
+        groupIds.length
+          ? supabase
+            .from('chat_messages')
+            .select('id, from_id, group_id, body, attachment, created_at, deleted, file_name')
+            .in('group_id', groupIds)
+            .order('id', { ascending: false })
+            .limit(500)
+          : Promise.resolve({ data: [] }),
       ]);
       if (usersErr) throw usersErr;
       if (msgsErr) throw msgsErr;
 
       const uMap = new Map((users || []).map((u) => [u.id, u]));
       const presMap = new Map((pres || []).map((p) => [p.user_id, p.last_seen]));
+      const selfMsgs = (msgs || []).filter((m) => m.from_id === userId && m.to_id === userId);
+      const selfLast = selfMsgs[0] || null;
 
-      const items = friendIds
-        .map((fid) => {
-          const u = uMap.get(fid);
-          if (!u) return null;
-          const threadMsgs = (msgs || []).filter(
-            (m) => (m.from_id === userId && m.to_id === fid) || (m.from_id === fid && m.to_id === userId)
-          );
-          if (!threadMsgs.length) return null;
-          const lastMsg = threadMsgs[0];
-          const unread = threadMsgs.filter((m) => m.from_id === fid && m.to_id === userId && !m.read_at).length;
-          const last_seen = presMap.get(fid) || null;
-          return {
-            id: u.id,
-            full_name: u.full_name,
-            avatar: u.avatar,
-            body: lastMsg.body,
-            attachment: lastMsg.attachment,
-            created_at: chatTime(lastMsg.created_at),
-            from_id: lastMsg.from_id,
-            deleted: lastMsg.deleted,
-            file_name: lastMsg.file_name,
-            online: isOnline(last_seen),
-            unread,
-            _lastId: lastMsg.id,
-          };
-        })
-        .filter(Boolean)
-        .sort((a, b) => b._lastId - a._lastId)
-        .map(({ _lastId, ...rest }) => rest);
+      const items = [];
+      items.push({
+        id: userId,
+        is_self: 1,
+        full_name: 'Notes to self',
+        avatar: auth.user.avatar || '',
+        body: selfLast?.body || '',
+        attachment: selfLast?.attachment || '',
+        created_at: selfLast ? chatTime(selfLast.created_at) : null,
+        from_id: userId,
+        deleted: selfLast?.deleted || 0,
+        file_name: selfLast?.file_name || '',
+        online: 0,
+        unread: 0,
+        _pinned: 1,
+        _lastId: selfLast?.id || 0,
+      });
 
-      return sendJson(res, 200, { items });
+      for (const fid of friendIds) {
+        const u = uMap.get(fid);
+        if (!u) continue;
+        const threadMsgs = (msgs || []).filter(
+          (m) => (m.from_id === userId && m.to_id === fid) || (m.from_id === fid && m.to_id === userId)
+        );
+        if (!threadMsgs.length) continue;
+        const lastMsg = threadMsgs[0];
+        const unread = threadMsgs.filter((m) => m.from_id === fid && m.to_id === userId && !m.read_at).length;
+        const last_seen = presMap.get(fid) || null;
+        items.push({
+          id: u.id,
+          full_name: u.full_name,
+          avatar: u.avatar,
+          body: lastMsg.body,
+          attachment: lastMsg.attachment,
+          created_at: chatTime(lastMsg.created_at),
+          from_id: lastMsg.from_id,
+          deleted: lastMsg.deleted,
+          file_name: lastMsg.file_name,
+          online: isOnline(last_seen),
+          unread,
+          _lastId: lastMsg.id,
+        });
+      }
+
+      const readMap = new Map((groupReads || []).map((r) => [r.group_id, Number(r.last_read_id) || 0]));
+      for (const g of groups || []) {
+        const gMsgs = (groupMsgs || []).filter((m) => m.group_id === g.id);
+        const lastMsg = gMsgs[0] || null;
+        const lastRead = readMap.get(g.id) || 0;
+        const members = groupMembers.byGroup.get(g.id) || [];
+        items.push({
+          id: -g.id,
+          is_group: 1,
+          group_id: g.id,
+          full_name: g.name,
+          avatar: '',
+          body: lastMsg?.body || '',
+          attachment: lastMsg?.attachment || '',
+          created_at: lastMsg ? chatTime(lastMsg.created_at) : chatTime(g.created_at),
+          from_id: lastMsg?.from_id || 0,
+          deleted: lastMsg?.deleted || 0,
+          file_name: lastMsg?.file_name || '',
+          sender_name: lastMsg ? (groupMembers.users.get(lastMsg.from_id)?.full_name || '') : '',
+          online: 0,
+          unread: gMsgs.filter((m) => m.id > lastRead && m.from_id !== userId).length,
+          members: members.map((m) => ({ ...m, is_self: m.id === userId ? 1 : 0 })),
+          member_count: members.length,
+          created_by: g.created_by,
+          _lastId: lastMsg?.id || 0,
+          _createdSort: new Date(g.created_at || 0).getTime() || 0,
+        });
+      }
+
+      items.sort((a, b) => {
+        if (a._pinned || b._pinned) return (b._pinned || 0) - (a._pinned || 0);
+        if (b._lastId !== a._lastId) return b._lastId - a._lastId;
+        return (b._createdSort || 0) - (a._createdSort || 0);
+      });
+      return sendJson(res, 200, { items: items.map(({ _lastId, _pinned, _createdSort, ...rest }) => rest) });
     }
 
     if (pathname === '/api/chat/messages' && method === 'GET') {
-      const other = Number(searchParams.get('with'));
-      if (!(await friendshipAllowed(other))) {
+      const groupParam = Number(searchParams.get('group')) || 0;
+      const other = groupParam ? 0 : Number(searchParams.get('with'));
+      const isSelf = !groupParam && other === userId;
+      const after = Number(searchParams.get('after')) || 0;
+
+      if (groupParam) {
+        if (!(await isGroupMember(groupParam))) {
+          return sendJson(res, 403, { error: 'You are no longer in this group.' });
+        }
+      } else if (isSelf) {
+        // Notes to self is always available.
+      } else if (!(await friendshipAllowed(other))) {
         return sendJson(res, 403, { error: 'Add this person as a friend before chatting.' });
       }
-      const after = Number(searchParams.get('after')) || 0;
-      const { data: partner } = await supabase.from('users').select('id').eq('id', other).maybeSingle();
-      if (!partner) return sendJson(res, 404, { error: 'Account not found.' });
+      if (!groupParam && !isSelf) {
+        const { data: partner } = await supabase.from('users').select('id').eq('id', other).maybeSingle();
+        if (!partner) return sendJson(res, 404, { error: 'Account not found.' });
+      }
 
-      const threadFilter = `and(from_id.eq.${userId},to_id.eq.${other}),and(from_id.eq.${other},to_id.eq.${userId})`;
+      const applyThread = (q) => (groupParam ? q.eq('group_id', groupParam) : q.or(privateThreadFilter(other)));
 
       let [
         { data: newRows, error: newErr },
         { data: recentRows, error: recentErr },
         { data: seenRows },
       ] = await Promise.all([
-        supabase
-          .from('chat_messages')
-          .select('id, from_id, to_id, body, attachment, created_at, edited_at, reply_to, deleted, file_name, file_type, file_size')
-          .gt('id', after)
-          .or(threadFilter)
+        applyThread(
+          supabase
+            .from('chat_messages')
+            .select('id, from_id, to_id, group_id, body, attachment, created_at, edited_at, reply_to, deleted, file_name, file_type, file_size')
+            .gt('id', after)
+        )
           .order('id', { ascending: false })
           .limit(200),
-        supabase
-          .from('chat_messages')
-          .select('id, deleted, body, edited_at')
-          .or(threadFilter)
+        applyThread(supabase.from('chat_messages').select('id, deleted, body, edited_at'))
           .order('id', { ascending: false })
           .limit(30),
-        supabase
-          .from('chat_messages')
-          .select('id')
-          .eq('from_id', userId)
-          .eq('to_id', other)
-          .not('read_at', 'is', null)
-          .order('id', { ascending: false })
-          .limit(1),
+        groupParam || isSelf
+          ? Promise.resolve({ data: [] })
+          : supabase
+            .from('chat_messages')
+            .select('id')
+            .eq('from_id', userId)
+            .eq('to_id', other)
+            .eq('group_id', 0)
+            .not('read_at', 'is', null)
+            .order('id', { ascending: false })
+            .limit(1),
       ]);
 
       if ((newErr && String(newErr.message || '').includes('edited_at')) || (recentErr && String(recentErr.message || '').includes('edited_at'))) {
         const [fbNew, fbRecent] = await Promise.all([
-          supabase
-            .from('chat_messages')
-            .select('id, from_id, to_id, body, attachment, created_at, reply_to, deleted, file_name, file_type, file_size')
-            .gt('id', after)
-            .or(threadFilter)
+          applyThread(
+            supabase
+              .from('chat_messages')
+              .select('id, from_id, to_id, group_id, body, attachment, created_at, reply_to, deleted, file_name, file_type, file_size')
+              .gt('id', after)
+          )
             .order('id', { ascending: false })
             .limit(200),
-          supabase
-            .from('chat_messages')
-            .select('id, deleted, body')
-            .or(threadFilter)
+          applyThread(supabase.from('chat_messages').select('id, deleted, body'))
             .order('id', { ascending: false })
             .limit(30),
         ]);
@@ -1151,14 +1517,22 @@ async function handleApi(req, res, urlObj) {
       if (newErr) throw newErr;
       const orderedNew = (newRows || []).sort((a, b) => a.id - b.id);
       const recent = recentRows || [];
-      let reactions = [];
-      if (recent.length) {
-        const { data: rData } = await supabase
-          .from('chat_reactions')
-          .select('message_id, user_id, emoji')
-          .in('message_id', recent.map((r) => r.id));
-        reactions = rData || [];
-      }
+      const [fileMap, reactionRes, senderRes] = await Promise.all([
+        loadChatFilesByMessage(supabase, orderedNew.map((m) => m.id)),
+        recent.length
+          ? supabase.from('chat_reactions').select('message_id, user_id, emoji').in('message_id', recent.map((r) => r.id))
+          : Promise.resolve({ data: [] }),
+        groupParam
+          ? (() => {
+            const senderIds = [...new Set(orderedNew.map((m) => m.from_id))];
+            return senderIds.length
+              ? supabase.from('users').select('id, full_name, avatar').in('id', senderIds)
+              : Promise.resolve({ data: [] });
+          })()
+          : Promise.resolve({ data: [] }),
+      ]);
+      const reactions = reactionRes.data || [];
+      const senderMap = new Map((senderRes.data || []).map((u) => [u.id, u]));
 
       const updates = recent.map((r) => ({
         id: r.id,
@@ -1168,97 +1542,174 @@ async function handleApi(req, res, urlObj) {
         reactions: reactions.filter((x) => x.message_id === r.id).map((x) => ({ user_id: x.user_id, emoji: x.emoji })),
       }));
 
-      soft(await supabase
-        .from('chat_messages')
-        .update({ read_at: new Date().toISOString() })
-        .eq('from_id', other)
-        .eq('to_id', userId)
-        .is('read_at', null), 'mark as read');
+      let seenUpto = 0;
+      if (groupParam) {
+        const latestId = Math.max(0, recent[0]?.id || 0, ...orderedNew.map((m) => m.id));
+        if (latestId) {
+          soft(await supabase
+            .from('chat_group_reads')
+            .upsert({ group_id: groupParam, user_id: userId, last_read_id: latestId }, { onConflict: 'group_id,user_id' }), 'mark group read');
+        }
+      } else if (!isSelf) {
+        soft(await supabase
+          .from('chat_messages')
+          .update({ read_at: new Date().toISOString() })
+          .eq('from_id', other)
+          .eq('to_id', userId)
+          .eq('group_id', 0)
+          .is('read_at', null), 'mark as read');
+        seenUpto = (seenRows && seenRows[0]?.id) || 0;
+      }
 
-      const seenUpto = (seenRows && seenRows[0]?.id) || 0;
-      return sendJson(res, 200, { items: orderedNew.map(chatEntry), updates, seen_upto: seenUpto });
+      const items = orderedNew.map((m) => {
+        const sender = groupParam
+          ? (m.from_id === userId
+            ? { full_name: auth.user.full_name, avatar: auth.user.avatar || '' }
+            : senderMap.get(m.from_id) || { full_name: 'Member', avatar: '' })
+          : null;
+        return chatEntry(m, fileMap.get(m.id) || [], sender);
+      });
+      return sendJson(res, 200, { items, updates, seen_upto: seenUpto });
     }
 
     if (pathname === '/api/chat/messages' && method === 'POST') {
       const data = await readJsonBody(req);
-      const to = Number(data.to);
-      // These three checks do not depend on each other, so they run together to save time
+      const groupId = Number(data.group_id) || 0;
+      const to = groupId ? 0 : Number(data.to);
+      const isSelf = !groupId && to === userId;
+
+      if (groupId) {
+        if (!(await isGroupMember(groupId))) {
+          return sendJson(res, 403, { error: 'You are no longer in this group.' });
+        }
+      } else if (isSelf) {
+        // Notes to self is always available.
+      } else if (!(await friendshipAllowed(to))) {
+        return sendJson(res, 403, { error: 'You can only message accepted friends.' });
+      }
+
       const oneMinAgo = new Date(Date.now() - 60 * 1000).toISOString();
-      const [allowed, { data: target }, { count: minCount }] = await Promise.all([
-        friendshipAllowed(to),
-        supabase.from('users').select('id, email').eq('id', to).maybeSingle(),
+      const [{ data: targetUser }, { count: minCount }] = await Promise.all([
+        groupId || isSelf ? Promise.resolve({ data: null }) : supabase.from('users').select('id, email').eq('id', to).maybeSingle(),
         supabase
           .from('chat_messages')
           .select('id', { count: 'exact', head: true })
           .eq('from_id', userId)
           .gt('created_at', oneMinAgo),
       ]);
-      if (!allowed) {
-        return sendJson(res, 403, { error: 'You can only message accepted friends.' });
+      if (!groupId && !isSelf) {
+        if (!targetUser || targetUser.id === userId || targetUser.email === DEMO_EMAIL) {
+          return sendJson(res, 400, { error: 'Choose another account to message.' });
+        }
       }
+
       const text = String(data.body || '').trim().slice(0, CHAT_MAX_LENGTH);
       const attachment = cleanChatAttachment(data.attachment);
-      const file = cleanChatFile(data.file);
-      if (data.file && !file) return sendJson(res, 400, { error: 'That file type or size is not allowed (max 1 MB).' });
-      if (!text && !attachment && !file) return sendJson(res, 400, { error: 'Write something or attach a record.' });
-
-      if (!target || target.id === userId || target.email === DEMO_EMAIL) {
-        return sendJson(res, 400, { error: 'Choose another account to message.' });
+      let rawFiles = [];
+      if (Array.isArray(data.files) && data.files.length) rawFiles = data.files;
+      else if (data.file) rawFiles = [data.file];
+      if (rawFiles.length > CHAT_MAX_FILES) {
+        return sendJson(res, 400, { error: `You can attach up to ${CHAT_MAX_FILES} files at once.` });
+      }
+      const files = [];
+      for (const raw of rawFiles) {
+        const clean = cleanChatFile(raw);
+        if (!clean) return sendJson(res, 400, { error: 'That file type or size is not allowed (max 1 MB).' });
+        files.push(clean);
+      }
+      if (!text && !attachment && !files.length) {
+        return sendJson(res, 400, { error: 'Write something or attach a record.' });
       }
 
       if ((minCount || 0) >= 30) {
         return sendJson(res, 429, { error: 'You are sending too fast. Wait a moment.' });
       }
 
-      if (file) {
+      if (files.length) {
         const tenMinAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-        const [{ count: fileCount }, { data: sizeRows }] = await Promise.all([
-          supabase
-            .from('chat_messages')
+        const { data: recentOwn } = await supabase
+          .from('chat_messages')
+          .select('id')
+          .eq('from_id', userId)
+          .gt('created_at', tenMinAgo);
+        const recentIds = (recentOwn || []).map((r) => r.id);
+        const { count: fileCount } = recentIds.length
+          ? await supabase
+            .from('chat_message_files')
             .select('id', { count: 'exact', head: true })
-            .eq('from_id', userId)
-            .neq('file_name', '')
-            .gt('created_at', tenMinAgo),
-          supabase.from('chat_messages').select('file_size').eq('from_id', userId).neq('file_name', ''),
-        ]);
-        if ((fileCount || 0) >= 10) {
+            .in('message_id', recentIds)
+          : { count: 0 };
+        if ((fileCount || 0) + files.length > 10) {
           return sendJson(res, 429, { error: 'Too many files in a short time. Try again in a few minutes.' });
         }
-        const storedBytes = (sizeRows || []).reduce((sum, r) => sum + num(r.file_size), 0);
-        if (storedBytes + file.size > 50000000) {
+
+        const { data: ownMsgs } = await supabase
+          .from('chat_messages')
+          .select('id, file_size')
+          .eq('from_id', userId)
+          .order('id', { ascending: false })
+          .limit(2000);
+        const ownIds = (ownMsgs || []).map((r) => r.id);
+        let storedBytes = 0;
+        const withFiles = new Set();
+        for (let i = 0; i < ownIds.length; i += 100) {
+          const { data: sizeRows } = await supabase
+            .from('chat_message_files')
+            .select('message_id, size')
+            .in('message_id', ownIds.slice(i, i + 100));
+          for (const row of sizeRows || []) {
+            withFiles.add(row.message_id);
+            storedBytes += num(row.size);
+          }
+        }
+        for (const row of ownMsgs || []) {
+          if (!withFiles.has(row.id)) storedBytes += num(row.file_size);
+        }
+        const incomingBytes = files.reduce((sum, f) => sum + f.size, 0);
+        if (storedBytes + incomingBytes > 50000000) {
           return sendJson(res, 400, { error: 'File storage is full. Unsend some files first.' });
         }
       }
 
       let replyTo = null;
       if (Number(data.reply_to)) {
-        const threadFilter = `and(from_id.eq.${userId},to_id.eq.${to}),and(from_id.eq.${to},to_id.eq.${userId})`;
-        const { data: quoted } = await supabase
-          .from('chat_messages')
-          .select('id')
-          .eq('id', Number(data.reply_to))
-          .or(threadFilter)
-          .maybeSingle();
+        let q = supabase.from('chat_messages').select('id').eq('id', Number(data.reply_to));
+        q = groupId ? q.eq('group_id', groupId) : q.or(privateThreadFilter(to));
+        const { data: quoted } = await q.maybeSingle();
         replyTo = quoted ? quoted.id : null;
       }
 
+      const first = files[0] || null;
       const { data: inserted, error } = await supabase
         .from('chat_messages')
         .insert({
           from_id: userId,
           to_id: to,
+          group_id: groupId,
           body: text,
           attachment,
           reply_to: replyTo,
-          file_name: file ? file.name : '',
-          file_type: file ? file.type : '',
-          file_size: file ? file.size : 0,
-          file_data: file ? file.data : '',
+          file_name: first ? first.name : '',
+          file_type: first ? first.type : '',
+          file_size: first ? first.size : 0,
+          file_data: '',
         })
         .select('id')
         .single();
 
       if (error) throw error;
+      if (files.length) {
+        const { error: filesErr } = await supabase.from('chat_message_files').insert(
+          files.map((f, i) => ({ message_id: inserted.id, name: f.name, type: f.type, size: f.size, data: f.data, sort: i }))
+        );
+        if (filesErr) {
+          soft(await supabase.from('chat_messages').delete().eq('id', inserted.id), 'rollback message');
+          throw filesErr;
+        }
+      }
+      if (groupId) {
+        soft(await supabase.from('chat_groups').update({ updated_at: new Date().toISOString() }).eq('id', groupId), 'touch group');
+      }
       return sendJson(res, 201, { id: inserted.id });
     }
 
@@ -1274,15 +1725,15 @@ async function handleApi(req, res, urlObj) {
 
       const { data: row, error: fetchErr } = await supabase
         .from('chat_messages')
-        .select('id, from_id, to_id, body, deleted')
+        .select('id, from_id, to_id, group_id, body, deleted')
         .eq('id', id)
         .maybeSingle();
       if (fetchErr) throw fetchErr;
       if (!row) return sendJson(res, 404, { error: 'Message not found.' });
       if (row.from_id !== userId) return sendJson(res, 403, { error: 'You can only edit your own messages.' });
       if (row.deleted) return sendJson(res, 400, { error: 'Removed messages cannot be edited.' });
-      if (!(await friendshipAllowed(row.to_id))) {
-        return sendJson(res, 403, { error: 'You are no longer friends with this person.' });
+      if (!(await canOpenMessage(row))) {
+        return sendJson(res, 403, { error: row.group_id ? 'You are no longer in this group.' : 'You are no longer friends with this person.' });
       }
 
       if (row.body === text) {
@@ -1315,48 +1766,53 @@ async function handleApi(req, res, urlObj) {
     }
 
     if (pathname === '/api/chat/file' && method === 'GET') {
+      const fileId = Number(searchParams.get('f'));
+      if (fileId) {
+        const { data: frow } = await supabase
+          .from('chat_message_files')
+          .select('message_id, name, type, data')
+          .eq('id', fileId)
+          .maybeSingle();
+        if (!frow) return sendJson(res, 404, { error: 'File not found.' });
+        const { data: msg } = await supabase
+          .from('chat_messages')
+          .select('id, from_id, to_id, group_id, deleted')
+          .eq('id', frow.message_id)
+          .maybeSingle();
+        if (!msg || msg.deleted || !(await canOpenMessage(msg))) {
+          return sendJson(res, 404, { error: 'File not found.' });
+        }
+        return sendChatFile(res, frow.name, frow.type, frow.data);
+      }
+
       const id = Number(searchParams.get('id'));
       const { data: row } = await supabase
         .from('chat_messages')
-        .select('from_id, to_id, deleted, file_name, file_type, file_data')
+        .select('id, from_id, to_id, group_id, deleted, file_name, file_type, file_data')
         .eq('id', id)
         .maybeSingle();
 
-      if (!row || row.deleted || !row.file_name || (row.from_id !== userId && row.to_id !== userId)) {
+      if (!row || row.deleted || !row.file_name || !(await canOpenMessage(row))) {
         return sendJson(res, 404, { error: 'File not found.' });
       }
-      if (!(await friendshipAllowed(row.from_id === userId ? row.to_id : row.from_id))) {
-        return sendJson(res, 403, { error: 'You are no longer friends with this person.' });
-      }
-
-      res.writeHead(200, {
-        'Content-Type': row.file_type,
-        'Content-Disposition': `${row.file_type.startsWith('image/') ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(row.file_name)}`,
-        ...SECURITY_HEADERS,
-        'Content-Security-Policy': "default-src 'none'; sandbox",
-        'Cache-Control': 'private, max-age=3600',
-      });
-      return res.end(Buffer.from(row.file_data, 'base64'));
+      if (!row.file_data) return sendJson(res, 404, { error: 'File not found.' });
+      return sendChatFile(res, row.file_name, row.file_type, row.file_data);
     }
 
     if (pathname === '/api/chat/react' && method === 'POST') {
       const data = await readJsonBody(req);
       const id = Number(data.id);
-      const { data: message } = await supabase.from('chat_messages').select('from_id, to_id').eq('id', id).maybeSingle();
-      if (!message || !(await friendshipAllowed(message.from_id === userId ? message.to_id : message.from_id))) {
-        return sendJson(res, 403, { error: 'You are no longer friends with this person.' });
+      const { data: message } = await supabase
+        .from('chat_messages')
+        .select('id, from_id, to_id, group_id, deleted')
+        .eq('id', id)
+        .maybeSingle();
+      if (!message || message.deleted) return sendJson(res, 404, { error: 'Entry not found.' });
+      if (!(await canOpenMessage(message))) {
+        return sendJson(res, 403, { error: message.group_id ? 'You are no longer in this group.' : 'You are no longer friends with this person.' });
       }
       const emoji = cleanReaction(data.emoji);
       if (!emoji) return sendJson(res, 400, { error: 'Choose a valid emoji reaction.' });
-
-      const { data: entry } = await supabase
-        .from('chat_messages')
-        .select('id')
-        .eq('id', id)
-        .eq('deleted', 0)
-        .or(`from_id.eq.${userId},to_id.eq.${userId}`)
-        .maybeSingle();
-      if (!entry) return sendJson(res, 404, { error: 'Entry not found.' });
 
       const { data: current } = await supabase
         .from('chat_reactions')
@@ -1376,9 +1832,13 @@ async function handleApi(req, res, urlObj) {
     if (pathname === '/api/chat/delete' && method === 'POST') {
       const data = await readJsonBody(req);
       const id = Number(data.id);
-      const { data: message } = await supabase.from('chat_messages').select('from_id, to_id').eq('id', id).maybeSingle();
-      if (!message || !(await friendshipAllowed(message.from_id === userId ? message.to_id : message.from_id))) {
-        return sendJson(res, 403, { error: 'You are no longer friends with this person.' });
+      const { data: message } = await supabase
+        .from('chat_messages')
+        .select('id, from_id, to_id, group_id')
+        .eq('id', id)
+        .maybeSingle();
+      if (!message || !(await canOpenMessage(message))) {
+        return sendJson(res, 403, { error: message?.group_id ? 'You are no longer in this group.' : 'You are no longer friends with this person.' });
       }
 
       const { data: done, error: doneErr } = await supabase
@@ -1390,6 +1850,7 @@ async function handleApi(req, res, urlObj) {
 
       if (doneErr) throw doneErr;
       if (!done || !done.length) return sendJson(res, 404, { error: 'Entry not found.' });
+      soft(await supabase.from('chat_message_files').delete().eq('message_id', id), 'clear files');
       soft(await supabase.from('chat_reactions').delete().eq('message_id', id), 'clear reactions');
       return sendJson(res, 200, { ok: true });
     }

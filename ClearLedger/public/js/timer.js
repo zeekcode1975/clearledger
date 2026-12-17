@@ -3,10 +3,14 @@
 // Sessions are saved through /api/timer/*, which identifies the user from cl_session.
 // Elapsed time comes from timestamps (not tick counts), so background tabs never drift.
 // ============================================================================
+import { animate } from 'motion';
 import { apiRequest, escapeHtml } from './api.js';
 import { confirmDialog } from './dialog.js';
 import { setBusy } from './busy.js';
 import { AppLoader } from './loader.js';
+import { SPRING } from './reflect/nav.js';
+
+const prefersReduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const PRESETS = [5, 15, 25, 45, 60];
 const RING_R = 108;
@@ -748,9 +752,17 @@ function renderControls() {
     spin.setAttribute('aria-hidden', 'true');
     main.replaceChildren(spin, 'Loading…');
     main.dataset.clBusy = '1';
+    delete main.dataset.rfLabel;
   } else {
     delete main.dataset.clBusy;
-    main.textContent = !r ? 'Start' : r.resumed_at ? 'Pause' : 'Resume';
+    const label = !r ? 'Start' : r.resumed_at ? 'Pause' : 'Resume';
+    if (main.dataset.rfLabel !== label) {
+      const hadLabel = Boolean(main.dataset.rfLabel);
+      main.dataset.rfLabel = label;
+      main.textContent = label;
+      // Start/Pause/Resume morph: a quick spring press so the state change feels physical.
+      if (hadLabel && !prefersReduced()) animate(main, { scale: [0.94, 1] }, SPRING);
+    }
   }
   main.disabled = ui.busy || !ui.loaded;
   c.querySelector('[data-action="complete"]').disabled = ui.busy || !ui.loaded || !r;
@@ -795,7 +807,15 @@ function renderRing() {
   readoutEl.textContent = clock(shown);
   progressEl.setAttribute('stroke-dashoffset', String(RING_C * (1 - progress)));
   stateEl.textContent = !r ? 'Ready' : r.resumed_at ? 'Running' : 'Paused';
-  ring.classList.toggle('is-running', Boolean(r && r.resumed_at));
+  const running = Boolean(r && r.resumed_at);
+  const wasRunning = ring.classList.contains('is-running');
+  ring.classList.toggle('is-running', running);
+  if (!wasLoading && wasRunning !== running && !prefersReduced()) {
+    const center = c.querySelector('.timer-ring-center');
+    if (center) {
+      animate(center, running ? { scale: [0.96, 1] } : { scale: [1.02, 1] }, SPRING);
+    }
+  }
 }
 
 function renderLaps() {

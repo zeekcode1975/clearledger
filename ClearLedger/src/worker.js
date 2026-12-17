@@ -2,6 +2,7 @@
 // ClearLedger — Cloudflare Worker Backend (D1 Database + Web Crypto)
 // ============================================================================
 import { generateFinancialWorkbook } from './xlsx-worker.js';
+import { ACHIEVEMENTS, ACHIEVEMENT_IDS } from './achievements.js';
 
 // ============================================================================
 // 1. CONSTANTS & D1 DATABASE ADAPTER
@@ -521,7 +522,8 @@ async function buildDashboardData(db, userId, selectedMonth) {
 const CHAT_TABLE_SQL = `CREATE TABLE IF NOT EXISTS chat_messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   from_id INTEGER NOT NULL,
-  to_id INTEGER NOT NULL,
+  to_id INTEGER NOT NULL DEFAULT 0,
+  group_id INTEGER NOT NULL DEFAULT 0,
   body TEXT NOT NULL DEFAULT '',
   attachment TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -542,8 +544,10 @@ const CHAT_NEW_COLUMNS = {
   file_size: 'INTEGER NOT NULL DEFAULT 0',
   file_data: "TEXT NOT NULL DEFAULT ''",
   edited_at: 'TEXT',
+  group_id: 'INTEGER NOT NULL DEFAULT 0',
 };
 const CHAT_MAX_LENGTH = 1000;
+const CHAT_MAX_FILES = 8;
 const CHAT_FILE_MAX_BYTES = 1000000; // 1 MB per file (stored in the database)
 const CHAT_REACTIONS = new Set(['✓', '★', '❗', '❤️', '😂', '👍']);
 const EMOJI_REACTION_RE = /^(?:\p{Emoji}|\uFE0F|\u200D|\u20E3)+$/u;
@@ -565,7 +569,7 @@ const CHAT_FILE_TYPES = new Set([
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ]);
-const CHAT_COLUMNS = 'id, from_id, to_id, body, attachment, created_at, edited_at, reply_to, deleted, file_name, file_type, file_size';
+const CHAT_COLUMNS = 'id, from_id, to_id, group_id, body, attachment, created_at, edited_at, reply_to, deleted, file_name, file_type, file_size';
 
 // Never trust the browser: keep only 4 short text fields of an attached record
 function cleanChatAttachment(a) {
@@ -587,10 +591,22 @@ function cleanChatAttachment(a) {
     const title = String(a.title ?? 'GIF').slice(0, 80);
     return JSON.stringify({ kind: 'gif', url, preview, title });
   }
+  if (a.kind === 'achievement') {
+    const id = String(a.id ?? '').trim();
+    return ACHIEVEMENT_IDS.has(id) ? JSON.stringify({ kind: 'achievement', id }) : '';
+  }
   const kind = a.kind === 'salary' ? 'salary' : a.kind === 'expense' ? 'expense' : null;
   if (!kind) return '';
   const text = (v) => String(v ?? '').slice(0, 80);
-  return JSON.stringify({ kind, title: text(a.title), date: text(a.date), amount: text(a.amount) });
+  const out = { kind, title: text(a.title), date: text(a.date), amount: text(a.amount) };
+  // Optional payroll-card details (older clients omit them; the card falls back gracefully).
+  for (const key of ['period', 'frequency', 'employer', 'status']) {
+    const v = text(a[key]).trim();
+    if (v) out[key] = v;
+  }
+  const entries = Math.floor(Number(a.entries));
+  if (Number.isFinite(entries) && entries > 0 && entries < 1000) out.entries = entries;
+  return JSON.stringify(out);
 }
 
 // Validate an uploaded file: allowed type, base64 only, max 1 MB
@@ -606,13 +622,42 @@ function cleanChatFile(f) {
 }
 
 // What the browser receives for one entry (removed entries are blanked, file bytes are never listed)
-function chatEntry(r) {
-  const base = { id: r.id, from_id: r.from_id, to_id: r.to_id, created_at: r.created_at, edited_at: r.edited_at || null };
-  if (r.deleted) return { ...base, reply_to: null, deleted: 1, body: '', attachment: '', file: null };
+function chatEntry(r, fileRows = [], sender = null) {
+  const base = {
+    id: r.id, from_id: r.from_id, to_id: r.to_id, group_id: Number(r.group_id) || 0,
+    created_at: r.created_at, edited_at: r.edited_at || null,
+  };
+  if (sender) {
+    base.sender_name = sender.full_name || '';
+    base.sender_avatar = sender.avatar || '';
+  }
+  if (r.deleted) return { ...base, reply_to: null, deleted: 1, body: '', attachment: '', file: null, files: [] };
+  const files = (fileRows || []).map((f) => ({
+    id: f.id, name: f.name, type: f.type, size: f.size, url: `/api/chat/file?f=${f.id}`,
+  }));
+  const legacyFile = !files.length && r.file_name
+    ? { name: r.file_name, type: r.file_type, size: r.file_size, url: `/api/chat/file?id=${r.id}` }
+    : null;
   return {
     ...base, reply_to: r.reply_to || null, deleted: 0, body: r.body, attachment: r.attachment,
-    file: r.file_name ? { name: r.file_name, type: r.file_type, size: r.file_size, url: `/api/chat/file?id=${r.id}` } : null,
+    file: legacyFile, files,
   };
+}
+
+async function loadChatFiles(db, messageIds) {
+  const map = new Map();
+  const ids = [...new Set(messageIds)].filter((id) => Number.isInteger(id) && id > 0);
+  for (let i = 0; i < ids.length; i += 100) {
+    const chunk = ids.slice(i, i + 100);
+    const rows = await db.prepare(
+      `SELECT id, message_id, name, type, size, sort FROM chat_message_files WHERE message_id IN (${chunk.map(() => '?').join(',')}) ORDER BY sort, id`
+    ).all(...chunk);
+    for (const f of rows) {
+      if (!map.has(f.message_id)) map.set(f.message_id, []);
+      map.get(f.message_id).push(f);
+    }
+  }
+  return map;
 }
 
 let chatTableReady = false;
@@ -624,6 +669,9 @@ async function ensureChatTable(db) {
   for (const [name, type] of Object.entries(CHAT_NEW_COLUMNS)) {
     if (!have.includes(name)) await db.prepare(`ALTER TABLE chat_messages ADD COLUMN ${name} ${type}`).run();
   }
+  try {
+    await db.prepare('CREATE INDEX IF NOT EXISTS idx_chat_messages_group ON chat_messages (group_id, id)').run();
+  } catch { /* older SQLite builds may reject indexes on missing tables until created above */ }
   chatTableReady = true;
 }
 
@@ -638,7 +686,43 @@ const CHAT_SOCIAL_SQL = [
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(sender_id, receiver_id), CHECK(sender_id != receiver_id)
   )`,
-  `CREATE TABLE IF NOT EXISTS chat_presence (user_id INTEGER PRIMARY KEY, last_seen TEXT NOT NULL DEFAULT (datetime('now')))`
+  `CREATE TABLE IF NOT EXISTS chat_presence (user_id INTEGER PRIMARY KEY, last_seen TEXT NOT NULL DEFAULT (datetime('now')))`,
+  `CREATE TABLE IF NOT EXISTS chat_message_files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    message_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    size INTEGER NOT NULL DEFAULT 0,
+    data TEXT NOT NULL DEFAULT '',
+    sort INTEGER NOT NULL DEFAULT 0
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_chat_message_files_msg ON chat_message_files (message_id, sort)`,
+  `CREATE TABLE IF NOT EXISTS chat_groups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    created_by INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
+  `CREATE TABLE IF NOT EXISTS chat_group_members (
+    group_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    joined_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (group_id, user_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_chat_group_members_user ON chat_group_members (user_id)`,
+  `CREATE TABLE IF NOT EXISTS chat_group_reads (
+    group_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    last_read_id INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (group_id, user_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS user_achievements (
+    user_id INTEGER NOT NULL,
+    achievement_id TEXT NOT NULL,
+    unlocked_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, achievement_id)
+  )`,
 ];
 let chatSocialReady = false;
 async function ensureChatSocialTables(db) {
@@ -817,6 +901,39 @@ async function handleApi(req, urlObj, db, env) {
   if (!auth) return sendJson(401, { error: 'Authentication required.' });
   const userId = auth.user.id;
 
+  // Achievements (games hub badges, profile badges, chat shares)
+  if (pathname === '/api/achievements' && method === 'GET') {
+    await ensureChatSocialTables(db);
+    const rows = await db.prepare('SELECT achievement_id, unlocked_at FROM user_achievements WHERE user_id = ?').all(userId);
+    const unlocked = new Map(rows.map((r) => [r.achievement_id, r.unlocked_at]));
+    const items = ACHIEVEMENTS.map((a) => ({ ...a, unlocked: unlocked.has(a.id), unlocked_at: unlocked.get(a.id) || null }));
+    return sendJson(200, { items, unlocked_count: items.filter((i) => i.unlocked).length, total: items.length });
+  }
+
+  if (pathname === '/api/achievements/unlock' && method === 'POST') {
+    await ensureChatSocialTables(db);
+    const body = await readJsonBody(req);
+    const id = String(body.achievement_id || '').trim();
+    const catalogItem = ACHIEVEMENTS.find((a) => a.id === id);
+    if (!catalogItem) return sendJson(400, { error: 'Unknown achievement.' });
+    const existing = await db.prepare('SELECT unlocked_at FROM user_achievements WHERE user_id = ? AND achievement_id = ?').get(userId, id);
+    let newlyUnlocked = false;
+    let unlockedAt = existing ? existing.unlocked_at : null;
+    if (!existing) {
+      const inserted = await db.prepare('INSERT OR IGNORE INTO user_achievements (user_id, achievement_id) VALUES (?, ?)').run(userId, id);
+      if (inserted.changes) {
+        newlyUnlocked = true;
+        const row = await db.prepare('SELECT unlocked_at FROM user_achievements WHERE user_id = ? AND achievement_id = ?').get(userId, id);
+        unlockedAt = row ? row.unlocked_at : null;
+      }
+    }
+    return sendJson(200, {
+      newly_unlocked: newlyUnlocked,
+      unlocked_at: unlockedAt,
+      achievement: { ...catalogItem, unlocked: true, unlocked_at: unlockedAt },
+    });
+  }
+
   // Profile & Settings
   if (pathname === '/api/profile' && method === 'PUT') {
     const body = await readJsonBody(req);
@@ -918,7 +1035,122 @@ async function handleApi(req, urlObj, db, env) {
     }
     await ensureChatTable(db);
     await ensureChatSocialTables(db);
-    const THREAD = '((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?))';
+    const PRIVATE_THREAD = '(group_id = 0 AND ((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)))';
+
+    const friendshipAllowed = async (otherId) => Boolean(await db.prepare(
+      "SELECT id FROM chat_friend_requests WHERE status = 'accepted' AND ((sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)) LIMIT 1"
+    ).get(userId, otherId, otherId, userId));
+
+    const isGroupMember = async (groupId) => {
+      const gid = Number(groupId) || 0;
+      if (!gid) return false;
+      return Boolean(await db.prepare('SELECT group_id FROM chat_group_members WHERE group_id = ? AND user_id = ?').get(gid, userId));
+    };
+
+    // true when the signed-in user may open/react/edit/unsend/download this message
+    const canOpenMessage = async (msg) => {
+      if (!msg) return false;
+      if (msg.group_id) return isGroupMember(msg.group_id);
+      if (msg.from_id !== userId && msg.to_id !== userId) return false;
+      if (msg.from_id === userId && msg.to_id === userId) return true; // Notes to self
+      return friendshipAllowed(msg.from_id === userId ? msg.to_id : msg.from_id);
+    };
+
+    // Group chats -----------------------------------------------------------------
+    if (pathname === '/api/chat/groups' && method === 'POST') {
+      const data = await readJsonBody(req);
+      const name = String(data.name || '').trim().slice(0, 60);
+      if (!name) return sendJson(400, { error: 'Give the group a name.' });
+      const wanted = [...new Set((Array.isArray(data.member_ids) ? data.member_ids : [])
+        .map(Number)
+        .filter((id) => Number.isInteger(id) && id > 0 && id !== userId))];
+      if (!wanted.length) return sendJson(400, { error: 'Pick at least one friend for the group.' });
+      const memberIds = [];
+      for (const id of wanted) {
+        if (!(await friendshipAllowed(id))) continue;
+        const target = await db.prepare('SELECT id, email FROM users WHERE id = ?').get(id);
+        if (!target || target.email === DEMO_EMAIL) continue;
+        memberIds.push(id);
+      }
+      if (!memberIds.length) return sendJson(400, { error: 'You can only add accepted friends to a group.' });
+      const inserted = await db.prepare("INSERT INTO chat_groups (name, created_by) VALUES (?, ?)").run(name, userId);
+      const groupId = Number(inserted.lastInsertRowid);
+      for (const uid of [userId, ...memberIds]) {
+        await db.prepare('INSERT OR IGNORE INTO chat_group_members (group_id, user_id) VALUES (?, ?)').run(groupId, uid);
+      }
+      return sendJson(201, { id: groupId, group: { id: groupId, name, created_by: userId, is_group: 1 } });
+    }
+
+    if (pathname === '/api/chat/groups/rename' && method === 'POST') {
+      const data = await readJsonBody(req);
+      const groupId = Number(data.group_id);
+      const name = String(data.name || '').trim().slice(0, 60);
+      if (!name) return sendJson(400, { error: 'Give the group a name.' });
+      if (!(await isGroupMember(groupId))) return sendJson(403, { error: 'You are no longer in this group.' });
+      await db.prepare("UPDATE chat_groups SET name = ?, updated_at = datetime('now') WHERE id = ?").run(name, groupId);
+      return sendJson(200, { ok: true, name });
+    }
+
+    if (pathname === '/api/chat/groups/add-members' && method === 'POST') {
+      const data = await readJsonBody(req);
+      const groupId = Number(data.group_id);
+      if (!(await isGroupMember(groupId))) return sendJson(403, { error: 'You are no longer in this group.' });
+      const wanted = [...new Set((Array.isArray(data.member_ids) ? data.member_ids : [])
+        .map(Number)
+        .filter((id) => Number.isInteger(id) && id > 0 && id !== userId))];
+      if (!wanted.length) return sendJson(400, { error: 'Pick at least one friend to add.' });
+      const existing = new Set((await db.prepare('SELECT user_id FROM chat_group_members WHERE group_id = ?').all(groupId)).map((r) => r.user_id));
+      let added = 0;
+      for (const id of wanted) {
+        if (existing.has(id)) continue;
+        if (!(await friendshipAllowed(id))) continue;
+        const target = await db.prepare('SELECT id, email FROM users WHERE id = ?').get(id);
+        if (!target || target.email === DEMO_EMAIL) continue;
+        await db.prepare('INSERT OR IGNORE INTO chat_group_members (group_id, user_id) VALUES (?, ?)').run(groupId, id);
+        added += 1;
+      }
+      if (!added) return sendJson(400, { error: 'Those friends are already in the group or not accepted friends.' });
+      await db.prepare("UPDATE chat_groups SET updated_at = datetime('now') WHERE id = ?").run(groupId);
+      return sendJson(200, { ok: true, added });
+    }
+
+    if (pathname === '/api/chat/groups/remove-member' && method === 'POST') {
+      const data = await readJsonBody(req);
+      const groupId = Number(data.group_id);
+      const targetId = Number(data.user_id);
+      if (!(await isGroupMember(groupId))) return sendJson(403, { error: 'You are no longer in this group.' });
+      const group = await db.prepare('SELECT id, created_by FROM chat_groups WHERE id = ?').get(groupId);
+      if (!group) return sendJson(404, { error: 'Group not found.' });
+      if (targetId !== userId && group.created_by !== userId) {
+        return sendJson(403, { error: 'Only the group creator can remove members.' });
+      }
+      if (targetId === group.created_by && targetId !== userId) {
+        return sendJson(400, { error: 'The group creator cannot be removed.' });
+      }
+      await db.prepare('DELETE FROM chat_group_members WHERE group_id = ? AND user_id = ?').run(groupId, targetId);
+      await db.prepare('DELETE FROM chat_group_reads WHERE group_id = ? AND user_id = ?').run(groupId, targetId);
+      return sendJson(200, { ok: true });
+    }
+
+    if (pathname === '/api/chat/groups/leave' && method === 'POST') {
+      const data = await readJsonBody(req);
+      const groupId = Number(data.group_id);
+      if (!(await isGroupMember(groupId))) return sendJson(404, { error: 'Group not found.' });
+      const group = await db.prepare('SELECT id, created_by FROM chat_groups WHERE id = ?').get(groupId);
+      await db.prepare('DELETE FROM chat_group_members WHERE group_id = ? AND user_id = ?').run(groupId, userId);
+      await db.prepare('DELETE FROM chat_group_reads WHERE group_id = ? AND user_id = ?').run(groupId, userId);
+      const remaining = await db.prepare('SELECT user_id FROM chat_group_members WHERE group_id = ? ORDER BY joined_at, user_id').all(groupId);
+      if (!remaining.length) {
+        await db.prepare('DELETE FROM chat_message_files WHERE message_id IN (SELECT id FROM chat_messages WHERE group_id = ?)').run(groupId);
+        await db.prepare('DELETE FROM chat_reactions WHERE message_id IN (SELECT id FROM chat_messages WHERE group_id = ?)').run(groupId);
+        await db.prepare('DELETE FROM chat_messages WHERE group_id = ?').run(groupId);
+        await db.prepare('DELETE FROM chat_group_reads WHERE group_id = ?').run(groupId);
+        await db.prepare('DELETE FROM chat_groups WHERE id = ?').run(groupId);
+      } else if (group && group.created_by === userId) {
+        await db.prepare("UPDATE chat_groups SET created_by = ?, updated_at = datetime('now') WHERE id = ?").run(remaining[0].user_id, groupId);
+      }
+      return sendJson(200, { ok: true });
+    }
 
     // Friends, friend requests, and online presence.
 
@@ -1032,34 +1264,104 @@ async function handleApi(req, urlObj, db, env) {
       return sendJson(200, { items });
     }
 
-    // Conversation list: last entry per account + unread count
+    // Conversation list: pinned Notes to self, last entry per account, group chats + unread counts
     if (pathname === '/api/chat/threads' && method === 'GET') {
-      const items = await db.prepare(`SELECT u.id, u.full_name, u.avatar, m.body, m.attachment, m.created_at, m.from_id, m.deleted, m.file_name,
+      const items = [];
+      const selfLast = await db.prepare(
+        'SELECT id, body, attachment, created_at, deleted, file_name FROM chat_messages WHERE group_id = 0 AND from_id = ? AND to_id = ? ORDER BY id DESC LIMIT 1'
+      ).get(userId, userId);
+      items.push({
+        id: userId, is_self: 1, full_name: 'Notes to self', avatar: auth.user.avatar || '',
+        body: selfLast?.body || '', attachment: selfLast?.attachment || '',
+        created_at: selfLast ? selfLast.created_at : null, from_id: userId,
+        deleted: selfLast?.deleted || 0, file_name: selfLast?.file_name || '',
+        online: 0, unread: 0, _pinned: 1, _lastId: selfLast?.id || 0,
+      });
+
+      const friends = await db.prepare(`SELECT u.id, u.full_name, u.avatar, m.body, m.attachment, m.created_at, m.from_id, m.deleted, m.file_name, m.id AS _lastId,
           CASE WHEN p.last_seen >= datetime('now', '-75 seconds') THEN 1 ELSE 0 END AS online,
-          (SELECT COUNT(*) FROM chat_messages x WHERE x.from_id = u.id AND x.to_id = ? AND x.read_at IS NULL) AS unread
+          (SELECT COUNT(*) FROM chat_messages x WHERE x.group_id = 0 AND x.from_id = u.id AND x.to_id = ? AND x.read_at IS NULL) AS unread
         FROM users u
         JOIN chat_friend_requests f ON f.status = 'accepted' AND ((f.sender_id = ? AND f.receiver_id = u.id) OR (f.sender_id = u.id AND f.receiver_id = ?))
         LEFT JOIN chat_presence p ON p.user_id = u.id
-        JOIN chat_messages m ON m.id = (SELECT MAX(id) FROM chat_messages WHERE (from_id = ? AND to_id = u.id) OR (from_id = u.id AND to_id = ?))
+        JOIN chat_messages m ON m.id = (SELECT MAX(id) FROM chat_messages WHERE group_id = 0 AND ((from_id = ? AND to_id = u.id) OR (from_id = u.id AND to_id = ?)))
         WHERE u.id != ? ORDER BY m.id DESC`).all(userId, userId, userId, userId, userId, userId);
-      return sendJson(200, { items });
-    }
+      for (const f of friends) items.push(f);
 
-    const friendshipAllowed = async (otherId) => Boolean(await db.prepare(
-      "SELECT id FROM chat_friend_requests WHERE status = 'accepted' AND ((sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)) LIMIT 1"
-    ).get(userId, otherId, otherId, userId));
+      const groups = await db.prepare(
+        'SELECT g.id, g.name, g.created_by, g.created_at FROM chat_groups g JOIN chat_group_members gm ON gm.group_id = g.id AND gm.user_id = ?'
+      ).all(userId);
+      if (groups.length) {
+        const gids = groups.map((g) => g.id);
+        const ph = gids.map(() => '?').join(',');
+        const members = await db.prepare(`SELECT gm.group_id, u.id, u.full_name, u.avatar,
+            CASE WHEN p.last_seen >= datetime('now', '-75 seconds') THEN 1 ELSE 0 END AS online
+          FROM chat_group_members gm JOIN users u ON u.id = gm.user_id
+          LEFT JOIN chat_presence p ON p.user_id = u.id
+          WHERE gm.group_id IN (${ph}) ORDER BY gm.joined_at, u.id`).all(...gids);
+        const lastMsgs = await db.prepare(`SELECT m.id, m.group_id, m.from_id, m.body, m.attachment, m.created_at, m.deleted, m.file_name, u.full_name AS sender_name
+          FROM chat_messages m LEFT JOIN users u ON u.id = m.from_id
+          WHERE m.id IN (SELECT MAX(id) FROM chat_messages WHERE group_id IN (${ph}) GROUP BY group_id)`).all(...gids);
+        const unreadRows = await db.prepare(`SELECT m.group_id, COUNT(*) AS n FROM chat_messages m
+          WHERE m.group_id IN (${ph}) AND m.from_id != ? AND m.id > COALESCE((SELECT r.last_read_id FROM chat_group_reads r WHERE r.group_id = m.group_id AND r.user_id = ?), 0)
+          GROUP BY m.group_id`).all(...gids, userId, userId);
+        const unreadMap = new Map(unreadRows.map((r) => [r.group_id, r.n]));
+        for (const g of groups) {
+          const last = lastMsgs.find((m) => m.group_id === g.id) || null;
+          const gMembers = members.filter((m) => m.group_id === g.id).map((m) => ({
+            id: m.id, full_name: m.full_name, avatar: m.avatar, online: m.online, is_self: m.id === userId ? 1 : 0,
+          }));
+          items.push({
+            id: -g.id, is_group: 1, group_id: g.id, full_name: g.name, avatar: '',
+            body: last?.body || '', attachment: last?.attachment || '',
+            created_at: last ? last.created_at : g.created_at, from_id: last?.from_id || 0,
+            deleted: last?.deleted || 0, file_name: last?.file_name || '', sender_name: last?.sender_name || '',
+            online: 0, unread: unreadMap.get(g.id) || 0, members: gMembers, member_count: gMembers.length,
+            created_by: g.created_by, _lastId: last?.id || 0, _createdSort: String(g.created_at || ''),
+          });
+        }
+      }
+
+      items.sort((a, b) => {
+        if (a._pinned || b._pinned) return (b._pinned || 0) - (a._pinned || 0);
+        if (b._lastId !== a._lastId) return b._lastId - a._lastId;
+        return String(b._createdSort || '').localeCompare(String(a._createdSort || ''));
+      });
+      return sendJson(200, { items: items.map(({ _lastId, _pinned, _createdSort, ...rest }) => rest) });
+    }
 
     // One folio: new entries after `after`, plus fresh reactions/removals of the latest 30 and the "seen" marker
     if (pathname === '/api/chat/messages' && method === 'GET') {
-      const other = Number(searchParams.get('with'));
-      if (!(await friendshipAllowed(other))) return sendJson(403, { error: 'Add this person as a friend before chatting.' });
+      const groupParam = Number(searchParams.get('group')) || 0;
+      const other = groupParam ? 0 : Number(searchParams.get('with'));
+      const isSelf = !groupParam && other === userId;
       const after = Number(searchParams.get('after')) || 0;
-      const partner = await db.prepare('SELECT id FROM users WHERE id = ?').get(other);
-      if (!partner) return sendJson(404, { error: 'Account not found.' });
-      const rows = await db.prepare(
-        `SELECT * FROM (SELECT ${CHAT_COLUMNS} FROM chat_messages WHERE id > ? AND ${THREAD} ORDER BY id DESC LIMIT 200) ORDER BY id`
-      ).all(after, userId, other, other, userId);
-      const recent = await db.prepare(`SELECT id, deleted, body, edited_at FROM chat_messages WHERE ${THREAD} ORDER BY id DESC LIMIT 30`).all(userId, other, other, userId);
+      if (groupParam) {
+        if (!(await isGroupMember(groupParam))) return sendJson(403, { error: 'You are no longer in this group.' });
+      } else if (!isSelf) {
+        if (!(await friendshipAllowed(other))) return sendJson(403, { error: 'Add this person as a friend before chatting.' });
+        const partner = await db.prepare('SELECT id FROM users WHERE id = ?').get(other);
+        if (!partner) return sendJson(404, { error: 'Account not found.' });
+      }
+
+      let rows;
+      let recent;
+      let seen;
+      if (groupParam) {
+        rows = await db.prepare(
+          `SELECT * FROM (SELECT ${CHAT_COLUMNS} FROM chat_messages WHERE id > ? AND group_id = ? ORDER BY id DESC LIMIT 200) ORDER BY id`
+        ).all(after, groupParam);
+        recent = await db.prepare('SELECT id, deleted, body, edited_at FROM chat_messages WHERE group_id = ? ORDER BY id DESC LIMIT 30').all(groupParam);
+        seen = { id: 0 };
+      } else {
+        rows = await db.prepare(
+          `SELECT * FROM (SELECT ${CHAT_COLUMNS} FROM chat_messages WHERE id > ? AND ${PRIVATE_THREAD} ORDER BY id DESC LIMIT 200) ORDER BY id`
+        ).all(after, userId, other, other, userId);
+        recent = await db.prepare(`SELECT id, deleted, body, edited_at FROM chat_messages WHERE ${PRIVATE_THREAD} ORDER BY id DESC LIMIT 30`).all(userId, other, other, userId);
+        seen = isSelf
+          ? { id: 0 }
+          : await db.prepare('SELECT MAX(id) AS id FROM chat_messages WHERE group_id = 0 AND from_id = ? AND to_id = ? AND read_at IS NOT NULL').get(userId, other);
+      }
       let reactions = [];
       if (recent.length) {
         const ids = recent.map((r) => r.id);
@@ -1072,72 +1374,154 @@ async function handleApi(req, urlObj, db, env) {
         edited_at: r.edited_at || null,
         reactions: reactions.filter((x) => x.message_id === r.id).map((x) => ({ user_id: x.user_id, emoji: x.emoji })),
       }));
-      const seen = await db.prepare('SELECT MAX(id) AS id FROM chat_messages WHERE from_id = ? AND to_id = ? AND read_at IS NOT NULL').get(userId, other);
-      await db.prepare("UPDATE chat_messages SET read_at = datetime('now') WHERE from_id = ? AND to_id = ? AND read_at IS NULL").run(other, userId);
-      return sendJson(200, { items: rows.map(chatEntry), updates, seen_upto: (seen && seen.id) || 0 });
+
+      const fileMap = await loadChatFiles(db, rows.map((r) => r.id));
+      let senderMap = new Map();
+      if (groupParam) {
+        const senderIds = [...new Set(rows.map((r) => r.from_id))];
+        if (senderIds.length) {
+          const srows = await db.prepare(`SELECT id, full_name, avatar FROM users WHERE id IN (${senderIds.map(() => '?').join(',')})`).all(...senderIds);
+          senderMap = new Map(srows.map((u) => [u.id, u]));
+        }
+      }
+      const items = rows.map((r) => {
+        const sender = groupParam
+          ? (r.from_id === userId ? { full_name: auth.user.full_name, avatar: auth.user.avatar || '' } : senderMap.get(r.from_id) || { full_name: 'Member', avatar: '' })
+          : null;
+        return chatEntry(r, fileMap.get(r.id) || [], sender);
+      });
+
+      let seenUpto = (seen && seen.id) || 0;
+      if (groupParam) {
+        const latestId = Math.max(0, recent[0]?.id || 0, ...rows.map((r) => r.id));
+        if (latestId) {
+          await db.prepare(`INSERT INTO chat_group_reads (group_id, user_id, last_read_id) VALUES (?, ?, ?)
+            ON CONFLICT(group_id, user_id) DO UPDATE SET last_read_id = MAX(last_read_id, excluded.last_read_id)`).run(groupParam, userId, latestId);
+        }
+        seenUpto = 0;
+      } else if (!isSelf) {
+        await db.prepare("UPDATE chat_messages SET read_at = datetime('now') WHERE group_id = 0 AND from_id = ? AND to_id = ? AND read_at IS NULL").run(other, userId);
+      } else {
+        seenUpto = 0;
+      }
+      return sendJson(200, { items, updates, seen_upto: seenUpto });
     }
 
-    // Post a new entry (text, stamped record, file, reply)
+    // Post a new entry (text, stamped record, files, reply)
     if (pathname === '/api/chat/messages' && method === 'POST') {
       const data = await readJsonBody(req);
-      const to = Number(data.to);
-      if (!(await friendshipAllowed(to))) return sendJson(403, { error: 'You can only message accepted friends.' });
+      const groupId = Number(data.group_id) || 0;
+      const to = groupId ? 0 : Number(data.to);
+      const isSelf = !groupId && to === userId;
+      if (groupId) {
+        if (!(await isGroupMember(groupId))) return sendJson(403, { error: 'You are no longer in this group.' });
+      } else if (isSelf) {
+        // Notes to self is always available.
+      } else if (!(await friendshipAllowed(to))) {
+        return sendJson(403, { error: 'You can only message accepted friends.' });
+      }
+      if (!groupId && !isSelf) {
+        const target = await db.prepare('SELECT id, email FROM users WHERE id = ?').get(to);
+        if (!target || target.id === userId || target.email === DEMO_EMAIL) {
+          return sendJson(400, { error: 'Choose another account to message.' });
+        }
+      }
       const text = String(data.body || '').trim().slice(0, CHAT_MAX_LENGTH);
       const attachment = cleanChatAttachment(data.attachment);
-      const file = cleanChatFile(data.file);
-      if (data.file && !file) return sendJson(400, { error: 'That file type or size is not allowed (max 1 MB).' });
-      if (!text && !attachment && !file) return sendJson(400, { error: 'Write something or attach a record.' });
-      const target = await db.prepare('SELECT id, email FROM users WHERE id = ?').get(to);
-      if (!target || target.id === userId || target.email === DEMO_EMAIL) {
-        return sendJson(400, { error: 'Choose another account to message.' });
+      let rawFiles = [];
+      if (Array.isArray(data.files) && data.files.length) rawFiles = data.files;
+      else if (data.file) rawFiles = [data.file];
+      if (rawFiles.length > CHAT_MAX_FILES) return sendJson(400, { error: `You can attach up to ${CHAT_MAX_FILES} files at once.` });
+      const files = [];
+      for (const raw of rawFiles) {
+        const clean = cleanChatFile(raw);
+        if (!clean) return sendJson(400, { error: 'That file type or size is not allowed (max 1 MB).' });
+        files.push(clean);
       }
+      if (!text && !attachment && !files.length) return sendJson(400, { error: 'Write something or attach a record.' });
+
       // Anti-spam: at most 30 entries a minute, 10 files per 10 minutes, 50 MB of files stored per person
       const lastMinute = await db.prepare("SELECT COUNT(*) AS n FROM chat_messages WHERE from_id = ? AND created_at > datetime('now', '-1 minute')").get(userId);
       if (lastMinute.n >= 30) return sendJson(429, { error: 'You are sending too fast. Wait a moment.' });
-      if (file) {
-        const sentFiles = await db.prepare("SELECT COUNT(*) AS n FROM chat_messages WHERE from_id = ? AND file_name != '' AND created_at > datetime('now', '-10 minutes')").get(userId);
-        const stored = await db.prepare("SELECT COALESCE(SUM(file_size), 0) AS bytes FROM chat_messages WHERE from_id = ? AND file_name != ''").get(userId);
-        if (sentFiles.n >= 10) return sendJson(429, { error: 'Too many files in a short time. Try again in a few minutes.' });
-        if (stored.bytes + file.size > 50000000) return sendJson(400, { error: 'File storage is full. Unsend some files first.' });
+      if (files.length) {
+        const sentFiles = await db.prepare(
+          "SELECT COUNT(*) AS n FROM chat_message_files f JOIN chat_messages m ON m.id = f.message_id WHERE m.from_id = ? AND m.created_at > datetime('now', '-10 minutes')"
+        ).get(userId);
+        const stored = await db.prepare(
+          'SELECT COALESCE(SUM(f.size), 0) AS bytes FROM chat_message_files f JOIN chat_messages m ON m.id = f.message_id WHERE m.from_id = ?'
+        ).get(userId);
+        const legacyStored = await db.prepare(
+          "SELECT COALESCE(SUM(m.file_size), 0) AS bytes FROM chat_messages m WHERE m.from_id = ? AND m.file_name != '' AND NOT EXISTS (SELECT 1 FROM chat_message_files f WHERE f.message_id = m.id)"
+        ).get(userId);
+        if (sentFiles.n + files.length > 10) return sendJson(429, { error: 'Too many files in a short time. Try again in a few minutes.' });
+        const incoming = files.reduce((sum, f) => sum + f.size, 0);
+        if (stored.bytes + legacyStored.bytes + incoming > 50000000) return sendJson(400, { error: 'File storage is full. Unsend some files first.' });
       }
       let replyTo = null;
       if (Number(data.reply_to)) {
-        const quoted = await db.prepare(`SELECT id FROM chat_messages WHERE id = ? AND ${THREAD}`).get(Number(data.reply_to), userId, to, to, userId);
+        const quoted = groupId
+          ? await db.prepare('SELECT id FROM chat_messages WHERE id = ? AND group_id = ?').get(Number(data.reply_to), groupId)
+          : await db.prepare(`SELECT id FROM chat_messages WHERE id = ? AND ${PRIVATE_THREAD}`).get(Number(data.reply_to), userId, to, to, userId);
         replyTo = quoted ? quoted.id : null;
       }
+      const first = files[0] || null;
       const inserted = await db.prepare(
-        'INSERT INTO chat_messages (from_id, to_id, body, attachment, reply_to, file_name, file_type, file_size, file_data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-      ).run(userId, to, text, attachment, replyTo, file ? file.name : '', file ? file.type : '', file ? file.size : 0, file ? file.data : '');
-      return sendJson(201, { id: Number(inserted.lastInsertRowid) });
+        'INSERT INTO chat_messages (from_id, to_id, group_id, body, attachment, reply_to, file_name, file_type, file_size, file_data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      ).run(userId, to, groupId, text, attachment, replyTo, first ? first.name : '', first ? first.type : '', first ? first.size : 0, '');
+      const messageId = Number(inserted.lastInsertRowid);
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        await db.prepare('INSERT INTO chat_message_files (message_id, name, type, size, data, sort) VALUES (?, ?, ?, ?, ?, ?)').run(messageId, f.name, f.type, f.size, f.data, i);
+      }
+      if (groupId) await db.prepare("UPDATE chat_groups SET updated_at = datetime('now') WHERE id = ?").run(groupId);
+      return sendJson(201, { id: messageId });
     }
 
-    // Download / show a shared file (only the two people in the folio can open it)
+    // Download / show a shared file (only people who can open the message may fetch it)
     if (pathname === '/api/chat/file' && method === 'GET') {
-      const row = await db.prepare('SELECT from_id, to_id, deleted, file_name, file_type, file_data FROM chat_messages WHERE id = ?').get(Number(searchParams.get('id')));
-      if (!row || row.deleted || !row.file_name || (row.from_id !== userId && row.to_id !== userId)) {
-        return sendJson(404, { error: 'File not found.' });
+      let name = '';
+      let type = '';
+      let data = '';
+      const fileId = Number(searchParams.get('f'));
+      if (fileId) {
+        const frow = await db.prepare('SELECT message_id, name, type, data FROM chat_message_files WHERE id = ?').get(fileId);
+        if (!frow) return sendJson(404, { error: 'File not found.' });
+        const msg = await db.prepare('SELECT id, from_id, to_id, group_id, deleted FROM chat_messages WHERE id = ?').get(frow.message_id);
+        if (!msg || msg.deleted || !(await canOpenMessage(msg))) return sendJson(404, { error: 'File not found.' });
+        name = frow.name;
+        type = frow.type;
+        data = frow.data;
+      } else {
+        const row = await db.prepare('SELECT id, from_id, to_id, group_id, deleted, file_name, file_type, file_data FROM chat_messages WHERE id = ?').get(Number(searchParams.get('id')));
+        if (!row || row.deleted || !row.file_name || !row.file_data || !(await canOpenMessage(row))) {
+          return sendJson(404, { error: 'File not found.' });
+        }
+        name = row.file_name;
+        type = row.file_type;
+        data = row.file_data;
       }
-      if (!(await friendshipAllowed(row.from_id === userId ? row.to_id : row.from_id))) return sendJson(403, { error: 'You are no longer friends with this person.' });
+      const safeType = CHAT_FILE_TYPES.has(String(type || '')) ? type : 'application/octet-stream';
       const headers = {
-        'Content-Type': row.file_type,
-        'Content-Disposition': `${row.file_type.startsWith('image/') ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(row.file_name)}`,
+        'Content-Type': safeType,
+        'Content-Disposition': `${safeType.startsWith('image/') ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(name)}`,
         'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy': "default-src 'none'; sandbox",
         'Cache-Control': 'private, max-age=3600',
       };
-      return new Response(Uint8Array.from(atob(row.file_data), (c) => c.charCodeAt(0)), { status: 200, headers });
+      return new Response(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)), { status: 200, headers });
     }
 
     // React to an entry (one reaction per person; same emoji again removes it)
     if (pathname === '/api/chat/react' && method === 'POST') {
       const data = await readJsonBody(req);
       const id = Number(data.id);
-      const message = await db.prepare('SELECT from_id, to_id FROM chat_messages WHERE id = ?').get(id);
-      if (!message || !(await friendshipAllowed(message.from_id === userId ? message.to_id : message.from_id))) return sendJson(403, { error: 'You are no longer friends with this person.' });
+      const message = await db.prepare('SELECT id, from_id, to_id, group_id, deleted FROM chat_messages WHERE id = ?').get(id);
+      if (!message || message.deleted) return sendJson(404, { error: 'Entry not found.' });
+      if (!(await canOpenMessage(message))) {
+        return sendJson(403, { error: message.group_id ? 'You are no longer in this group.' : 'You are no longer friends with this person.' });
+      }
       const emoji = cleanReaction(data.emoji);
       if (!emoji) return sendJson(400, { error: 'Choose a valid emoji reaction.' });
-      const entry = await db.prepare('SELECT id FROM chat_messages WHERE id = ? AND deleted = 0 AND (from_id = ? OR to_id = ?)').get(id, userId, userId);
-      if (!entry) return sendJson(404, { error: 'Entry not found.' });
       const current = await db.prepare('SELECT emoji FROM chat_reactions WHERE message_id = ? AND user_id = ?').get(id, userId);
       if (current && current.emoji === emoji) {
         await db.prepare('DELETE FROM chat_reactions WHERE message_id = ? AND user_id = ?').run(id, userId);
@@ -1158,13 +1542,13 @@ async function handleApi(req, urlObj, db, env) {
         return sendJson(400, { error: `Message cannot exceed ${CHAT_MAX_LENGTH} characters.` });
       }
       const row = await db
-        .prepare('SELECT id, from_id, to_id, body, deleted, edited_at FROM chat_messages WHERE id = ?')
+        .prepare('SELECT id, from_id, to_id, group_id, body, deleted, edited_at FROM chat_messages WHERE id = ?')
         .get(id);
       if (!row) return sendJson(404, { error: 'Message not found.' });
       if (row.from_id !== userId) return sendJson(403, { error: 'You can only edit your own messages.' });
       if (row.deleted) return sendJson(400, { error: 'Removed messages cannot be edited.' });
-      if (!(await friendshipAllowed(row.to_id))) {
-        return sendJson(403, { error: 'You are no longer friends with this person.' });
+      if (!(await canOpenMessage(row))) {
+        return sendJson(403, { error: row.group_id ? 'You are no longer in this group.' : 'You are no longer friends with this person.' });
       }
       if (row.body === text) {
         return sendJson(200, { id: row.id, body: row.body, edited_at: row.edited_at || null, unchanged: true });
@@ -1180,12 +1564,15 @@ async function handleApi(req, urlObj, db, env) {
     if (pathname === '/api/chat/delete' && method === 'POST') {
       const data = await readJsonBody(req);
       const id = Number(data.id);
-      const message = await db.prepare('SELECT from_id, to_id FROM chat_messages WHERE id = ?').get(id);
-      if (!message || !(await friendshipAllowed(message.from_id === userId ? message.to_id : message.from_id))) return sendJson(403, { error: 'You are no longer friends with this person.' });
+      const message = await db.prepare('SELECT id, from_id, to_id, group_id FROM chat_messages WHERE id = ?').get(id);
+      if (!message || !(await canOpenMessage(message))) {
+        return sendJson(403, { error: message?.group_id ? 'You are no longer in this group.' : 'You are no longer friends with this person.' });
+      }
       const done = await db.prepare(
         "UPDATE chat_messages SET deleted = 1, body = '', attachment = '', file_name = '', file_type = '', file_size = 0, file_data = '' WHERE id = ? AND from_id = ?"
       ).run(id, userId);
       if (!done.changes) return sendJson(404, { error: 'Entry not found.' });
+      await db.prepare('DELETE FROM chat_message_files WHERE message_id = ?').run(id);
       await db.prepare('DELETE FROM chat_reactions WHERE message_id = ?').run(id);
       return sendJson(200, { ok: true });
     }

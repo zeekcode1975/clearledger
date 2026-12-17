@@ -23,14 +23,6 @@ const ART = `
   <rect x="66" y="22" width="68" height="20" rx="10" fill="url(#gmS)"/><ellipse cx="100" cy="22" rx="34" ry="8" fill="#f3f5f7"/>
 </svg>`;
 
-const NEON_ART = `
-<svg viewBox="0 0 200 160" aria-hidden="true" focusable="false" fill="none" stroke="#6fe9ff" stroke-linecap="round">
-  <path d="M10 150 82 62M190 150 118 62M4 120h192M26 96h148M52 76h96" opacity=".35"/>
-  <path d="M30 140C70 100 165 125 150 92S60 92 92 62" stroke-width="7"/>
-  <circle cx="70" cy="112" r="15" stroke-width="5"/><circle cx="125" cy="112" r="15" stroke-width="5"/>
-  <path d="M70 112 88 92h25l12 20M92 92l12-14 14 6" stroke-width="5"/>
-</svg>`;
-
 export function destroyGamesView() {
   if (!ui) return;
   const me = ui;
@@ -60,18 +52,6 @@ export function renderGamesView(container, notify = () => {}) {
             </div>
           </div>
         </article>
-        <article class="card games-card">
-          <div class="games-card-art">${NEON_ART}</div>
-          <div class="games-card-body">
-            <div class="games-card-tags"><span class="games-tag">3D</span><span class="games-tag">Racing</span><span class="games-tag">Keyboard + touch</span></div>
-            <h3>Neon 4 Circuit</h3>
-            <p>Race light cycles around a glowing grid. Drift for mini-turbos, grab power-ups and beat five rivals over three laps.</p>
-            <div class="games-card-foot">
-              <span class="games-best">3 laps · 6 riders</span>
-              <button type="button" class="btn btn-emerald btn-lg" data-games-neon>Play</button>
-            </div>
-          </div>
-        </article>
       </div>
       <div class="games-stage hidden" data-games-stage></div>
     </section>`;
@@ -89,27 +69,6 @@ export function renderGamesView(container, notify = () => {}) {
   me.bestEl.textContent = String(readBest());
 
   me.playBtn.addEventListener('click', () => play(me));
-  root.querySelector('[data-games-neon]').addEventListener('click', () => playNeon(me));
-}
-
-// Neon 4 is a full standalone page, so it runs in an iframe: its styles, keys and GPU use stay isolated.
-function playNeon(me) {
-  if (me.disposed || me.controller || me.loading) return;
-  me.hub.classList.add('hidden');
-  me.stage.classList.remove('hidden');
-  me.stage.innerHTML = `
-    <div class="games-frame-bar">
-      <button type="button" class="btn" data-neon-exit>← Back to games</button>
-      <button type="button" class="btn" data-neon-full>Fullscreen</button>
-    </div>
-    <iframe class="games-frame" src="/games/neon4/index.html" title="Neon 4 Circuit" allow="autoplay; fullscreen"></iframe>`;
-  const frame = me.stage.querySelector('iframe');
-  me.controller = { destroy: () => frame.remove() };
-  frame.addEventListener('load', () => frame.focus());
-  me.stage.querySelector('[data-neon-exit]').addEventListener('click', () => backToHub(me));
-  me.stage.querySelector('[data-neon-full]').addEventListener('click', () => {
-    frame.requestFullscreen?.().then(() => frame.focus()).catch(() => me.notify('Fullscreen is not available here.', 'error'));
-  });
 }
 
 async function play(me) {

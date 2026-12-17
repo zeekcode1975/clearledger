@@ -1,21 +1,21 @@
 import { formatMoney, escapeHtml } from './api.js';
 
 // ==================== CHART COLOR TOKENS ====================
-// Grounded, institutional palette — no neon AI defaults.
+// Reflect palette: emerald → sage ramp only (no purple/blue/red/amber series).
 const CATEGORY_COLORS = [
-  '#0f766e',
-  '#2563eb',
-  '#b45309',
-  '#be123c',
-  '#4f46e5',
-  '#0369a1',
-  '#9d435b',
-  '#64748b',
+  '#34f58b',
+  '#10b981',
+  '#a7f3d0',
+  '#059669',
+  '#6ee7b7',
+  '#047857',
+  '#8fa398',
+  '#34d399',
 ];
 
 const SERIES_COLORS = {
   income: 'var(--accent)',
-  expenses: 'var(--crimson)',
+  expenses: 'var(--rf-muted, #8fa398)',
 };
 
 // ==================== 1. 6-MONTH CASH FLOW BAR CHART ====================
