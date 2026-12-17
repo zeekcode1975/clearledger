@@ -1588,3 +1588,8 @@ html:has(#auth-screen:not(.hidden)) body {
   .lp-pill:hover, .lp-pill:active, .lp-fcard:hover, .lp-steps > div:hover, .lp-circle:hover:not(:disabled) { transform: none; }
   .lp-start .auth-form .btn-primary:hover, .lp-start .auth-form .btn-primary:active { transform: none; }
 }
+
+/* ---------- Still landing page: no looping or entrance motion ---------- */
+.lp-orbits, .lp-arch-bloom, .lp-arch-core, .lp-h-bloom, .lp-h-flare, .lp-h-line,
+.lp-dock-sheen, .lp-float, .lp-reveal, .lp-dock { animation: none !important; }
+.lp-speck { display: none; }

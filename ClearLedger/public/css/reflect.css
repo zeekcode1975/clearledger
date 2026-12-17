@@ -752,7 +752,7 @@ html:has(#app-shell:not(.hidden) #rf-dock[data-view='chat']) body {
 /* Chat retune */
 #app-shell .chat-shell { color: var(--rf-text); font-family: var(--rf-sans); }
 #app-shell .chat-rail, #app-shell .chat-conversation { background: transparent; }
-#app-shell .chat-thread { border-radius: 12px; position: relative; transition: background-color 0.15s ease; }
+#app-shell .chat-thread { border-radius: 12px; position: relative; transition: none; }
 #app-shell .chat-thread.active { background: hsl(calc(152 + var(--theme-shift, 0)) 76% 80% / 0.08); box-shadow: inset 0 0 0 1px hsl(calc(144 + var(--theme-shift, 0)) 100% 82% / 0.14); }
 #app-shell .chat-tabs { padding: 3px; border-radius: 10px; background: rgba(255, 255, 255, 0.035); border: 1px solid var(--rf-hair); }
 #app-shell .msg.mine .msg-bubble:not(.bare) { background: linear-gradient(180deg, hsl(calc(147 + var(--theme-shift, 0)) 91% 58% / 0.2), hsl(calc(160 + var(--theme-shift, 0)) 84% 39% / 0.12)); border: 1px solid hsl(calc(147 + var(--theme-shift, 0)) 91% 58% / 0.26); color: hsl(calc(146 + var(--theme-shift, 0)) 100% 95%); }
@@ -902,13 +902,6 @@ html:has(#app-shell:not(.hidden) #rf-dock[data-view='chat']) body {
   #app-shell .cl-skel::after, #app-shell .chat-skel::after, .rf-skel::after { animation: none; opacity: 0.4; transform: none; }
   #app-shell .msg.pending .msg-bubble::after { animation: none; }
 }
-
-/* chat thread highlight glider + stream motion helpers */
-#app-shell .chat-list { position: relative; }
-#app-shell .chat-thread { z-index: 1; }
-#app-shell .chat-thread.active { background: transparent; box-shadow: none; }
-.rf-thread-glider { position: absolute; left: 4px; right: 4px; top: 0; border-radius: 12px; z-index: 0; pointer-events: none; background: hsl(calc(152 + var(--theme-shift, 0)) 76% 80% / 0.085); box-shadow: inset 0 0 0 1px hsl(calc(144 + var(--theme-shift, 0)) 100% 82% / 0.15); will-change: transform; }
-
 
 #theme-icon-sun, #theme-icon-moon { display: none !important; }
 
@@ -1071,3 +1064,6 @@ html:has(#app-shell:not(.hidden)) .calc-display.is-error { color: #f6a3a3; }
   html:has(#app-shell:not(.hidden)) .calcx .calcx-card,
   html:has(#app-shell:not(.hidden)) .qcx .qcx-card { transition: none; }
 }
+
+/* ---------- Still background: no looping motion ---------- */
+.rf-orbits, .rf-arch-bloom, .rf-arch-core, .rf-horizon .rf-layer, .rf-dock-sheen { animation: none !important; }

@@ -1,8 +1,7 @@
-// Reflect shell bootstrap: portal, nav, right rail, command palette,
-// boot hydration skeletons and delegated micro-interactions.
-import { animate, stagger } from 'motion';
+// Reflect shell bootstrap: portal, nav, right rail, command palette
+// and boot hydration skeletons.
 import { createPortal } from './portal.js';
-import { initNav, initViewTransitions, initChatMotion, initViewPolish, SPRING } from './nav.js';
+import { initNav, initViewTransitions } from './nav.js';
 import { initRail } from './rail.js';
 import { initPalette } from './palette.js';
 
@@ -16,13 +15,11 @@ const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Stale "collapsed sidebar" preference would make the brand button toggle instead of navigate.
 shell.classList.remove('sidebar-collapsed');
 
-const portal = createPortal($('#rf-stage'), { reducedMotion: reduced });
+const portal = createPortal($('#rf-stage'));
 const nav = initNav(dock);
 const rail = initRail();
 initPalette();
 initViewTransitions();
-initChatMotion();
-initViewPolish();
 
 // ---------------------------------------------------------------------------
 // Mobile nav drawer: the dock's backdrop-filter + overflow make it the
@@ -155,26 +152,13 @@ function chatSkeletonHTML() {
 let hydrationToken = 0;
 let hydrating = false;
 
-function staggerCenter() {
-  const first = main?.firstElementChild;
-  if (!first) return;
-  if (first.classList.contains('chat-shell')) return;
-  const blocks = [...first.children].filter((c) => c.nodeType === 1).slice(0, 10);
-  if (blocks.length) animate(blocks, { opacity: [0, 1], y: [8, 0] }, { ...SPRING, delay: stagger(0.045) });
-}
-
 function endHydrationVisual(token) {
   rail.endHydration();
   if (!bootEl || !bootEl.classList.contains('is-on')) return;
-  const reveal = () => {
-    if (token !== hydrationToken || hydrating) return;
-    bootEl.classList.remove('is-on');
-    bootEl.innerHTML = '';
-    bootEl.style.opacity = '';
-    if (!reduced) staggerCenter();
-  };
-  if (reduced) { reveal(); return; }
-  animate(bootEl, { opacity: 0 }, { duration: 0.24, ease: 'easeOut' }).finished.then(reveal).catch(reveal);
+  if (token !== hydrationToken || hydrating) return;
+  bootEl.classList.remove('is-on');
+  bootEl.innerHTML = '';
+  bootEl.style.opacity = '';
 }
 
 function startHydration() {
@@ -209,7 +193,6 @@ new MutationObserver(() => {
   const hidden = shell.classList.contains('hidden');
   if (wasHidden && !hidden) {
     nav.sync(true);
-    if (!reduced) animate(dock, { opacity: [0, 1], y: [24, 0] }, SPRING);
     startHydration();
   } else if (!wasHidden && hidden) {
     // Signing out: cancel a pending hydration fade so the next sign-in starts clean.
@@ -227,61 +210,4 @@ new MutationObserver(() => {
 // ---------------------------------------------------------------------------
 // Micro-interactions: hover / tap springs on buttons, hover lift on payroll cards
 // ---------------------------------------------------------------------------
-(function initMicroInteractions() {
-  if (reduced) return;
 
-  const SCALE_SEL = '.btn, .rf-quick, .rf-icon-btn';
-  const isDisabled = (el) => Boolean(el.disabled) || el.getAttribute('aria-disabled') === 'true' || el.dataset.clBusy === '1';
-  const fromEl = (e, sel) => (e.target instanceof Element ? e.target.closest(sel) : null);
-  const inside = (el, node) => node instanceof Node && el.contains(node);
-
-  let hovered = null;
-  let pressed = null;
-
-  document.addEventListener('pointerover', (e) => {
-    if (e.pointerType && e.pointerType !== 'mouse') return;
-    const el = fromEl(e, SCALE_SEL);
-    if (!el || el === hovered || isDisabled(el) || inside(el, e.relatedTarget)) return;
-    hovered = el;
-    if (el !== pressed) animate(el, { scale: 1.02 }, SPRING);
-  });
-
-  document.addEventListener('pointerout', (e) => {
-    if (e.pointerType && e.pointerType !== 'mouse') return;
-    const el = fromEl(e, SCALE_SEL);
-    if (!el || el !== hovered || inside(el, e.relatedTarget)) return;
-    hovered = null;
-    if (el !== pressed) animate(el, { scale: 1 }, SPRING);
-  });
-
-  document.addEventListener('pointerdown', (e) => {
-    const el = fromEl(e, SCALE_SEL);
-    if (!el || isDisabled(el)) return;
-    pressed = el;
-    animate(el, { scale: 0.97 }, { ...SPRING, stiffness: 520, damping: 32 });
-  });
-
-  const release = (e) => {
-    if (!pressed) return;
-    const el = pressed;
-    pressed = null;
-    const stillHover = e?.pointerType === 'mouse' && hovered === el;
-    animate(el, { scale: stillHover ? 1.02 : 1 }, SPRING);
-  };
-  document.addEventListener('pointerup', release);
-  document.addEventListener('pointercancel', release);
-
-  // Payroll card hover lift (rail records + chat bubbles).
-  document.addEventListener('pointerover', (e) => {
-    if (e.pointerType && e.pointerType !== 'mouse') return;
-    const card = fromEl(e, '.rf-pay');
-    if (!card || inside(card, e.relatedTarget)) return;
-    animate(card, { y: -2 }, SPRING);
-  });
-  document.addEventListener('pointerout', (e) => {
-    if (e.pointerType && e.pointerType !== 'mouse') return;
-    const card = fromEl(e, '.rf-pay');
-    if (!card || inside(card, e.relatedTarget)) return;
-    animate(card, { y: 0 }, SPRING);
-  });
-})();

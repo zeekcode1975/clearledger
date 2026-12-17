@@ -1,12 +1,7 @@
 // ============================================================================
-// Reflect portal — greenish luminous arch, orbital rings, drifting dust,
-// horizon flare and a spring-damped pointer parallax.
-//
-// Every moving layer is its own HTML element so the browser can promote it to a
-// compositor layer: only transform / opacity are animated, never layout.
+// Reflect portal — greenish luminous arch, orbital rings and horizon flare.
+// Static artwork: nothing here moves.
 // ============================================================================
-import { animate, motionValue } from 'motion';
-
 const NS = 'http://www.w3.org/2000/svg';
 
 // Deterministic PRNG so the sky looks the same on every load (no layout "jumps" between sessions).
@@ -102,7 +97,7 @@ function buildStars() {
   return `${out}</svg>`;
 }
 
-export function createPortal(stage, { reducedMotion = false } = {}) {
+export function createPortal(stage) {
   stage.innerHTML = `
     ${DEFS}
     <div class="rf-px" data-depth="1.5" style="pointer-events:none">${buildStars().replace('<svg', '<svg style="position:absolute;inset:0"')}</div>
@@ -123,65 +118,9 @@ export function createPortal(stage, { reducedMotion = false } = {}) {
       </div>
     </div>`;
 
-  // ---- dust rising along the arch curve (positions recomputed on resize) ------------------
-  const dust = stage.querySelector('#rf-dust');
-  const archWrap = stage.querySelector('.rf-arch-wrap');
-  const specks = [];
-  const r = rng(91);
-  const COUNT = 26;
-  for (let i = 0; i < COUNT; i += 1) {
-    const el = document.createElement('i');
-    el.className = 'rf-speck';
-    const d = 7 + r() * 8;
-    el.style.setProperty('--d', `${d.toFixed(2)}s`);
-    el.style.setProperty('--delay', `${(-r() * d).toFixed(2)}s`);
-    el.style.setProperty('--dx', `${((r() - 0.5) * 34).toFixed(1)}px`);
-    el.style.setProperty('--dy', `${-(46 + r() * 110).toFixed(0)}px`);
-    el.style.setProperty('--o', (0.35 + r() * 0.5).toFixed(2));
-    if (r() > 0.7) { el.style.width = el.style.height = '3px'; }
-    dust.appendChild(el);
-    specks.push({ el, t: 0.04 + r() * 0.92 });
-  }
-  function layoutDust() {
-    const w = archWrap.getBoundingClientRect().width || 1180;
-    const rx = w * (560 / 1200);
-    const ry = w * (300 / 1200);
-    specks.forEach(({ el, t }) => {
-      const a = Math.PI * (1 + t);
-      el.style.left = `${(Math.cos(a) * rx).toFixed(1)}px`;
-      el.style.top = `${(Math.sin(a) * ry).toFixed(1)}px`;
-    });
-  }
-  layoutDust();
-  let resizeRaf = 0;
-  window.addEventListener('resize', () => {
-    cancelAnimationFrame(resizeRaf);
-    resizeRaf = requestAnimationFrame(layoutDust);
-  }, { passive: true });
-
-  // ---- spring-damped pointer parallax (3–8px, depth-weighted) -----------------------------
-  const layers = [...stage.querySelectorAll('.rf-px[data-depth]')].map((el) => ({ el, depth: Number(el.dataset.depth) }));
-  const mx = motionValue(0);
-  const my = motionValue(0);
-  let enabled = !reducedMotion;
-  let raf = 0;
-  const paint = () => {
-    raf = 0;
-    const x = mx.get();
-    const y = my.get();
-    layers.forEach(({ el, depth }) => {
-      el.style.transform = `translate3d(${(x * depth).toFixed(2)}px, ${(y * depth * 0.7).toFixed(2)}px, 0)`;
-    });
-  };
-  const schedule = () => { if (!raf) raf = requestAnimationFrame(paint); };
-  mx.on('change', schedule);
-  my.on('change', schedule);
-
-  const spring = { type: 'spring', stiffness: 70, damping: 15, mass: 0.8 };
+  // The background is intentionally still: no floating dust and no mouse parallax.
+  // setEnabled stays so callers do not need to change.
   return {
-    setEnabled(on) {
-      enabled = on && !reducedMotion;
-      if (!enabled) { animate(mx, 0, spring); animate(my, 0, spring); }
-    },
+    setEnabled() {},
   };
 }

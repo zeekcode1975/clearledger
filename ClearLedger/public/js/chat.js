@@ -997,12 +997,74 @@ export function createChat(root, user, opts = {}) {
     if (reqEl) reqEl.textContent = chat.incoming.length ? String(chat.incoming.length) : '';
   }
 
+  // ---- In-place DOM updates -------------------------------------------------
+  // Replacing innerHTML destroys the row under the pointer, which makes its
+  // highlight flicker and can swallow a click. These helpers change only what
+  // is different and keep every other element where it is.
+  const rowKey = (node) => {
+    if (node.nodeType !== 1) return '';
+    const id = node.dataset.id || node.dataset.person || node.dataset.openPerson;
+    return id ? `${node.nodeName}:${id}` : '';
+  };
+
+  function patchNode(current, wanted) {
+    if (current.isEqualNode(wanted)) return;
+    if (current.nodeType !== 1) {
+      current.nodeValue = wanted.nodeValue;
+      return;
+    }
+    for (const { name } of [...current.attributes]) {
+      if (!wanted.hasAttribute(name)) current.removeAttribute(name);
+    }
+    for (const { name, value } of [...wanted.attributes]) {
+      if (current.getAttribute(name) !== value) current.setAttribute(name, value);
+    }
+    patchChildren(current, wanted);
+  }
+
+  function patchChildren(current, wanted) {
+    const keyed = new Map();
+    for (const node of current.childNodes) {
+      const key = rowKey(node);
+      if (key) keyed.set(key, node);
+    }
+    let cursor = current.firstChild;
+    for (const next of [...wanted.childNodes]) {
+      const key = rowKey(next);
+      let match = null;
+      if (key) {
+        match = keyed.get(key) || null;
+        keyed.delete(key);
+      } else if (cursor && !rowKey(cursor) && cursor.nodeName === next.nodeName) {
+        match = cursor;
+      }
+      if (!match) {
+        current.insertBefore(next, cursor);
+        continue;
+      }
+      if (match === cursor) cursor = cursor.nextSibling;
+      else current.insertBefore(match, cursor);
+      patchNode(match, next);
+    }
+    while (cursor) {
+      const following = cursor.nextSibling;
+      cursor.remove();
+      cursor = following;
+    }
+  }
+
+  function patchHTML(box, html) {
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    patchChildren(box, template.content);
+  }
+
   function renderThreads() {
     if (!isMounted()) return;
     const box = $('#chat-threads');
-    if (chat.view === 'friends') box.innerHTML = friendsListHTML();
-    else if (chat.view === 'requests') box.innerHTML = requestsListHTML();
-    else box.innerHTML = threadsListHTML();
+    if (chat.view === 'friends') patchHTML(box, friendsListHTML());
+    else if (chat.view === 'requests') patchHTML(box, requestsListHTML());
+    else patchHTML(box, threadsListHTML());
   }
 
   function threadPreviewText(t) {
@@ -1148,7 +1210,7 @@ export function createChat(root, user, opts = {}) {
       input.setAttribute('aria-label', 'Message');
     }
 
-    head.innerHTML = `
+    patchHTML(head, `
       <button type="button" id="chat-back" class="chat-back" aria-label="Back to conversations" title="Back">${icon('back')}</button>
       ${avatar}
       <div class="chat-head-text"${group ? ` title="${title}"` : ''}>
@@ -1172,7 +1234,7 @@ export function createChat(root, user, opts = {}) {
             <button type="button" role="menuitem" data-chat-opt="archive">${prefs[partner.id]?.archived ? 'Unarchive chat' : 'Archive chat'}</button>
             ${menuInner}</div>
         </div>
-      </div>`;
+      </div>`);
     applyTheme();
     updateComposerState();
   }
