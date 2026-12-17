@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="/css/landing.css" />
   <link rel="stylesheet" href="/css/saas.css" />
   <link rel="stylesheet" href="/css/typography.css" />
+  <link rel="stylesheet" href="/css/emerald.css" />
 </head>
 <body>
   <!-- ==================== 1. AUTH SCREEN / LANDING ==================== -->
@@ -532,13 +533,10 @@
       </div>
 
       <nav class="sidebar-nav" aria-label="Main navigation">
-        <div class="nav-section-label">Overview</div>
-        <button type="button" class="nav-item active" data-view="dashboard" data-tooltip="Dashboard" aria-label="Dashboard" aria-current="page">
+        <button type="button" class="nav-item active" data-view="dashboard" data-tooltip="Overview" aria-label="Overview" aria-current="page">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg>
-          <span>Dashboard</span>
+          <span>Overview</span>
         </button>
-
-        <div class="nav-section-label">Cash Flow</div>
         <button type="button" class="nav-item" data-view="salary" data-tooltip="Salary & Basic Pay" aria-label="Salary & Basic Pay">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6 12h.01M18 12h.01" /></svg>
           <span>Salary &amp; Basic Pay</span>
@@ -547,26 +545,21 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><line x1="3" y1="6" x2="21" y2="6" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>
           <span>Monthly Expenses</span>
         </button>
-
-        <div class="nav-section-label">Focus</div>
-        <button type="button" class="nav-item" data-view="timer" data-tooltip="Timer" aria-label="Timer">
+        <button type="button" class="nav-item" data-view="timer" data-tooltip="Focus Timer" aria-label="Focus Timer">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="10" y1="2" x2="14" y2="2" /><line x1="12" y1="14" x2="15" y2="11" /><circle cx="12" cy="14" r="8" /></svg>
-          <span>Timer</span>
+          <span>Focus Timer</span>
         </button>
-
-        <div class="nav-section-label">Play</div>
         <button type="button" class="nav-item" data-view="games" data-tooltip="Games" aria-label="Games">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6h10a4 4 0 0 1 4 4l.8 5.6a2.4 2.4 0 0 1-4.2 1.4L16 15H8l-1.6 2a2.4 2.4 0 0 1-4.2-1.4L3 10a4 4 0 0 1 4-4z" /><path d="M8 9.5v3M6.5 11h3" /><circle cx="15.5" cy="10.5" r=".7" fill="currentColor" /><circle cx="17.5" cy="12.5" r=".7" fill="currentColor" /></svg>
           <span>Games</span>
         </button>
-
-        <div class="nav-section-label">Connect</div>
         <button type="button" class="nav-item" data-view="chat" data-tooltip="Ledger Chat" aria-label="Ledger Chat">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9h8M8 12h5" /></svg>
           <span>Ledger Chat</span>
           <b id="nav-chat-badge" class="nav-badge hidden" aria-hidden="true"></b>
         </button>
       </nav>
+      <div id="sidebar-sync" class="sidebar-sync" role="status" aria-live="polite"><i aria-hidden="true"></i><span>Synced</span></div>
     </aside>
 
     <!-- Main Workspace -->
@@ -661,5 +654,6 @@
   <script type="module" src="/js/app.js"></script>
     <script src="/js/calculator.js"></script>
   <script src="/js/landing.js"></script>
+  <script src="/js/sync-status.js"></script>
 </body>
 </html>
