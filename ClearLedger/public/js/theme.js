@@ -2,7 +2,17 @@
 // ClearLedger — Theme & 60-30-10 Color-Theory Appearance Engine
 // ============================================================================
 const THEME_KEY = 'cl_theme_v2';
-const APPEARANCE_KEY = 'cl_appearance_v5';
+const APPEARANCE_KEY = 'cl_appearance_v6';
+const LEGACY_APPEARANCE_KEY = 'cl_appearance_v5';
+
+export const BACKGROUND_STYLES = [
+  { id: 'ledger',  name: 'Ledger' },
+  { id: 'dots',    name: 'Dot grid' },
+  { id: 'graph',   name: 'Graph paper' },
+  { id: 'iso',     name: 'Isometric' },
+  { id: 'contour', name: 'Contours' },
+  { id: 'glow',    name: 'Corner glow' },
+];
 
 export const APPEARANCE_PRESETS = [
   {
@@ -105,7 +115,8 @@ const BLUR_MAX = 28;
 
 const DEFAULT_APPEARANCE = {
   preset: 'sapphire',
-  showBackground: false,
+  showBackground: true,
+  bgfx: 'ledger',
   panelOpacity: 100,
   panelBlur: 0,
 };
@@ -140,15 +151,22 @@ function sliderPercent(val, min, max) {
 
 function loadAppearance() {
   try {
-    const raw = JSON.parse(localStorage.getItem(APPEARANCE_KEY));
+    let raw = JSON.parse(localStorage.getItem(APPEARANCE_KEY));
+    let migrated = false;
+    if (!raw) {
+      // Carry the old colour/glass choices over; backgrounds are new, so start them on.
+      raw = JSON.parse(localStorage.getItem(LEGACY_APPEARANCE_KEY));
+      migrated = !!raw;
+    }
     if (raw && typeof raw === 'object') {
       const preset = APPEARANCE_PRESETS.some((p) => p.id === raw.preset)
         ? raw.preset
         : DEFAULT_APPEARANCE.preset;
-      const showBackground = raw.showBackground !== false;
+      const showBackground = migrated ? true : raw.showBackground !== false;
+      const bgfx = BACKGROUND_STYLES.some((b) => b.id === raw.bgfx) ? raw.bgfx : DEFAULT_APPEARANCE.bgfx;
       const panelOpacity = clampInt(raw.panelOpacity, OPACITY_MIN, OPACITY_MAX, DEFAULT_APPEARANCE.panelOpacity);
       const panelBlur = clampInt(raw.panelBlur, BLUR_MIN, BLUR_MAX, DEFAULT_APPEARANCE.panelBlur);
-      return { preset, showBackground, panelOpacity, panelBlur };
+      return { preset, showBackground, bgfx, panelOpacity, panelBlur };
     }
   } catch {
     // Ignore corrupted storage
@@ -180,6 +198,10 @@ export function applyAppearance() {
 
   document.documentElement.setAttribute('data-bg', appearance.showBackground ? 'on' : 'off');
   document.documentElement.setAttribute('data-glass', solid ? 'off' : 'on');
+  document.querySelectorAll('[data-bgfx-auto]').forEach((el) => {
+    if (appearance.showBackground) el.setAttribute('data-bgfx', appearance.bgfx);
+    else el.removeAttribute('data-bgfx');
+  });
 
   const mutedTone = mixHex(pal.subtle, pal.border, 0.55);
   const borderStrong = mixHex(pal.border, pal.ink, dark ? 0.14 : 0.12);
@@ -283,6 +305,11 @@ export function appearanceCardHTML() {
       </button>`;
   }).join('');
 
+  const bgTiles = BACKGROUND_STYLES.map((b) => `
+    <button type="button" class="ap-bg-tile ${bgOn && appearance.bgfx === b.id ? 'active' : ''}" data-ap-bgfx="${b.id}">
+      <span class="ap-bg-prev" data-bgfx="${b.id}"></span>${b.name}
+    </button>`).join('');
+
   return `
     <div class="ap-top-row">
       <div class="ap-section">
@@ -293,12 +320,15 @@ export function appearanceCardHTML() {
         </div>
       </div>
 
-      <div class="ap-section">
-        <p class="ap-label">Workspace Background</p>
-        <div class="ap-seg">
-          <button type="button" data-ap-bg="on" class="${bgOn ? 'active' : ''}">On</button>
-          <button type="button" data-ap-bg="off" class="${!bgOn ? 'active' : ''}">Off</button>
-        </div>
+    </div>
+
+    <div class="ap-section">
+      <p class="ap-label">Background</p>
+      <div class="ap-bg-grid">
+        <button type="button" class="ap-bg-tile ${!bgOn ? 'active' : ''}" data-ap-bgfx="off">
+          <span class="ap-bg-prev ap-bg-prev-off">None</span>Plain
+        </button>
+        ${bgTiles}
       </div>
     </div>
 
@@ -367,9 +397,15 @@ export function bindAppearanceControls(onToast) {
     btn.addEventListener('click', () => applyTheme(btn.dataset.apMode));
   });
 
-  host.querySelectorAll('[data-ap-bg]').forEach((btn) => {
+  host.querySelectorAll('[data-ap-bgfx]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      appearance.showBackground = btn.dataset.apBg === 'on';
+      const id = btn.dataset.apBgfx;
+      if (id === 'off') {
+        appearance.showBackground = false;
+      } else {
+        appearance.showBackground = true;
+        appearance.bgfx = id;
+      }
       saveAppearance();
       applyAppearance();
       refreshAppearanceCard();

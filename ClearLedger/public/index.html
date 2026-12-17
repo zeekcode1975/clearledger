@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="/css/games.css" />
   <link rel="stylesheet" href="/css/reboot.css" />
   <link rel="stylesheet" href="/css/landing.css" />
+  <link rel="stylesheet" href="/css/saas.css" />
 </head>
 <body>
   <!-- ==================== 1. AUTH SCREEN / LANDING ==================== -->
@@ -44,7 +45,7 @@
 
     <!-- Hero -->
     <section id="lp-top" class="lp-hero">
-      <div class="lp-hero-grid" aria-hidden="true"></div>
+      <div class="lp-hero-grid" data-bgfx-auto aria-hidden="true"></div>
       <div class="lp-container lp-hero-inner">
         <div class="lp-hero-copy">
           <h1 class="lp-h1"><span>Track Everything</span><br/><strong>in ClearLedger</strong></h1>
@@ -134,6 +135,7 @@
 
     <!-- Features carousel -->
     <section id="lp-features" class="lp-feat">
+      <div class="lp-bgfx" data-bgfx-auto aria-hidden="true"></div>
       <div class="lp-container">
         <div class="lp-tagwrap"><span class="lp-tag">Features</span></div>
         <h2 class="lp-h2 lp-center">Everything you need to run your money, in one clean workspace</h2>
@@ -390,7 +392,7 @@
   <!-- ==================== 2. MAIN APP SHELL ==================== -->
   <div id="app-shell" class="app-shell hidden">
     <!-- Architectural Workspace Backdrop (visible through frosted sidebar & workspace canvas) -->
-    <div id="app-bg-art" class="app-bg-art" aria-hidden="true">
+    <div id="app-bg-art" class="app-bg-art" data-bgfx-auto aria-hidden="true">
       <svg class="app-bg-svg" viewBox="0 0 1600 1000" fill="none" preserveAspectRatio="xMidYMid slice">
         <defs>
           <!-- Subtle drafting grid -->
