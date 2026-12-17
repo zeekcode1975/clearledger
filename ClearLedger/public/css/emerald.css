@@ -199,3 +199,93 @@ html[data-theme="dark"] body:has(#app-shell:not(.hidden)) .runway-saved {
 html[data-theme="dark"] body:has(#app-shell:not(.hidden)) .runway-meta .status-dot.crimson {
   background: #34e08a;
 }
+
+/* ==========================================================================
+   v2 — ONE unified rounded panel (sidebar | header + content), as in the target.
+   Desktop only; phones keep the slide-in sidebar.
+   ========================================================================== */
+@media (min-width: 901px) {
+  html[data-theme="dark"] body:has(#app-shell:not(.hidden)) {
+    --sidebar-width: 236px;
+    --topbar-height: 64px;
+  }
+
+  /* The panel */
+  html[data-theme="dark"] body:has(#app-shell:not(.hidden)) .app-shell {
+    margin: 16px;
+    min-height: calc(100vh - 32px);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    background: var(--bg-surface);
+    overflow: clip;
+    box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.8);
+  }
+
+  /* Sidebar sits inside the panel, divided by a line — no float, no brand header, no search */
+  html[data-theme="dark"] body:has(#app-shell:not(.hidden)) .sidebar,
+  html[data-theme="dark"] body:has(#app-shell:not(.hidden)) .app-shell.sidebar-collapsed .sidebar {
+    position: sticky;
+    top: 16px;
+    left: auto;
+    bottom: auto;
+    height: calc(100vh - 34px);
+    align-self: flex-start;
+    width: var(--sidebar-width);
+    flex-shrink: 0;
+    border: 0;
+    border-right: 1px solid var(--border);
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+  html[data-theme="dark"] body:has(#app-shell:not(.hidden)) .sidebar-header {
+    display: none;
+  }
+  html[data-theme="dark"] body:has(#app-shell:not(.hidden)) .sidebar-nav {
+    padding: 16px 14px 8px;
+    gap: 6px;
+  }
+  html[data-theme="dark"] body:has(#app-shell:not(.hidden)) .nav-item {
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 0.86rem;
+  }
+
+  /* Always show full labels (collapse button is gone with the header) */
+  html[data-theme="dark"] body:has(#app-shell:not(.hidden)) .app-shell.sidebar-collapsed .nav-item span,
+  html[data-theme="dark"] body:has(#app-shell:not(.hidden)) .app-shell.sidebar-collapsed .sidebar-sync span {
+    display: inline;
+    opacity: 1;
+    transform: none;
+    width: auto;
+  }
+  html[data-theme="dark"] body:has(#app-shell:not(.hidden)) .app-shell.sidebar-collapsed .nav-item {
+    justify-content: flex-start;
+    padding: 10px 14px;
+    width: 100%;
+  }
+  html[data-theme="dark"] body:has(#app-shell:not(.hidden)) .nav-item::after { display: none; }
+
+  /* Workspace fills the rest of the panel */
+  html[data-theme="dark"] body:has(#app-shell:not(.hidden)) .workspace,
+  html[data-theme="dark"] body:has(#app-shell:not(.hidden)) .app-shell.sidebar-collapsed .workspace {
+    margin-left: 0;
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* Header strip inside the panel: title left, actions right, line underneath */
+  html[data-theme="dark"] body:has(#app-shell:not(.hidden)) .topbar {
+    top: 16px;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+  }
+
+  /* Content uses the whole panel width */
+  html[data-theme="dark"] body:has(#app-shell:not(.hidden)) .main-content {
+    max-width: none;
+    margin: 0;
+    padding: 24px;
+  }
+}
