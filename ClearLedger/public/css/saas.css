@@ -354,3 +354,46 @@ select {
   -webkit-mask-size: 560px auto; mask-size: 560px auto;
   -webkit-mask-position: 82% 28%; mask-position: 82% 28%;
 }
+
+/* ---- Chat composer fixes ------------------------------------------------
+   The composer box is the field; the textarea inside must stay invisible. */
+.chat-composer-box .chat-input,
+.chat-composer-box .chat-input:hover,
+.chat-composer-box .chat-input:focus,
+[data-theme="dark"] .chat-composer-box .chat-input {
+  min-height: 40px;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Send: crisp rounded square with a hard 3D edge (no blur halo) */
+.chat-composer-box .chat-send {
+  --edge: color-mix(in srgb, var(--accent) 58%, #000);
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  margin: 0 2px 3px 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 82%, #fff) 0%, var(--accent) 100%);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 3px 0 var(--edge);
+  filter: none;
+}
+.chat-composer-box .chat-send:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 0 var(--edge);
+}
+.chat-composer-box .chat-send:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.22), 0 1px 0 var(--edge);
+}
+.chat-composer-box .chat-send:disabled {
+  opacity: 0.5;
+  transform: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 0 var(--edge);
+}
+.chat-composer-box .chat-send .chat-icon { width: 17px; height: 17px; }
