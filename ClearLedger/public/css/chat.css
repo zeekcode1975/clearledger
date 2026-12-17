@@ -1448,3 +1448,10 @@ body:has(.sidebar.open) .qc.qcx { display: none; }
 .chat-shared-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; display: block; }
 .chat-shared-grid .chat-form-empty { grid-column: 1 / -1; }
 .chat-shared-list a { display: block; padding: 6px 0; color: inherit; overflow-wrap: anywhere; }
+
+/* Chat options */
+.chat-menu { max-height: min(60vh, 420px); overflow-y: auto; }
+.chat-profile { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 0; }
+.chat-themes { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.chat-themes button { display: inline-flex; align-items: center; gap: 6px; }
+.chat-themes i { width: 14px; height: 14px; border-radius: 50%; }

@@ -1030,7 +1030,9 @@ export function createChat(root, user, opts = {}) {
       : chat.threads;
     if (!list.length) return emptyHTML('No matching chats', 'Check the search dropdown above to find new people.');
 
-    return [...list].sort((a, b) => Number(isPinned(b)) - Number(isPinned(a))).map((t) => {
+    const shown = q ? list : list.filter((t) => !isArchived(t));
+    if (!shown.length) return emptyHTML('All chats archived', 'Type a name in the search box to find them.');
+    return [...shown].sort((a, b) => Number(isPinned(b)) - Number(isPinned(a))).map((t) => {
       const hasHistory = Boolean(t.created_at && (t.body || t.file_name || t.attachment || t.deleted));
       const text = threadPreviewText(t);
       const isActive = chat.partner && chat.partner.id === t.id;
@@ -1039,7 +1041,7 @@ export function createChat(root, user, opts = {}) {
       return `<button type="button" class="chat-thread${isActive ? ' active' : ''}${t.unread ? ' unread' : ''}${t.is_group ? ' is-group' : ''}" data-id="${t.id}"${isActive ? ' aria-current="true"' : ''}>
         ${personAvatarHTML(t, user)}
         <span class="chat-thread-text">
-          <span class="chat-thread-top"><strong>${isPinned(t) ? '📌 ' : ''}${escapeHtml(nickOf(t))}${t.is_group ? `<span class="chat-thread-members"> · ${Number(t.member_count) || 0}</span>` : ''}</strong>${time}</span>
+          <span class="chat-thread-top"><strong>${isPinned(t) ? '📌 ' : ''}${isMuted(t) ? '🔕 ' : ''}${escapeHtml(nickOf(t))}${t.is_group ? `<span class="chat-thread-members"> · ${Number(t.member_count) || 0}</span>` : ''}</strong>${time}</span>
           <span class="chat-thread-bottom"><small>${t.is_group && !hasHistory ? previewLine : `${threadPrefix(t)}${escapeHtml(text.slice(0, 60))}`}</small>${t.unread ? `<b class="chat-badge">${t.unread > 99 ? '99+' : t.unread}</b>` : ''}</span>
         </span>
       </button>`;
@@ -1162,9 +1164,16 @@ export function createChat(root, user, opts = {}) {
             <button type="button" role="menuitem" data-chat-opt="nick">Set nickname</button>
             <button type="button" role="menuitem" data-chat-opt="media">Shared media, files &amp; links</button>
             <button type="button" role="menuitem" data-chat-opt="search">Search in conversation</button>
+            ${group ? '<button type="button" role="menuitem" data-chat-opt="members">See chat members</button>' : '<button type="button" role="menuitem" data-chat-opt="profile">View profile</button>'}
+            ${group || self ? '' : `<button type="button" role="menuitem" data-chat-opt="newgroup">Create group with ${escapeHtml(nickOf(partner))}</button>
+            <button type="button" role="menuitem" data-chat-opt="addto">Add to group</button>`}
+            <button type="button" role="menuitem" data-chat-opt="theme">Change theme</button>
+            <button type="button" role="menuitem" data-chat-opt="mute">${isMuted(partner) ? 'Unmute notifications' : 'Mute notifications'}</button>
+            <button type="button" role="menuitem" data-chat-opt="archive">${prefs[partner.id]?.archived ? 'Unarchive chat' : 'Archive chat'}</button>
             ${menuInner}</div>
         </div>
       </div>`;
+    applyTheme();
     updateComposerState();
   }
 
@@ -2025,21 +2034,21 @@ export function createChat(root, user, opts = {}) {
   }
 
   // Group chats: create, add members, rename, leave -------------------------------
-  const friendOptions = (skip = []) => chat.friends
+  const friendOptions = (skip = [], checked = 0) => chat.friends
     .filter((f) => f.id !== user.id && !skip.includes(f.id))
-    .map((f) => ({ value: f.id, label: f.full_name, avatar: f.avatar }));
+    .map((f) => ({ value: f.id, label: f.full_name, avatar: f.avatar, checked: f.id === checked }));
   const post = (path, body) => apiRequest(path, { method: 'POST', body });
   const pickOne = (v) => (v.member_ids.length ? '' : 'Pick at least one friend.');
   const needName = (v) => (v.name ? '' : 'Give the group a name.');
 
-  async function newGroup(opener) {
+  async function newGroup(opener, preselect = 0) {
     await loadFriendsAndRequests();
     let groupId = 0;
     const ok = await openFormDialog({
       title: 'New group',
       fields: [
         { type: 'text', name: 'name', label: 'Group name', maxLength: 60 },
-        { type: 'checkboxes', name: 'member_ids', label: 'Members', options: friendOptions(), emptyText: 'Add a friend first.' },
+        { type: 'checkboxes', name: 'member_ids', label: 'Members', options: friendOptions([], preselect), emptyText: 'Add a friend first.' },
       ],
       confirmText: 'Create group',
       opener,
@@ -2130,6 +2139,103 @@ export function createChat(root, user, opts = {}) {
     });
   }
 
+  // Messenger-style chat options --------------------------------------------------
+  const THEMES = [['Default', ''], ['Blue', '#0a66ff'], ['Purple', '#7b3ff2'], ['Pink', '#e0368c'], ['Red', '#d93a3a'], ['Orange', '#d96a10'], ['Teal', '#0b8f8a']];
+  const isMuted = (p) => Boolean(prefs[p.id]?.mute);
+  const isArchived = (p) => Boolean(prefs[p.id]?.archived) && !p.unread;
+  function applyTheme() {
+    const root = $('#chat-root');
+    if (!root) return;
+    const color = (chat.partner && prefs[chat.partner.id]?.theme) || '';
+    for (const [name, value] of [['--chat-mine', color], ['--chat-mine-text', color ? '#ffffff' : '']]) {
+      if (value) root.style.setProperty(name, value);
+      else root.style.removeProperty(name);
+    }
+  }
+
+  function openSheet(title, body, onClick = () => {}) {
+    const overlay = document.createElement('div');
+    overlay.className = 'chat-confirm-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.innerHTML = `<div class="chat-confirm-dialog chat-form-dialog">
+      <h4>${escapeHtml(title)}</h4>${body}
+      <div class="chat-confirm-actions"><button type="button" class="chat-pill" data-close>Close</button></div>
+    </div>`;
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    function close() {
+      document.removeEventListener('keydown', onKey);
+      overlay.remove();
+    }
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay || e.target.closest('[data-close]')) return close();
+      onClick(e, close);
+    });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(overlay);
+    overlay.querySelector('[data-close]').focus();
+  }
+
+  function viewProfile() {
+    const p = chat.partner;
+    openSheet('Profile', `<div class="chat-profile">${personAvatarHTML(p, user)}
+      <strong>${escapeHtml(p.full_name)}</strong>
+      ${nickOf(p) !== p.full_name ? `<small>Nickname: ${escapeHtml(nickOf(p))}</small>` : ''}</div>`);
+  }
+
+  function pickTheme() {
+    const id = chat.partner.id;
+    openSheet('Chat theme', `<div class="chat-themes">${THEMES.map(([name, color]) =>
+      `<button type="button" class="chat-pill" data-theme-color="${color}"><i style="background:${color || 'var(--chat-mine)'}"></i>${name}</button>`).join('')}</div>`,
+    (e, close) => {
+      const button = e.target.closest('[data-theme-color]');
+      if (!button) return;
+      close();
+      savePref(id, { theme: button.dataset.themeColor });
+    });
+  }
+
+  function showMembers() {
+    const group = chat.partner;
+    const owner = Number(group.created_by) === user.id;
+    openSheet('Chat members', (group.members || []).map((m) => `<div class="chat-form-member">
+      <span class="chat-avatar chat-form-avatar">${avatarSVG(m.avatar, m.id, m.full_name)}</span>
+      <span class="chat-form-member-name">${escapeHtml(m.full_name)}${m.id === user.id ? ' (you)' : ''}${m.id === group.created_by ? ' · Admin' : ''}</span>
+      ${owner && m.id !== user.id ? `<button type="button" class="chat-pill" data-kick="${m.id}">Remove</button>` : ''}
+    </div>`).join(''), async (e, close) => {
+      const button = e.target.closest('[data-kick]');
+      if (!button) return;
+      button.disabled = true;
+      try {
+        await post('/api/chat/groups/remove-member', { group_id: -group.id, user_id: Number(button.dataset.kick) });
+        close();
+        await refreshGroup(group.id);
+      } catch (err) {
+        button.disabled = false;
+        notify(err.message, 'error');
+      }
+    });
+  }
+
+  async function addToGroup(opener) {
+    const person = chat.partner;
+    await loadThreads();
+    const options = chat.threads
+      .filter((t) => t.is_group && !(t.members || []).some((m) => m.id === person.id))
+      .map((t) => ({ value: -t.id, label: t.full_name, avatar: '' }));
+    await openFormDialog({
+      title: `Add ${nickOf(person)} to a group`,
+      fields: [{ type: 'checkboxes', name: 'groups', label: 'Your groups', options, emptyText: 'No group to add them to. Use "Create group" instead.' }],
+      confirmText: 'Add',
+      opener,
+      validate: (v) => (v.groups.length ? '' : 'Pick a group.'),
+      onSubmit: async (v) => {
+        for (const id of v.groups) await post('/api/chat/groups/add-members', { group_id: id, member_ids: [person.id] });
+      },
+    });
+    await loadThreads();
+  }
+
   function showShared() {
     const files = chat.messages.filter((m) => !m.deleted).flatMap(filesOf).filter((f) => f && f.url);
     const isImage = (f) => String(f.type || '').startsWith('image/');
@@ -2138,26 +2244,10 @@ export function createChat(root, user, opts = {}) {
     const link = (href, inner) => `<a href="${escapeHtml(href)}" target="_blank" rel="noopener">${inner}</a>`;
     const section = (title, items, cls) => `<h5>${title} (${items.length})</h5>
       <div class="${cls}">${items.join('') || '<p class="chat-form-empty">Nothing yet.</p>'}</div>`;
-    const overlay = document.createElement('div');
-    overlay.className = 'chat-confirm-overlay';
-    overlay.setAttribute('role', 'dialog');
-    overlay.setAttribute('aria-modal', 'true');
-    overlay.innerHTML = `<div class="chat-confirm-dialog chat-form-dialog">
-      <h4>Shared in this chat</h4>
+    openSheet('Shared in this chat', `
       ${section('Media', files.filter(isImage).map((f) => link(f.url, `<img src="${escapeHtml(f.url)}" alt="${escapeHtml(f.name)}" loading="lazy" />`)), 'chat-shared-grid')}
       ${section('Files', files.filter((f) => !isImage(f)).map((f) => link(f.url, escapeHtml(f.name))), 'chat-shared-list')}
-      ${section('Links', links.map((l) => link(l, escapeHtml(l))), 'chat-shared-list')}
-      <div class="chat-confirm-actions"><button type="button" class="chat-pill" data-close>Close</button></div>
-    </div>`;
-    const onKey = (e) => { if (e.key === 'Escape') close(); };
-    function close() {
-      document.removeEventListener('keydown', onKey);
-      overlay.remove();
-    }
-    overlay.addEventListener('click', (e) => { if (e.target === overlay || e.target.closest('[data-close]')) close(); });
-    document.addEventListener('keydown', onKey);
-    document.body.appendChild(overlay);
-    overlay.querySelector('[data-close]').focus();
+      ${section('Links', links.map((l) => link(l, escapeHtml(l))), 'chat-shared-list')}`);
   }
 
   async function chatOption(button) {
@@ -2166,7 +2256,14 @@ export function createChat(root, user, opts = {}) {
     if (option === 'pin') savePref(chat.partner.id, { pin: !isPinned(chat.partner) });
     else if (option === 'nick') await setNickname(button);
     else if (option === 'media') showShared();
-    else setConvoSearchOpen(true);
+    else if (option === 'search') setConvoSearchOpen(true);
+    else if (option === 'profile') viewProfile();
+    else if (option === 'members') showMembers();
+    else if (option === 'theme') pickTheme();
+    else if (option === 'mute') savePref(chat.partner.id, { mute: !isMuted(chat.partner) });
+    else if (option === 'archive') savePref(chat.partner.id, { archived: !prefs[chat.partner.id]?.archived });
+    else if (option === 'addto') await addToGroup(button);
+    else if (option === 'newgroup') await newGroup(button, chat.partner.id);
   }
 
   async function removeFriend(friendId, opener) {

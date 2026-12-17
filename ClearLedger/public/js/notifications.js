@@ -43,8 +43,16 @@ export function renderBadge() {
   document.title = total ? `(${label}) ${plainTitle}` : plainTitle;
 }
 
+function isMuted(thread) {
+  try {
+    return Boolean(JSON.parse(localStorage.getItem(`cl_chat_prefs_${me?.id}`))?.[thread.id]?.mute);
+  } catch {
+    return false;
+  }
+}
+
 export function showUnreadMessages(threads) {
-  const list = Array.isArray(threads) ? threads : [];
+  const list = (Array.isArray(threads) ? threads : []).filter((thread) => !isMuted(thread));
   counts.messages = list.reduce((sum, thread) => sum + (Number(thread?.unread) || 0), 0);
   renderBadge();
 }
@@ -89,7 +97,7 @@ function announceNews(now) {
 
   if (currentView !== 'chat') {
     now.threads
-      .filter((thread) => (Number(thread.unread) || 0) > (before.unread.get(thread.id) || 0))
+      .filter((thread) => !isMuted(thread) && (Number(thread.unread) || 0) > (before.unread.get(thread.id) || 0))
       .forEach((thread) => announce(`${thread.full_name} sent you a message`, 'New message'));
   }
 
