@@ -109,19 +109,19 @@ export function renderDashboardView() {
     <section class="verdict-panel" aria-label="Monthly cash flow summary">
       <div class="verdict-primary">
         <div class="verdict-eyebrow">
-          <span class="verdict-eyebrow-lead">
-            <button type="button" id="cash-eye-btn" class="cash-eye-btn"
-              aria-pressed="${hidden}"
-              aria-label="${hidden ? 'Show amounts' : 'Hide amounts'}"
-              title="${hidden ? 'Show amounts' : 'Hide amounts'}">${hidden ? EYE_OFF_SVG : EYE_OPEN_SVG}</button>
-            <span class="verdict-kicker">Remaining Cash Flow</span>
-          </span>
+          <span class="verdict-kicker">Remaining Cash Flow</span>
           <span class="verdict-status">
             <span class="status-dot ${statusTone}"></span>
             <span>${escapeHtml(statusLabel)}</span>
           </span>
         </div>
-        <div class="verdict-amount ${remainingCash < 0 && !hidden ? 'text-crimson' : ''} ${hidden ? 'is-masked' : ''}">${escapeHtml(maskMoney(remainingCash))}</div>
+        <div class="verdict-amount-row">
+          <div class="verdict-amount ${remainingCash < 0 && !hidden ? 'text-crimson' : ''} ${hidden ? 'is-masked' : ''}">${escapeHtml(maskMoney(remainingCash))}</div>
+          <button type="button" id="cash-eye-btn" class="cash-eye-btn"
+            aria-pressed="${hidden}"
+            aria-label="${hidden ? 'Show amounts' : 'Hide amounts'}"
+            title="${hidden ? 'Show amounts' : 'Hide amounts'}">${hidden ? EYE_OFF_SVG : EYE_OPEN_SVG}</button>
+        </div>
         <div class="verdict-runway">
           <div class="runway-bar" title="Expenses (${spentPct}%) vs. Saved (${savedPct}%) · Goal: ${goalPct}% saved">
             <span class="runway-spent" style="width:${barSpentPct}%"></span>
@@ -320,3 +320,4 @@ export function renderDashboardView() {
     btn.addEventListener('click', () => setView(btn.dataset.goto));
   });
 }
+
