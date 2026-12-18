@@ -6,7 +6,7 @@
 // ============================================================================
 import { escapeHtml } from './api.js';
 
-const DEFAULT_MIN_MS = 0;
+const DEFAULT_MIN_MS = 220;
 const DEFAULT_TIMEOUT_MS = 15000;
 const activeTokens = new WeakMap();
 
@@ -299,10 +299,8 @@ export const AppLoader = {
     if (mode === 'refresh') {
       container.classList.add('is-refreshing');
     } else {
-      // Keep the current content visible until the next view is ready.
-      // On first load the container is empty; never insert a skeleton.
-      container.classList.remove('is-loading');
-      container.classList.add('is-refreshing');
+      container.classList.add('is-loading');
+      container.innerHTML = getSkeletonHTML(preset);
     }
     return token;
   },
@@ -323,8 +321,11 @@ export const AppLoader = {
     activeTokens.delete(container);
     container.classList.remove('is-loading', 'is-refreshing');
     container.removeAttribute('aria-busy');
-    // The caller renders the ready view immediately after hide().
-    // Do not animate the previous content during the handoff.
+    if (reveal) {
+      container.classList.remove('cl-fade-in');
+      void container.offsetWidth;
+      container.classList.add('cl-fade-in');
+    }
     return true;
   },
 

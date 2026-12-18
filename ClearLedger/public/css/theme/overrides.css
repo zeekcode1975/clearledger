@@ -323,3 +323,16 @@ td.col-date { white-space: nowrap; color: var(--text-secondary); }
   .main-content.is-refreshing,
   .is-refreshing { transition: none; }
 }
+
+/* Neutral loading backdrop; keep the original skeleton and shimmer. */
+.app-shell:has(.cl-load-shell) { background: var(--bg, #151515); }
+.app-shell:has(.cl-load-shell) .app-bg-art { visibility: hidden; }
+.cl-load-shell {
+  --well-bg: #242424;
+  --hover-bg-strong: #343434;
+}
+:root[data-mode="light"] .cl-load-shell,
+:root[data-theme="light"] .cl-load-shell {
+  --well-bg: #e5e7eb;
+  --hover-bg-strong: #f3f4f6;
+}
