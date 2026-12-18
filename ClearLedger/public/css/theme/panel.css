@@ -42,8 +42,8 @@ html[data-theme="light"] .app-bg-art[data-bgfx] { opacity: 0.22; }
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 8px var(--accent);
+  background: var(--emerald);
+  box-shadow: 0 0 8px var(--emerald);
   flex-shrink: 0;
 }
 .sidebar-sync.is-offline i { background: var(--crimson); box-shadow: 0 0 8px var(--crimson); }
@@ -235,16 +235,9 @@ html[data-theme="light"] .app-bg-art[data-bgfx] { opacity: 0.22; }
   -webkit-backdrop-filter: none;
 }
 
-/* Do not paint the accent-tinted artwork during initial loading.
-   Keep the dashboard skeleton and its shimmer intact. */
-#app-shell:has(.cl-load-shell) #app-bg-art,
-#app-shell:has(.cl-load-shell) #app-bg-art::before,
-#app-shell:has(.cl-load-shell) #app-bg-art::after {
-  visibility: hidden !important;
-}
-#app-shell:has(.cl-load-shell) {
-  background: var(--bg-canvas, #111113);
-}
+/* The loading skeleton keeps the same artwork and canvas as the loaded page, so
+   the theme-coloured frame glow never sits on a mismatched neutral backdrop and
+   nothing flashes when the real content arrives. */
 
 /* Workspace surfaces share one opacity. Do not apply opacity to containers:
    text, icons and controls must remain fully opaque. */

@@ -324,15 +324,14 @@ td.col-date { white-space: nowrap; color: var(--text-secondary); }
   .is-refreshing { transition: none; }
 }
 
-/* Neutral loading backdrop; keep the original skeleton and shimmer. */
-.app-shell:has(.cl-load-shell) { background: var(--bg, #151515); }
-.app-shell:has(.cl-load-shell) .app-bg-art { visibility: hidden; }
+/* Skeleton wells are tinted from the text colour so they follow the active theme
+   (dark or light) instead of sitting on it as flat greys. Placeholder cards drop
+   the accent glow: an empty card should not look highlighted or errored. */
 .cl-load-shell {
-  --well-bg: #242424;
-  --hover-bg-strong: #343434;
+  --well-bg: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  --hover-bg-strong: color-mix(in srgb, var(--text-primary) 14%, transparent);
 }
-:root[data-mode="light"] .cl-load-shell,
-:root[data-theme="light"] .cl-load-shell {
-  --well-bg: #e5e7eb;
-  --hover-bg-strong: #f3f4f6;
+.app-shell .cl-load-shell .card {
+  border-color: var(--border);
+  box-shadow: var(--shadow-xs), var(--glass-edge);
 }
