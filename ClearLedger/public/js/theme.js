@@ -12,7 +12,11 @@ export const BACKGROUND_STYLES = [
 ];
 
 // Small previews for the Settings picker (drawn with the active theme accent)
-const BG_THUMBS = {"blackhole": "<svg viewBox=\"0 0 100 58\" preserveAspectRatio=\"xMidYMid slice\"><defs><radialGradient id=\"tbH\" cx=\".62\" cy=\".5\" r=\".6\"><stop offset=\"0\" style=\"stop-color:var(--accent);stop-opacity:.5\"/><stop offset=\"1\" style=\"stop-color:var(--accent);stop-opacity:0\"/></radialGradient></defs><rect width=\"100\" height=\"58\" fill=\"url(#tbH)\"/><ellipse cx=\"62\" cy=\"29\" rx=\"30\" ry=\"6\" fill=\"none\" style=\"stroke:var(--accent-hover)\" stroke-width=\"2.4\" transform=\"rotate(-14 62 29)\"/><circle cx=\"62\" cy=\"29\" r=\"11\" fill=\"#000\" style=\"stroke:var(--accent-hover)\" stroke-width=\"1.2\"/><path d=\"M32 29A30 6 0 0 0 92 29\" fill=\"none\" style=\"stroke:var(--accent-hover)\" stroke-width=\"2.4\" transform=\"rotate(-14 62 29)\"/><circle cx=\"14\" cy=\"12\" r=\".8\" fill=\"#fff\" opacity=\".6\"/><circle cx=\"30\" cy=\"46\" r=\".8\" fill=\"#fff\" opacity=\".5\"/><circle cx=\"88\" cy=\"9\" r=\".8\" fill=\"#fff\" opacity=\".6\"/></svg>", "geometry": "<svg viewBox=\"0 0 100 58\" preserveAspectRatio=\"xMidYMid slice\" fill=\"none\"><polygon points=\"62,6 90,52 34,52\" style=\"stroke:var(--accent);fill:var(--accent)\" fill-opacity=\".16\" stroke-width=\"1.6\"/><polygon points=\"62,20 76,44 48,44\" style=\"stroke:var(--accent-hover)\" stroke-width=\"1.2\"/><polygon points=\"22,8 34,15 34,29 22,36 10,29 10,15\" style=\"stroke:var(--accent)\" stroke-width=\"1.4\"/><circle cx=\"22\" cy=\"44\" r=\"8\" style=\"stroke:var(--accent-hover)\" stroke-width=\"1.2\"/><rect x=\"74\" y=\"8\" width=\"14\" height=\"14\" style=\"stroke:var(--accent)\" stroke-width=\"1.2\" transform=\"rotate(20 81 15)\"/></svg>", "neon": "<svg viewBox=\"0 0 100 58\" preserveAspectRatio=\"xMidYMax slice\" fill=\"none\"><defs><linearGradient id=\"tnS\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" style=\"stop-color:var(--accent);stop-opacity:0\"/><stop offset=\"1\" style=\"stop-color:var(--accent-hover);stop-opacity:.45\"/></linearGradient></defs><rect width=\"100\" height=\"58\" fill=\"url(#tnS)\"/><g style=\"stroke:var(--accent-hover);fill:var(--bg-canvas)\" stroke-width=\"1.2\"><rect x=\"4\" y=\"30\" width=\"14\" height=\"28\"/><rect x=\"20\" y=\"18\" width=\"12\" height=\"40\"/><rect x=\"34\" y=\"34\" width=\"14\" height=\"24\"/><rect x=\"50\" y=\"10\" width=\"13\" height=\"48\"/><rect x=\"65\" y=\"26\" width=\"14\" height=\"32\"/><rect x=\"81\" y=\"36\" width=\"15\" height=\"22\"/></g><g style=\"fill:var(--accent-hover)\"><rect x=\"8\" y=\"35\" width=\"3\" height=\"3\"/><rect x=\"24\" y=\"24\" width=\"3\" height=\"3\"/><rect x=\"24\" y=\"34\" width=\"3\" height=\"3\"/><rect x=\"54\" y=\"18\" width=\"3\" height=\"3\"/><rect x=\"54\" y=\"30\" width=\"3\" height=\"3\"/><rect x=\"69\" y=\"32\" width=\"3\" height=\"3\"/><rect x=\"85\" y=\"42\" width=\"3\" height=\"3\"/></g></svg>"};
+const BG_THUMBS = {
+  blackhole: '<i class="bgthumb bgthumb-blackhole"></i>',
+  geometry: '<i class="bgthumb bgthumb-geometry"></i>',
+  neon: '<i class="bgthumb bgthumb-neon"></i>',
+};
 
 export const APPEARANCE_PRESETS = [
   {
@@ -180,6 +184,27 @@ function saveAppearance() {
   localStorage.setItem(APPEARANCE_KEY, JSON.stringify(appearance));
 }
 
+// Hue / saturation of a #hex colour, used to recolour the background pictures
+function hexHueSat(hex) {
+  let h = String(hex || '').replace('#', '');
+  if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+  const n = parseInt(h, 16);
+  if (!/^[0-9a-f]{6}$/i.test(h)) return { h: 220, s: 0.7 };
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let hue = 0;
+  if (d) {
+    if (mx === r) hue = ((g - b) / d) % 6;
+    else if (mx === g) hue = (b - r) / d + 2;
+    else hue = (r - g) / d + 4;
+    hue = Math.round(hue * 60);
+    if (hue < 0) hue += 360;
+  }
+  const l = (mx + mn) / 2;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  return { h: hue, s };
+}
+
 export function applyAppearance() {
   const dark = document.documentElement.getAttribute('data-theme') === 'dark';
   const preset = APPEARANCE_PRESETS.find((p) => p.id === appearance.preset) || APPEARANCE_PRESETS[0];
@@ -202,6 +227,10 @@ export function applyAppearance() {
     if (appearance.showBackground) el.setAttribute('data-bgfx', appearance.bgfx);
     else el.removeAttribute('data-bgfx');
   });
+
+  const acc = hexHueSat(pal.accent);
+  root.setProperty('--accent-hue', String(acc.h));
+  root.setProperty('--accent-sat', String(Math.min(1.2, Math.max(0.08, acc.s / 0.85)).toFixed(2)));
 
   const mutedTone = mixHex(pal.subtle, pal.border, 0.55);
   const borderStrong = mixHex(pal.border, pal.ink, dark ? 0.14 : 0.12);
