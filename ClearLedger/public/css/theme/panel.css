@@ -300,3 +300,21 @@ html[data-glass="off"] .app-shell .main-content {
     z-index: 2;
   }
 }
+
+/* ---------- Glowing border on the main page panel (all views) ----------
+   Same accent glow as the cards and the app frame. The panel is inset a little
+   so the outer glow is not clipped by the workspace, and the shadow sits on the
+   panel itself so it stays put while the content inside scrolls. */
+.app-shell .main-content {
+  margin: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  border-radius: 18px;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent),
+    0 0 18px -2px color-mix(in srgb, var(--accent) 40%, transparent),
+    0 0 48px -14px color-mix(in srgb, var(--accent) 32%, transparent),
+    inset 0 0 40px -22px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+@media (max-width: 900px) {
+  .app-shell .main-content { margin: 10px; border-radius: 14px; }
+}
