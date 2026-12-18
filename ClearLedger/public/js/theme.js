@@ -6,13 +6,13 @@ const APPEARANCE_KEY = 'cl_appearance_v6';
 const LEGACY_APPEARANCE_KEY = 'cl_appearance_v5';
 
 export const BACKGROUND_STYLES = [
-  { id: 'horizon',  name: 'Horizon' },
-  { id: 'aurora',   name: 'Aurora' },
-  { id: 'lattice',  name: 'Glow lattice' },
-  { id: 'rings',    name: 'Pulse rings' },
-  { id: 'prism',    name: 'Prism grid' },
-  { id: 'vignette', name: 'Spotlight' },
+  { id: 'blackhole', name: 'Black hole' },
+  { id: 'geometry',  name: 'Geometry' },
+  { id: 'neon',      name: 'Neon city' },
 ];
+
+// Small previews for the Settings picker (drawn with the active theme accent)
+const BG_THUMBS = {"blackhole": "<svg viewBox=\"0 0 100 58\" preserveAspectRatio=\"xMidYMid slice\"><defs><radialGradient id=\"tbH\" cx=\".62\" cy=\".5\" r=\".6\"><stop offset=\"0\" style=\"stop-color:var(--accent);stop-opacity:.5\"/><stop offset=\"1\" style=\"stop-color:var(--accent);stop-opacity:0\"/></radialGradient></defs><rect width=\"100\" height=\"58\" fill=\"url(#tbH)\"/><ellipse cx=\"62\" cy=\"29\" rx=\"30\" ry=\"6\" fill=\"none\" style=\"stroke:var(--accent-hover)\" stroke-width=\"2.4\" transform=\"rotate(-14 62 29)\"/><circle cx=\"62\" cy=\"29\" r=\"11\" fill=\"#000\" style=\"stroke:var(--accent-hover)\" stroke-width=\"1.2\"/><path d=\"M32 29A30 6 0 0 0 92 29\" fill=\"none\" style=\"stroke:var(--accent-hover)\" stroke-width=\"2.4\" transform=\"rotate(-14 62 29)\"/><circle cx=\"14\" cy=\"12\" r=\".8\" fill=\"#fff\" opacity=\".6\"/><circle cx=\"30\" cy=\"46\" r=\".8\" fill=\"#fff\" opacity=\".5\"/><circle cx=\"88\" cy=\"9\" r=\".8\" fill=\"#fff\" opacity=\".6\"/></svg>", "geometry": "<svg viewBox=\"0 0 100 58\" preserveAspectRatio=\"xMidYMid slice\" fill=\"none\"><polygon points=\"62,6 90,52 34,52\" style=\"stroke:var(--accent);fill:var(--accent)\" fill-opacity=\".16\" stroke-width=\"1.6\"/><polygon points=\"62,20 76,44 48,44\" style=\"stroke:var(--accent-hover)\" stroke-width=\"1.2\"/><polygon points=\"22,8 34,15 34,29 22,36 10,29 10,15\" style=\"stroke:var(--accent)\" stroke-width=\"1.4\"/><circle cx=\"22\" cy=\"44\" r=\"8\" style=\"stroke:var(--accent-hover)\" stroke-width=\"1.2\"/><rect x=\"74\" y=\"8\" width=\"14\" height=\"14\" style=\"stroke:var(--accent)\" stroke-width=\"1.2\" transform=\"rotate(20 81 15)\"/></svg>", "neon": "<svg viewBox=\"0 0 100 58\" preserveAspectRatio=\"xMidYMax slice\" fill=\"none\"><defs><linearGradient id=\"tnS\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" style=\"stop-color:var(--accent);stop-opacity:0\"/><stop offset=\"1\" style=\"stop-color:var(--accent-hover);stop-opacity:.45\"/></linearGradient></defs><rect width=\"100\" height=\"58\" fill=\"url(#tnS)\"/><g style=\"stroke:var(--accent-hover);fill:var(--bg-canvas)\" stroke-width=\"1.2\"><rect x=\"4\" y=\"30\" width=\"14\" height=\"28\"/><rect x=\"20\" y=\"18\" width=\"12\" height=\"40\"/><rect x=\"34\" y=\"34\" width=\"14\" height=\"24\"/><rect x=\"50\" y=\"10\" width=\"13\" height=\"48\"/><rect x=\"65\" y=\"26\" width=\"14\" height=\"32\"/><rect x=\"81\" y=\"36\" width=\"15\" height=\"22\"/></g><g style=\"fill:var(--accent-hover)\"><rect x=\"8\" y=\"35\" width=\"3\" height=\"3\"/><rect x=\"24\" y=\"24\" width=\"3\" height=\"3\"/><rect x=\"24\" y=\"34\" width=\"3\" height=\"3\"/><rect x=\"54\" y=\"18\" width=\"3\" height=\"3\"/><rect x=\"54\" y=\"30\" width=\"3\" height=\"3\"/><rect x=\"69\" y=\"32\" width=\"3\" height=\"3\"/><rect x=\"85\" y=\"42\" width=\"3\" height=\"3\"/></g></svg>"};
 
 export const APPEARANCE_PRESETS = [
   {
@@ -116,7 +116,7 @@ const BLUR_MAX = 28;
 const DEFAULT_APPEARANCE = {
   preset: 'sapphire',
   showBackground: true,
-  bgfx: 'horizon',
+  bgfx: 'blackhole',
   panelOpacity: 100,
   panelBlur: 0,
 };
@@ -307,7 +307,7 @@ export function appearanceCardHTML() {
 
   const bgTiles = BACKGROUND_STYLES.map((b) => `
     <button type="button" class="ap-bg-tile ${bgOn && appearance.bgfx === b.id ? 'active' : ''}" data-ap-bgfx="${b.id}">
-      <span class="ap-bg-prev" data-bgfx="${b.id}"></span>${b.name}
+      <span class="ap-bg-prev" data-bgfx="${b.id}">${BG_THUMBS[b.id] || ''}</span>${b.name}
     </button>`).join('');
 
   return `
