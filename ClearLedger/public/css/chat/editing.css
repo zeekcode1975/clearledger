@@ -1,0 +1,113 @@
+/* ==================== 13. INLINE MESSAGE EDITING ==================== */
+.msg-edited {
+  font-size: 10.5px;
+  font-style: italic;
+  opacity: 0.72;
+  margin-left: 4px;
+  cursor: help;
+}
+
+.msg-bubble.is-editing {
+  width: min(460px, 82vw);
+  max-width: 100%;
+  padding: 10px 12px;
+}
+
+.msg-edit-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.msg-edit-input {
+  width: 100%;
+  min-height: 44px;
+  max-height: 180px;
+  resize: none;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1.5px solid var(--accent);
+  background: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.45;
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+[data-theme="dark"] .msg-edit-input {
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
+}
+
+.msg-edit-input.is-invalid {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.22);
+  animation: clEditShake 0.28s ease;
+}
+
+@keyframes clEditShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+.msg-edit-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.msg-edit-hint {
+  font-size: 11px;
+  opacity: 0.82;
+}
+
+.msg-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.msg-edit-btn {
+  border-radius: 7px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: opacity 0.14s ease, background 0.14s ease;
+}
+
+.msg-edit-btn.cancel {
+  background: rgba(15, 23, 42, 0.12);
+  color: inherit;
+}
+
+.msg-edit-btn.save {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+[data-theme="dark"] .msg-edit-btn.save {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+.msg-edit-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+@media (max-width: 520px) {
+  .cl-ep-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  .msg-edit-hint {
+    display: none;
+  }
+}
