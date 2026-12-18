@@ -20,37 +20,30 @@
   --glow: color-mix(in srgb, var(--accent) 38%, transparent);
 }
 
-/* ---------- 2. BACKGROUND: aurora mesh + engineered grid (static, no lag) -- */
-/* Replaces the old picture artwork. Colours follow your accent theme. */
-.app-bg-art .bgart { display: none !important; }
-.app-bg-art::before,
-.app-bg-art::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
-.app-bg-art::before {                                  /* aurora glow */
+/* ---------- 2. BACKGROUND ------------------------------------------------- */
+/* Your Settings background picker is respected: the chosen artwork shows ON TOP of a
+   soft accent-coloured aurora base. Static, so it adds no lag. */
+.app-bg-art::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
   background:
-    radial-gradient(55% 48% at 10% 0%,   color-mix(in srgb, var(--accent) 34%, transparent), transparent 72%),
-    radial-gradient(48% 44% at 100% 8%,  color-mix(in srgb, #8b5cf6 26%, transparent), transparent 72%),
-    radial-gradient(52% 46% at 88% 100%, color-mix(in srgb, #06b6d4 22%, transparent), transparent 72%),
-    radial-gradient(40% 36% at 0% 100%,  color-mix(in srgb, var(--accent) 16%, transparent), transparent 72%);
+    radial-gradient(55% 48% at 10% 0%,   color-mix(in srgb, var(--accent) 30%, transparent), transparent 72%),
+    radial-gradient(48% 44% at 100% 8%,  color-mix(in srgb, #8b5cf6 22%, transparent), transparent 72%),
+    radial-gradient(52% 46% at 88% 100%, color-mix(in srgb, #06b6d4 18%, transparent), transparent 72%),
+    radial-gradient(40% 36% at 0% 100%,  color-mix(in srgb, var(--accent) 14%, transparent), transparent 72%);
 }
-.app-bg-art::after {                                   /* blueprint grid that fades out */
-  background-image:
-    linear-gradient(to right,  color-mix(in srgb, var(--text-primary) 10%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--text-primary) 10%, transparent) 1px, transparent 1px);
-  background-size: 56px 56px;
-  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 30%, #000 0%, transparent 80%);
-          mask-image: radial-gradient(ellipse 80% 70% at 50% 30%, #000 0%, transparent 80%);
-}
+.app-bg-art::after { content: none; }
+.app-bg-art .bgart { z-index: 1; }
 html[data-theme="light"] .app-bg-art::before { opacity: 0.55; }
-html[data-theme="light"] .app-bg-art::after  { opacity: 0.8; }
 
-/* Let the background actually show: the shell layers were fully opaque.
-   Translucent (no blur, so it stays fast) */
-html[data-bg="on"] .app-shell .sidebar,
-html[data-bg="on"] .app-shell .topbar { background: color-mix(in srgb, var(--bg-surface) 74%, transparent); }
-html[data-bg="on"] .app-shell .main-content { background: transparent; }
-.app-shell .card,
-.app-shell .kpi-card,
-.app-shell .verdict-panel { background: color-mix(in srgb, var(--bg-surface) 80%, transparent); }
+/* Settings > Panel opacity at 100% makes every layer solid, which hides ANY background.
+   Keep the panels slightly see-through in that solid mode so the picker always shows.
+   (Below 100% your own slider value is used instead.) No blur = no lag. */
+html[data-bg="on"][data-glass="off"] .app-shell .sidebar,
+html[data-bg="on"][data-glass="off"] .app-shell .topbar { background: color-mix(in srgb, var(--bg-surface) 72%, transparent); }
+html[data-bg="on"][data-glass="off"] .app-shell .main-content { background: transparent; }
+html[data-bg="on"][data-glass="off"] .app-shell .card,
+html[data-bg="on"][data-glass="off"] .app-shell .kpi-card,
+html[data-bg="on"][data-glass="off"] .app-shell .verdict-panel { background: color-mix(in srgb, var(--bg-surface) 80%, transparent); }
 
 /* ---------- 3. SURFACES -------------------------------------------------- */
 .app-shell .card,
