@@ -344,15 +344,16 @@
 .card-body-flush { padding: 0; }
 
 /* Cash visibility toggle */
-.verdict-eyebrow-lead {
-  display: inline-flex;
+.verdict-amount-row {
+  display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 12px;
 }
 .cash-eye-btn {
-  width: 30px;
-  height: 30px;
-  margin-left: -6px; /* optical alignment with the panel's left padding */
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
