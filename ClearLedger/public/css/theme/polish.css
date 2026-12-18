@@ -20,24 +20,37 @@
   --glow: color-mix(in srgb, var(--accent) 38%, transparent);
 }
 
-/* ---------- 2. BACKGROUND: static aurora mesh + dot grid (zero animation) - */
+/* ---------- 2. BACKGROUND: aurora mesh + engineered grid (static, no lag) -- */
+/* Replaces the old picture artwork. Colours follow your accent theme. */
+.app-bg-art .bgart { display: none !important; }
 .app-bg-art::before,
 .app-bg-art::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
-.app-bg-art::before {
+.app-bg-art::before {                                  /* aurora glow */
   background:
-    radial-gradient(46% 40% at 18% 22%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%),
-    radial-gradient(40% 36% at 82% 18%, color-mix(in srgb, #6366f1 18%, transparent), transparent 70%),
-    radial-gradient(44% 40% at 66% 88%, color-mix(in srgb, #06b6d4 16%, transparent), transparent 72%);
+    radial-gradient(55% 48% at 10% 0%,   color-mix(in srgb, var(--accent) 34%, transparent), transparent 72%),
+    radial-gradient(48% 44% at 100% 8%,  color-mix(in srgb, #8b5cf6 26%, transparent), transparent 72%),
+    radial-gradient(52% 46% at 88% 100%, color-mix(in srgb, #06b6d4 22%, transparent), transparent 72%),
+    radial-gradient(40% 36% at 0% 100%,  color-mix(in srgb, var(--accent) 16%, transparent), transparent 72%);
 }
-.app-bg-art::after {
-  background-image: radial-gradient(color-mix(in srgb, var(--text-primary) 14%, transparent) 1px, transparent 1.4px);
-  background-size: 28px 28px;
-  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 38%, #000 10%, transparent 78%);
-          mask-image: radial-gradient(ellipse 75% 65% at 50% 38%, #000 10%, transparent 78%);
-  opacity: 0.45;
+.app-bg-art::after {                                   /* blueprint grid that fades out */
+  background-image:
+    linear-gradient(to right,  color-mix(in srgb, var(--text-primary) 10%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--text-primary) 10%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 30%, #000 0%, transparent 80%);
+          mask-image: radial-gradient(ellipse 80% 70% at 50% 30%, #000 0%, transparent 80%);
 }
-html[data-theme="light"] .app-bg-art::before { opacity: 0.6; }
-html[data-theme="light"] .app-bg-art::after  { opacity: 0.3; }
+html[data-theme="light"] .app-bg-art::before { opacity: 0.55; }
+html[data-theme="light"] .app-bg-art::after  { opacity: 0.8; }
+
+/* Let the background actually show: the shell layers were fully opaque.
+   Translucent (no blur, so it stays fast) */
+html[data-bg="on"] .app-shell .sidebar,
+html[data-bg="on"] .app-shell .topbar { background: color-mix(in srgb, var(--bg-surface) 74%, transparent); }
+html[data-bg="on"] .app-shell .main-content { background: transparent; }
+.app-shell .card,
+.app-shell .kpi-card,
+.app-shell .verdict-panel { background: color-mix(in srgb, var(--bg-surface) 80%, transparent); }
 
 /* ---------- 3. SURFACES -------------------------------------------------- */
 .app-shell .card,
@@ -78,7 +91,10 @@ html[data-theme="light"] .app-bg-art::after  { opacity: 0.3; }
 
 /* ---------- 5. CONTROLS -------------------------------------------------- */
 .app-shell .icon-btn,
-.app-shell .btn-sm { min-width: var(--hit-min); min-height: var(--hit-min); }
+.app-shell .btn,
+.app-shell .btn-sm,
+.app-shell .brand-home-btn { min-height: var(--hit-min); }
+.app-shell .icon-btn { min-width: var(--hit-min); }
 .app-shell .icon-btn svg { width: var(--icon-md); height: var(--icon-md); }
 .app-shell .btn svg { width: var(--icon-sm); height: var(--icon-sm); flex-shrink: 0; }
 .app-shell .btn,
