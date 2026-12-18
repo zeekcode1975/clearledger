@@ -55,3 +55,23 @@
 }
 
 /* Chat styles live in /css/chat/ */
+
+/* Keyboard focus remains visible even on controls with custom hover styles. */
+:where(button, a[href], input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* Allow grid and flex children to shrink instead of widening the workspace. */
+.workspace, .main-content, .grid-2 > *, .grid-equal-2 > * {
+  min-width: 0;
+}
+@media (max-width: 680px) {
+  .toolbar-filters { min-width: 0; width: 100%; }
+  .toolbar-filters input, .toolbar-filters select {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar, .sidebar-header .sidebar-collapse-btn { transition: none; }
+}
