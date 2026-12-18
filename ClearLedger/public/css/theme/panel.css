@@ -168,14 +168,6 @@ html[data-theme="light"] .app-bg-art[data-bgfx] { opacity: 0.22; }
 .calcx .calcx-launch:hover,
 .qcx .qcx-launch:hover { background: transparent; }
 
-/* Let the background picture show through the cards (frosted) */
-[data-glass="off"] .app-shell .card,
-[data-glass="off"] .app-shell .verdict-panel {
-  background: color-mix(in srgb, var(--bg-surface) 72%, transparent);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
 /* ==========================================================================
    Fixed app window (desktop): the panel never scrolls. Sidebar and header stay
    put inside the frame; only the page content scrolls.
@@ -241,4 +233,38 @@ html[data-theme="light"] .app-bg-art[data-bgfx] { opacity: 0.22; }
   background: var(--card-glass);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
+}
+
+/* Do not paint the accent-tinted artwork during initial loading.
+   Keep the dashboard skeleton and its shimmer intact. */
+#app-shell:has(.cl-load-shell) #app-bg-art,
+#app-shell:has(.cl-load-shell) #app-bg-art::before,
+#app-shell:has(.cl-load-shell) #app-bg-art::after {
+  visibility: hidden !important;
+}
+#app-shell:has(.cl-load-shell) {
+  background: var(--bg-canvas, #111113);
+}
+
+/* Workspace surfaces share one opacity. Do not apply opacity to containers:
+   text, icons and controls must remain fully opaque. */
+.app-shell .sidebar,
+.app-shell .topbar,
+.app-shell .main-content,
+.app-shell .card,
+.app-shell .verdict-panel,
+.app-shell .kpi-card,
+.app-shell .games-card,
+.app-shell .chat-shell {
+  background-color: var(--card-glass);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+/* The artwork sits behind the workspace. A solid surface must cover it,
+   including the gutters between panels. */
+.app-shell .main-content { background: var(--card-glass); }
+html[data-glass="off"] .app-shell .sidebar,
+html[data-glass="off"] .app-shell .topbar,
+html[data-glass="off"] .app-shell .main-content {
+  background: var(--bg-surface);
 }

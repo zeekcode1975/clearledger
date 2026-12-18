@@ -486,19 +486,19 @@ export function applyAppearance() {
   const preset = APPEARANCE_PRESETS.find((p) => p.id === appearance.preset) || APPEARANCE_PRESETS[0];
   const pal = dark ? preset.dark : preset.light;
   const opacityPct = clampInt(appearance.panelOpacity, OPACITY_MIN, OPACITY_MAX, DEFAULT_APPEARANCE.panelOpacity);
-  const blurPx = clampInt(appearance.panelBlur, BLUR_MIN, BLUR_MAX, DEFAULT_APPEARANCE.panelBlur);
+  const blurPx = 0;
   const solid = opacityPct >= 100;
   const ratio = opacityPct / 100;
   const sidebarAlpha = ratio;
   const topbarAlpha = solid ? 1 : ratio;
   const cardAlpha = solid ? 1 : ratio;
   const subtleAlpha = ratio;
-  const menuAlpha = ratio;
+  const menuAlpha = solid ? 1 : Math.max(0.86, ratio);
   const satPct = solid || blurPx <= 0 ? 100 : Math.round(115 + (blurPx / BLUR_MAX) * 55);
   const root = document.documentElement.style;
 
   document.documentElement.setAttribute('data-bg', appearance.showBackground ? 'on' : 'off');
-  document.documentElement.setAttribute('data-glass', 'on');
+  document.documentElement.setAttribute('data-glass', solid ? 'off' : 'on');
   document.querySelectorAll('[data-bgfx-auto]').forEach((el) => {
     // Additional artwork is mounted here so existing page templates need no changes.
     for (const { id } of BACKGROUND_STYLES) {
@@ -536,8 +536,8 @@ export function applyAppearance() {
     '--card-glass': hexToRgba(pal.surface, cardAlpha),
     '--subtle-glass': hexToRgba(pal.subtle, subtleAlpha),
     '--menu-glass': hexToRgba(pal.surface, menuAlpha),
-    '--glass-blur': '0px',
-    '--glass-sat': '100%',
+    '--glass-blur': solid ? '0px' : `${blurPx}px`,
+    '--glass-sat': `${satPct}%`,
     '--glass-edge': solid
       ? '0 0 0 transparent'
       : (dark ? 'inset 0 1px 0 rgba(255, 255, 255, 0.06)' : 'inset 0 1px 0 rgba(255, 255, 255, 0.65)'),
@@ -603,7 +603,7 @@ export function appearanceCardHTML() {
   const dark = document.documentElement.getAttribute('data-theme') === 'dark';
   const bgOn = appearance.showBackground !== false;
   const opacityPct = clampInt(appearance.panelOpacity, OPACITY_MIN, OPACITY_MAX, DEFAULT_APPEARANCE.panelOpacity);
-  const blurPx = clampInt(appearance.panelBlur, BLUR_MIN, BLUR_MAX, DEFAULT_APPEARANCE.panelBlur);
+  const blurPx = 0;
   const swatches = APPEARANCE_PRESETS.map((preset) => {
     const pal = dark ? preset.dark : preset.light;
     return `
@@ -673,7 +673,7 @@ export function appearanceCardHTML() {
     <div class="ap-section">
       <p class="ap-label">Color Theme (60-30-10)</p>
       <div class="ap-grid">${swatches}</div>
-      <p class="ap-note">Panel opacity controls the sidebar, topbar, and cards together.</p>
+      <p class="ap-note">Panel opacity controls the workspace, sidebar, topbar and cards. At 100%, the workspace background artwork is hidden.</p>
     </div>
 
     <button type="button" class="btn btn-outline btn-sm" id="ap-reset-btn">Reset to Default</button>
