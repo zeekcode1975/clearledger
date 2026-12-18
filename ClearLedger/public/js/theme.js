@@ -36,96 +36,356 @@ const BG_THUMBS = {
 
 export const APPEARANCE_PRESETS = [
   {
-    id: 'obsidian',
-    name: 'Obsidian Studio',
-    harmony: 'Black + Spectrum Teal',
-    light: { canvas: '#f4f4f6', surface: '#ffffff', subtle: '#eeeef1', border: '#dcdce2', ink: '#0a0a0c', accent: '#0e9f88', accentHover: '#0b8673', accentSoft: '#e8f8f5', accentBorder: '#a6e6db' },
-    dark: { canvas: '#000000', surface: '#08080a', subtle: '#101013', border: '#26262b', ink: '#ffffff', accent: '#2dd4bb', accentHover: '#5eead4', accentSoft: 'rgba(45,212,187,0.12)', accentBorder: 'rgba(45,212,187,0.32)' },
+    "id": "obsidian",
+    "name": "Teal",
+    "harmony": "Neutral + Teal",
+    "light": {
+      "canvas": "#eff3f5",
+      "surface": "#ffffff",
+      "subtle": "#e6ecee",
+      "border": "#d3dce1",
+      "ink": "#171c26",
+      "accent": "#0f766e",
+      "accentHover": "#0d645e",
+      "accentSoft": "#ecf4f3",
+      "accentBorder": "#b2d3d1"
+    },
+    "dark": {
+      "canvas": "#0d171d",
+      "surface": "#162128",
+      "subtle": "#1d2b36",
+      "border": "#2b3e4a",
+      "ink": "#f1f5f9",
+      "accent": "#2dd4bf",
+      "accentHover": "#57ddcc",
+      "accentSoft": "#183439",
+      "accentBorder": "#1e615e"
+    }
   },
   {
-    id: 'mercury',
-    name: 'Mercury Emerald',
-    harmony: 'Neutral + Emerald',
-    light: { canvas: '#f7f8fa', surface: '#ffffff', subtle: '#f1f3f6', border: '#e4e7ec', ink: '#18181b', accent: '#059669', accentHover: '#047857', accentSoft: '#ecfdf5', accentBorder: '#a7f3d0' },
-    dark: { canvas: '#0d0f12', surface: '#14171c', subtle: '#1b1f26', border: '#252b36', ink: '#f4f5f7', accent: '#10b981', accentHover: '#34d399', accentSoft: 'rgba(16,185,129,0.14)', accentBorder: 'rgba(16,185,129,0.32)' },
+    "id": "mercury",
+    "name": "Emerald Green",
+    "harmony": "Neutral + Emerald Green",
+    "light": {
+      "canvas": "#eff3f4",
+      "surface": "#ffffff",
+      "subtle": "#e6ecee",
+      "border": "#d2dddf",
+      "ink": "#171c26",
+      "accent": "#047857",
+      "accentHover": "#03664a",
+      "accentSoft": "#ebf4f2",
+      "accentBorder": "#afd4c9"
+    },
+    "dark": {
+      "canvas": "#0d171c",
+      "surface": "#162027",
+      "subtle": "#1d2b35",
+      "border": "#2c3e47",
+      "ink": "#f1f5f9",
+      "accent": "#34d399",
+      "accentHover": "#5ddcad",
+      "accentSoft": "#193434",
+      "accentBorder": "#216050"
+    }
   },
   {
-    id: 'sapphire',
-    name: 'Nordic Sapphire',
-    harmony: 'Cool Monochromatic',
-    light: { canvas: '#f6f8fb', surface: '#ffffff', subtle: '#eff3f8', border: '#e1e7ef', ink: '#0f172a', accent: '#2563eb', accentHover: '#1d4ed8', accentSoft: '#eff6ff', accentBorder: '#bfdbfe' },
-    dark: { canvas: '#0b0f17', surface: '#121824', subtle: '#192130', border: '#253044', ink: '#f1f5f9', accent: '#3b82f6', accentHover: '#60a5fa', accentSoft: 'rgba(59,130,246,0.15)', accentBorder: 'rgba(59,130,246,0.34)' },
+    "id": "sapphire",
+    "name": "SaaS Blue",
+    "harmony": "Neutral + SaaS Blue",
+    "light": {
+      "canvas": "#f0f2f8",
+      "surface": "#ffffff",
+      "subtle": "#e7ebf3",
+      "border": "#d4dbe8",
+      "ink": "#171c26",
+      "accent": "#2563eb",
+      "accentHover": "#1f54c8",
+      "accentSoft": "#eef3fd",
+      "accentBorder": "#b9cdf9"
+    },
+    "dark": {
+      "canvas": "#0f151f",
+      "surface": "#181f2b",
+      "subtle": "#1f2939",
+      "border": "#2e3b4d",
+      "ink": "#f1f5f9",
+      "accent": "#60a5fa",
+      "accentHover": "#80b7fb",
+      "accentSoft": "#202d41",
+      "accentBorder": "#324f75"
+    }
   },
   {
-    id: 'indigo',
-    name: 'Linear Indigo',
-    harmony: 'Cool Analogous',
-    light: { canvas: '#f7f7fb', surface: '#ffffff', subtle: '#f0f1f7', border: '#e3e5ef', ink: '#18181b', accent: '#4f46e5', accentHover: '#4338ca', accentSoft: '#eef2ff', accentBorder: '#c7d2fe' },
-    dark: { canvas: '#0d0e14', surface: '#141620', subtle: '#1c1f2c', border: '#282c3d', ink: '#f4f5f7', accent: '#6366f1', accentHover: '#818cf8', accentSoft: 'rgba(99,102,241,0.15)', accentBorder: 'rgba(99,102,241,0.35)' },
+    "id": "indigo",
+    "name": "Indigo",
+    "harmony": "Neutral + Indigo",
+    "light": {
+      "canvas": "#f1f2f8",
+      "surface": "#ffffff",
+      "subtle": "#e8eaf3",
+      "border": "#d6dae8",
+      "ink": "#171c26",
+      "accent": "#4f46e5",
+      "accentHover": "#433cc3",
+      "accentSoft": "#f1f0fd",
+      "accentBorder": "#c7c4f7"
+    },
+    "dark": {
+      "canvas": "#10141f",
+      "surface": "#191e2a",
+      "subtle": "#212839",
+      "border": "#30394d",
+      "ink": "#f1f5f9",
+      "accent": "#818cf8",
+      "accentHover": "#9aa3f9",
+      "accentSoft": "#242a41",
+      "accentBorder": "#3e4574"
+    }
   },
   {
-    id: 'sage',
-    name: 'Studio Sage',
-    harmony: 'Warm Analogous',
-    light: { canvas: '#f6f6f3', surface: '#ffffff', subtle: '#efefe9', border: '#e2e2d8', ink: '#1c1917', accent: '#2f6f5e', accentHover: '#24584a', accentSoft: '#edf5f2', accentBorder: '#bad8ce' },
-    dark: { canvas: '#0f1110', surface: '#161917', subtle: '#1e2220', border: '#2b302d', ink: '#f5f5f4', accent: '#3d9980', accentHover: '#52b298', accentSoft: 'rgba(61,153,128,0.15)', accentBorder: 'rgba(61,153,128,0.34)' },
+    "id": "sage",
+    "name": "Sage Green",
+    "harmony": "Neutral + Sage Green",
+    "light": {
+      "canvas": "#f0f3f4",
+      "surface": "#ffffff",
+      "subtle": "#e8ecee",
+      "border": "#d5dce0",
+      "ink": "#171c26",
+      "accent": "#3f765b",
+      "accentHover": "#36644d",
+      "accentSoft": "#f0f4f2",
+      "accentBorder": "#c2d3cb"
+    },
+    "dark": {
+      "canvas": "#10161c",
+      "surface": "#192027",
+      "subtle": "#212a35",
+      "border": "#303c47",
+      "ink": "#f1f5f9",
+      "accent": "#86b99a",
+      "accentHover": "#9ec7ae",
+      "accentSoft": "#253034",
+      "accentBorder": "#405650"
+    }
   },
   {
-    id: 'amber',
-    name: 'Warm Copper',
-    harmony: 'Complementary Warm',
-    light: { canvas: '#f8f6f3', surface: '#ffffff', subtle: '#f2eee9', border: '#e6dfd7', ink: '#1c1917', accent: '#c25e34', accentHover: '#a64d27', accentSoft: '#fdf2ed', accentBorder: '#f0cbb9' },
-    dark: { canvas: '#110f0e', surface: '#191614', subtle: '#221e1b', border: '#312b27', ink: '#f5f5f4', accent: '#df7b50', accentHover: '#eb916a', accentSoft: 'rgba(223,123,80,0.15)', accentBorder: 'rgba(223,123,80,0.34)' },
+    "id": "amber",
+    "name": "Orange",
+    "harmony": "Neutral + Orange",
+    "light": {
+      "canvas": "#f4f1f2",
+      "surface": "#ffffff",
+      "subtle": "#eceaeb",
+      "border": "#ddd9db",
+      "ink": "#171c26",
+      "accent": "#c2410c",
+      "accentHover": "#a5370a",
+      "accentSoft": "#faf0ec",
+      "accentBorder": "#ebc2b1"
+    },
+    "dark": {
+      "canvas": "#141518",
+      "surface": "#1d1e24",
+      "subtle": "#262831",
+      "border": "#373a42",
+      "ink": "#f1f5f9",
+      "accent": "#fb923c",
+      "accentHover": "#fca863",
+      "accentSoft": "#352b26",
+      "accentBorder": "#6c482c"
+    }
   },
   {
-    id: 'graphite',
-    name: 'Pure Graphite',
-    harmony: 'Achromatic Minimal',
-    light: { canvas: '#f7f7f8', surface: '#ffffff', subtle: '#f0f0f2', border: '#e4e4e7', ink: '#18181b', accent: '#3f3f46', accentHover: '#27272a', accentSoft: '#f4f4f5', accentBorder: '#d4d4d8' },
-    dark: { canvas: '#0c0c0e', surface: '#141417', subtle: '#1c1c21', border: '#27272e', ink: '#f4f4f5', accent: '#a1a1aa', accentHover: '#d4d4d8', accentSoft: 'rgba(161,161,170,0.14)', accentBorder: 'rgba(161,161,170,0.3)' },
+    "id": "graphite",
+    "name": "Graphite Grey",
+    "harmony": "Neutral + Graphite Grey",
+    "light": {
+      "canvas": "#f1f2f4",
+      "surface": "#ffffff",
+      "subtle": "#e9eaee",
+      "border": "#d7dae0",
+      "ink": "#171c26",
+      "accent": "#52525b",
+      "accentHover": "#46464d",
+      "accentSoft": "#f1f1f2",
+      "accentBorder": "#c8c8cb"
+    },
+    "dark": {
+      "canvas": "#11151c",
+      "surface": "#1a1f28",
+      "subtle": "#222935",
+      "border": "#323b48",
+      "ink": "#f1f5f9",
+      "accent": "#a1a1aa",
+      "accentHover": "#b4b4bb",
+      "accentSoft": "#292d36",
+      "accentBorder": "#4a4d56"
+    }
   },
   {
-    id: 'teal',
-    name: 'Ocean Teal',
-    harmony: 'Marine Analogous',
-    light: { canvas: '#f5f9f9', surface: '#ffffff', subtle: '#edf4f4', border: '#dce7e7', ink: '#132024', accent: '#0f766e', accentHover: '#115e59', accentSoft: '#f0fdfa', accentBorder: '#99f6e4' },
-    dark: { canvas: '#0b1011', surface: '#121a1c', subtle: '#192326', border: '#243338', ink: '#f0f7f7', accent: '#14b8a6', accentHover: '#2dd4bf', accentSoft: 'rgba(20,184,166,0.15)', accentBorder: 'rgba(20,184,166,0.34)' },
+    "id": "teal",
+    "name": "Cyan",
+    "harmony": "Neutral + Cyan",
+    "light": {
+      "canvas": "#eff3f5",
+      "surface": "#ffffff",
+      "subtle": "#e6ecf0",
+      "border": "#d2dce3",
+      "ink": "#171c26",
+      "accent": "#0e7490",
+      "accentHover": "#0c637a",
+      "accentSoft": "#ecf4f6",
+      "accentBorder": "#b2d3db"
+    },
+    "dark": {
+      "canvas": "#0d171f",
+      "surface": "#15202a",
+      "subtle": "#1c2b39",
+      "border": "#2a3e4c",
+      "ink": "#f1f5f9",
+      "accent": "#22d3ee",
+      "accentHover": "#4edcf1",
+      "accentSoft": "#17343f",
+      "accentBorder": "#1a6070"
+    }
   },
   {
-    id: 'burgundy',
-    name: 'Burgundy Wine',
-    harmony: 'Editorial Contrast',
-    light: { canvas: '#f8f6f6', surface: '#ffffff', subtle: '#f2eeee', border: '#e6dede', ink: '#1f1619', accent: '#9f1239', accentHover: '#881337', accentSoft: '#fff1f2', accentBorder: '#fecdd3' },
-    dark: { canvas: '#110d0f', surface: '#191316', subtle: '#231a1e', border: '#33262c', ink: '#f7f3f4', accent: '#e14968', accentHover: '#f06984', accentSoft: 'rgba(225,73,104,0.15)', accentBorder: 'rgba(225,73,104,0.34)' },
+    "id": "burgundy",
+    "name": "Red",
+    "harmony": "Neutral + Red",
+    "light": {
+      "canvas": "#f4f1f2",
+      "surface": "#ffffff",
+      "subtle": "#ece9eb",
+      "border": "#ddd7dc",
+      "ink": "#171c26",
+      "accent": "#b91c1c",
+      "accentHover": "#9d1818",
+      "accentSoft": "#f9eded",
+      "accentBorder": "#e9b6b6"
+    },
+    "dark": {
+      "canvas": "#14131a",
+      "surface": "#1d1d26",
+      "subtle": "#262733",
+      "border": "#373845",
+      "ink": "#f1f5f9",
+      "accent": "#f87171",
+      "accentHover": "#f98d8d",
+      "accentSoft": "#35262e",
+      "accentBorder": "#6b3b41"
+    }
   },
   {
-    id: 'cobalt',
-    name: 'Cobalt Steel',
-    harmony: 'Architectural Cool',
-    light: { canvas: '#f5f8fa', surface: '#ffffff', subtle: '#edf2f6', border: '#dde6ee', ink: '#111b27', accent: '#0369a1', accentHover: '#075985', accentSoft: '#f0f9ff', accentBorder: '#bae6fd' },
-    dark: { canvas: '#0b0f14', surface: '#121922', subtle: '#19222e', border: '#253243', ink: '#f0f5fa', accent: '#38bdf8', accentHover: '#7dd3fc', accentSoft: 'rgba(56,189,248,0.14)', accentBorder: 'rgba(56,189,248,0.32)' },
+    "id": "cobalt",
+    "name": "Sky Blue",
+    "harmony": "Neutral + Sky Blue",
+    "light": {
+      "canvas": "#eff2f6",
+      "surface": "#ffffff",
+      "subtle": "#e6ebf0",
+      "border": "#d2dce4",
+      "ink": "#171c26",
+      "accent": "#0369a1",
+      "accentHover": "#035989",
+      "accentSoft": "#ebf3f7",
+      "accentBorder": "#aecfe1"
+    },
+    "dark": {
+      "canvas": "#0e161f",
+      "surface": "#16202a",
+      "subtle": "#1d2a39",
+      "border": "#2c3c4d",
+      "ink": "#f1f5f9",
+      "accent": "#38bdf8",
+      "accentHover": "#60caf9",
+      "accentSoft": "#1a3141",
+      "accentBorder": "#225874"
+    }
   },
   {
-    id: 'ochre',
-    name: 'Amber Ochre',
-    harmony: 'Warm Earth Tonal',
-    light: { canvas: '#f9f7f3', surface: '#ffffff', subtle: '#f3efe6', border: '#e7e0d2', ink: '#1f1a14', accent: '#b45309', accentHover: '#92400e', accentSoft: '#fffbeb', accentBorder: '#fde68a' },
-    dark: { canvas: '#110f0c', surface: '#1a1712', subtle: '#231f18', border: '#332d23', ink: '#f7f4ee', accent: '#d99126', accentHover: '#eab04f', accentSoft: 'rgba(217,145,38,0.15)', accentBorder: 'rgba(217,145,38,0.34)' },
+    "id": "ochre",
+    "name": "Amber",
+    "harmony": "Neutral + Amber",
+    "light": {
+      "canvas": "#f3f2f2",
+      "surface": "#ffffff",
+      "subtle": "#ebebeb",
+      "border": "#dbdbda",
+      "ink": "#171c26",
+      "accent": "#a16207",
+      "accentHover": "#895306",
+      "accentSoft": "#f7f2eb",
+      "accentBorder": "#e1cdb0"
+    },
+    "dark": {
+      "canvas": "#141617",
+      "surface": "#1d2023",
+      "subtle": "#262a2f",
+      "border": "#373c40",
+      "ink": "#f1f5f9",
+      "accent": "#fbbf24",
+      "accentHover": "#fccc50",
+      "accentSoft": "#353123",
+      "accentBorder": "#6c5923"
+    }
   },
   {
-    id: 'rosewood',
-    name: 'Rosewood Clay',
-    harmony: 'Muted Split-Warm',
-    light: { canvas: '#f8f5f6', surface: '#ffffff', subtle: '#f2ecee', border: '#e6dce0', ink: '#21181c', accent: '#9d435b', accentHover: '#823449', accentSoft: '#fdf2f5', accentBorder: '#efc8d3' },
-    dark: { canvas: '#110d0f', surface: '#1a1417', subtle: '#241b20', border: '#34282f', ink: '#f7f2f4', accent: '#cf6b86', accentHover: '#df88a0', accentSoft: 'rgba(207,107,134,0.15)', accentBorder: 'rgba(207,107,134,0.34)' },
+    "id": "rosewood",
+    "name": "Rose Pink",
+    "harmony": "Neutral + Rose Pink",
+    "light": {
+      "canvas": "#f4f0f4",
+      "surface": "#ffffff",
+      "subtle": "#ece8ee",
+      "border": "#ddd7e0",
+      "ink": "#171c26",
+      "accent": "#be185d",
+      "accentHover": "#a2144f",
+      "accentSoft": "#faedf2",
+      "accentBorder": "#eab5cb"
+    },
+    "dark": {
+      "canvas": "#14131d",
+      "surface": "#1d1d28",
+      "subtle": "#262736",
+      "border": "#373849",
+      "ink": "#f1f5f9",
+      "accent": "#f472b6",
+      "accentHover": "#f68ec5",
+      "accentSoft": "#342638",
+      "accentBorder": "#6a3b5b"
+    }
   },
   {
-    id: 'pine',
-    name: 'Midnight Pine',
-    harmony: 'Deep Forest Tonal',
-    light: { canvas: '#f5f7f5', surface: '#ffffff', subtle: '#edf1ed', border: '#dde4dd', ink: '#141e17', accent: '#166534', accentHover: '#14532d', accentSoft: '#f0fdf4', accentBorder: '#bbf7d0' },
-    dark: { canvas: '#0b100d', surface: '#121915', subtle: '#19221d', border: '#25332b', ink: '#f1f6f3', accent: '#34a867', accentHover: '#52c182', accentSoft: 'rgba(52,168,103,0.15)', accentBorder: 'rgba(52,168,103,0.34)' },
-  },
+    "id": "pine",
+    "name": "Purple",
+    "harmony": "Neutral + Purple",
+    "light": {
+      "canvas": "#f2f1f7",
+      "surface": "#ffffff",
+      "subtle": "#eae9f2",
+      "border": "#d9d7e6",
+      "ink": "#171c26",
+      "accent": "#7e22ce",
+      "accentHover": "#6b1daf",
+      "accentSoft": "#f5edfb",
+      "accentBorder": "#d6b8ef"
+    },
+    "dark": {
+      "canvas": "#12141f",
+      "surface": "#1b1e2b",
+      "subtle": "#232739",
+      "border": "#34394d",
+      "ink": "#f1f5f9",
+      "accent": "#c084fc",
+      "accentHover": "#cd9dfd",
+      "accentSoft": "#2d2941",
+      "accentBorder": "#564275"
+    }
+  }
 ];
 
 const OPACITY_MIN = 20;
@@ -229,16 +489,16 @@ export function applyAppearance() {
   const blurPx = clampInt(appearance.panelBlur, BLUR_MIN, BLUR_MAX, DEFAULT_APPEARANCE.panelBlur);
   const solid = opacityPct >= 100;
   const ratio = opacityPct / 100;
-  const sidebarAlpha = solid ? 1 : Math.max(0.16, ratio - 0.04);
+  const sidebarAlpha = ratio;
   const topbarAlpha = solid ? 1 : ratio;
   const cardAlpha = solid ? 1 : ratio;
-  const subtleAlpha = solid ? 1 : Math.max(0.14, ratio * 0.8);
-  const menuAlpha = solid ? 1 : Math.max(0.86, ratio);
+  const subtleAlpha = ratio;
+  const menuAlpha = ratio;
   const satPct = solid || blurPx <= 0 ? 100 : Math.round(115 + (blurPx / BLUR_MAX) * 55);
   const root = document.documentElement.style;
 
   document.documentElement.setAttribute('data-bg', appearance.showBackground ? 'on' : 'off');
-  document.documentElement.setAttribute('data-glass', solid ? 'off' : 'on');
+  document.documentElement.setAttribute('data-glass', 'on');
   document.querySelectorAll('[data-bgfx-auto]').forEach((el) => {
     // Additional artwork is mounted here so existing page templates need no changes.
     for (const { id } of BACKGROUND_STYLES) {
@@ -276,8 +536,8 @@ export function applyAppearance() {
     '--card-glass': hexToRgba(pal.surface, cardAlpha),
     '--subtle-glass': hexToRgba(pal.subtle, subtleAlpha),
     '--menu-glass': hexToRgba(pal.surface, menuAlpha),
-    '--glass-blur': solid ? '0px' : `${blurPx}px`,
-    '--glass-sat': `${satPct}%`,
+    '--glass-blur': '0px',
+    '--glass-sat': '100%',
     '--glass-edge': solid
       ? '0 0 0 transparent'
       : (dark ? 'inset 0 1px 0 rgba(255, 255, 255, 0.06)' : 'inset 0 1px 0 rgba(255, 255, 255, 0.65)'),
@@ -407,32 +667,13 @@ export function appearanceCardHTML() {
         </div>
       </div>
 
-      <div class="ap-slider-box">
-        <div class="ap-slider-head">
-          <label class="ap-label" for="ap-blur-slider">Glass Blur</label>
-          <span id="ap-blur-val" class="ap-slider-val">${blurPx}px</span>
-        </div>
-        <input
-          type="range"
-          id="ap-blur-slider"
-          class="ap-range"
-          min="${BLUR_MIN}"
-          max="${BLUR_MAX}"
-          step="1"
-          value="${blurPx}"
-          style="--slider-pct:${sliderPercent(blurPx, BLUR_MIN, BLUR_MAX)}"
-        />
-        <div class="ap-slider-scale">
-          <span>Clear (0px)</span>
-          <span>Frosted (${BLUR_MAX}px)</span>
-        </div>
-      </div>
+
     </div>
 
     <div class="ap-section">
       <p class="ap-label">Color Theme (60-30-10)</p>
       <div class="ap-grid">${swatches}</div>
-      <p class="ap-note">Adjust opacity and blur to control how clearly the background shows through the sidebar, topbar, and all cards.</p>
+      <p class="ap-note">Panel opacity controls the sidebar, topbar, and cards together.</p>
     </div>
 
     <button type="button" class="btn btn-outline btn-sm" id="ap-reset-btn">Reset to Default</button>
@@ -476,19 +717,6 @@ export function bindAppearanceControls(onToast) {
       applyAppearance();
     });
     opacitySlider.addEventListener('change', saveAppearance);
-  }
-
-  const blurSlider = document.getElementById('ap-blur-slider');
-  const blurVal = document.getElementById('ap-blur-val');
-  if (blurSlider) {
-    blurSlider.addEventListener('input', () => {
-      const val = clampInt(blurSlider.value, BLUR_MIN, BLUR_MAX, DEFAULT_APPEARANCE.panelBlur);
-      appearance.panelBlur = val;
-      if (blurVal) blurVal.textContent = `${val}px`;
-      blurSlider.style.setProperty('--slider-pct', sliderPercent(val, BLUR_MIN, BLUR_MAX));
-      applyAppearance();
-    });
-    blurSlider.addEventListener('change', saveAppearance);
   }
 
   host.querySelectorAll('[data-ap-preset]').forEach((btn) => {

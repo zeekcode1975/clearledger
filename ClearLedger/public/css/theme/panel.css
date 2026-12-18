@@ -234,3 +234,11 @@ html[data-theme="light"] .app-bg-art[data-bgfx] { opacity: 0.22; }
 
 .app-bg-art[data-bgfx="mosaic"] .bgart-mosaic { display: block; }
 .bgart-mosaic, .bgthumb-mosaic { --art: url(/img/bg-mosaic.svg); }
+
+/* One surface opacity for the entire app shell, including desktop and mobile. */
+.app-shell .sidebar,
+.app-shell .topbar {
+  background: var(--card-glass);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
