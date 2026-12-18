@@ -1,0 +1,131 @@
+/* ==========================================================================
+   ClearLedger — Typography system (loads last)
+   Single source of truth for font families, weights, scale and rhythm.
+   Components must use these tokens; do not declare font families elsewhere.
+
+   Base: html is 14px, so 1rem = 14px. All sizes below are in rem.
+   ========================================================================== */
+
+/* Metric-matched fallback: keeps text from jumping when Inter swaps in */
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial'), local('Helvetica Neue'), local('Helvetica');
+  size-adjust: 107.4%;
+  ascent-override: 90.2%;
+  descent-override: 22.5%;
+  line-gap-override: 0%;
+}
+
+:root {
+  /* Families */
+  --font-sans: 'Inter', 'Inter Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: var(--font-sans);
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+  /* Weights (Inter 400/500/600/700 are the only ones loaded) */
+  --fw-regular: 400;   /* body copy */
+  --fw-medium: 500;    /* secondary UI, nav */
+  --fw-semibold: 600;  /* buttons, labels, headings */
+  --fw-bold: 700;      /* page + modal titles, big numbers */
+
+  /* Scale */
+  --fs-2xs: 0.82rem;   /* 11.5px  smallest allowed: badges, hints, timestamps */
+  --fs-xs: 0.86rem;    /* 12px    labels, captions, small buttons */
+  --fs-sm: 0.93rem;    /* 13px    buttons, table cells, secondary text */
+  --fs-base: 1rem;     /* 14px    body, inputs */
+  --fs-md: 1.14rem;    /* 16px    card titles, lead text */
+
+  /* Rhythm */
+  --lh-body: 1.5;
+  --lh-snug: 1.35;
+  --lh-heading: 1.25;
+  --ls-heading: -0.02em;
+  --ls-small: 0.005em;  /* tiny type needs a hair of air, not tight tracking */
+}
+
+html, body {
+  font-family: var(--font-sans);
+  font-weight: var(--fw-regular);
+  line-height: var(--lh-body);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+  font-synthesis-weight: none;   /* never fake a bold we did not load */
+  font-optical-sizing: auto;
+}
+
+/* Form controls inherit the family but browsers don't by default */
+button, input, select, textarea { font-family: inherit; line-height: var(--lh-snug); }
+
+/* Headings */
+h1, h2, h3, h4,
+.page-title, .card-title, .modal-header h3,
+.auth-card-head h2, .profile-hero-meta h3 {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-heading);
+  letter-spacing: var(--ls-heading);
+}
+.auth-card-head h2, .profile-hero-meta h3, .modal-header h3 { font-weight: var(--fw-bold); }
+
+/* Buttons: 600 labels, never below 12px */
+.btn { font-size: var(--fs-sm); font-weight: var(--fw-semibold); letter-spacing: 0; line-height: 1.2; }
+.btn-sm { font-size: var(--fs-xs); }
+.btn-lg { font-size: var(--fs-base); }
+.lp-pill { font-weight: var(--fw-semibold); letter-spacing: 0; }
+
+/* Inputs: 14px on desktop, 16px on touch so iOS does not zoom on focus */
+input, select, textarea { font-size: var(--fs-base); font-weight: var(--fw-regular); }
+@media (max-width: 900px) {
+  input[type="text"], input[type="email"], input[type="password"], input[type="number"],
+  input[type="date"], input[type="month"], input[type="search"], select, textarea, .chat-input {
+    font-size: 16px;
+  }
+}
+
+/* Labels, nav, cards */
+.form-group label { font-size: var(--fs-xs); font-weight: var(--fw-semibold); letter-spacing: var(--ls-small); }
+.nav-item { font-weight: var(--fw-medium); }
+.nav-item.active { font-weight: var(--fw-semibold); }
+.card-title { font-size: var(--fs-base); }
+.page-title { font-size: var(--fs-md); }
+.empty-state strong { font-size: var(--fs-base); font-weight: var(--fw-semibold); }
+.toast-title { font-weight: var(--fw-semibold); }
+.toast-msg { font-size: var(--fs-xs); line-height: var(--lh-snug); }
+
+/* Numbers: mono, tabular, slightly looser than headings */
+.num, .kpi-value, td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* Small-type floor (was 9–11px in places) */
+.profile-stat span,
+.cl-cal-dow span,
+.attendance-tag,
+.msg-edit-hint,
+.cl-gp-footer,
+.chat-char-count,
+.chat-gif-badge {
+  font-size: var(--fs-2xs);
+  letter-spacing: var(--ls-small);
+}
+.chat-tool-gif { font-size: var(--fs-2xs); }
+
+/* Chat messages: comfortable reading size and rhythm */
+.chat-input { line-height: var(--lh-snug); }
+
+/* ---------- Landing: no light weights on readable text ---------------------
+   Inter 300 is not loaded; these were relying on a thin weight for body copy. */
+.auth-screen { font-weight: var(--fw-regular); }
+.lp-h1, .lp-h1 span, .lp-h1 strong,
+.lp-h2, .lp-h2 strong,
+.lp-steps h3,
+.lp-start .auth-card-head h2 { font-weight: var(--fw-semibold); }
+.lp-lead, .lp-backed, .lp-kicker, .lp-row, .lp-row b, .lp-note,
+.lp-fcard p, .lp-steps p { font-weight: var(--fw-regular); }
+.lp-lead { font-size: 1.1rem; line-height: var(--lh-body); }
+.lp-links a, .lp-brand { font-weight: var(--fw-medium); }
+.lp-m-card strong { font-weight: var(--fw-medium); }
+.lp-note { font-size: var(--fs-xs); }
+.lp-fcard small, .lp-fcard strong { font-weight: var(--fw-medium); }
+.lp-fcard small { font-size: var(--fs-2xs); }
+/* (The tiny text inside the decorative app mock-ups on the landing page is
+   illustration, not UI, and is intentionally left small.) */

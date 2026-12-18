@@ -1,0 +1,155 @@
+/* ==================== 3. BUTTONS, INPUTS & FORMS ==================== */
+button, input, select, textarea {
+  font-family: inherit;
+  font-size: 0.89rem;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 15px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.btn:disabled { opacity: 0.48; cursor: not-allowed; }
+
+/* Busy state (js/busy.js): spinner + short label while an action is running */
+[data-cl-busy="1"]:disabled { opacity: 0.88; cursor: progress; }
+.cl-btn-spin {
+  flex: none;
+  width: 0.95em;
+  height: 0.95em;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  opacity: 0.9;
+  animation: clBtnSpin 0.7s linear infinite;
+}
+/* zero specificity: buttons that already set their own layout keep it */
+:where([data-cl-busy="1"]) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+@keyframes clBtnSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .cl-btn-spin { animation-duration: 1.8s; }
+}
+.btn-sm { padding: 6px 11px; font-size: 0.8rem; }
+.btn-lg { padding: 11px 18px; font-size: 0.92rem; }
+.btn-block { width: 100%; }
+
+.btn-primary {
+  background: var(--primary);
+  color: var(--primary-text);
+}
+.btn-primary:hover { background: var(--primary-hover); }
+
+.btn-emerald {
+  background: var(--accent);
+  color: #ffffff;
+}
+.btn-emerald:hover { background: var(--accent-hover); }
+
+.btn-danger {
+  background: var(--crimson);
+  color: #ffffff;
+}
+.btn-danger:hover { opacity: 0.9; }
+
+.btn-outline {
+  background: var(--card-glass);
+  color: var(--text-primary);
+  border-color: var(--border);
+}
+.btn-outline:hover { background: var(--hover-bg); border-color: var(--hover-border); }
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-secondary);
+  border-color: var(--border);
+}
+.btn-ghost:hover { background: var(--hover-bg); border-color: var(--hover-border); color: var(--text-primary); }
+
+.btn-link-danger {
+  background: transparent;
+  color: var(--crimson);
+  border-color: transparent;
+  padding: 6px 9px;
+  font-size: 0.8rem;
+}
+.btn-link-danger:hover { background: var(--crimson-soft); }
+
+.icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 1.15rem;
+  line-height: 1;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.icon-btn:hover { background: var(--hover-bg); color: var(--text-primary); border-color: var(--hover-border); }
+.icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="date"],
+input[type="month"],
+input[type="search"],
+select,
+textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--card-glass);
+  color: var(--text-primary);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+select option {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+input:disabled {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+textarea { resize: vertical; min-height: 68px; }
+
+.form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.form-group label { font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); }
+.form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+
+.checkbox-row {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 0.85rem; color: var(--text-secondary);
+  margin: 4px 0 16px; cursor: pointer;
+}
+.checkbox-row input { width: auto; accent-color: var(--accent); }
+
+.alert-banner {
+  padding: 10px 13px; border-radius: var(--radius-sm); font-size: 0.84rem; margin-bottom: 16px;
+}
+.alert-banner.error {
+  background: var(--crimson-soft); color: var(--crimson); border: 1px solid var(--crimson-border);
+}

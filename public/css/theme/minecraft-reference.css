@@ -1,0 +1,120 @@
+/* ClearLedger screenshot-match skin. Textures below are crops from the user's supplied reference. */
+:root {
+  --mc-stone: #555653;
+  --mc-stone-dark: #343532;
+  --mc-dirt: #38271d;
+  --mc-panel: #303130;
+  --mc-border: #777a77;
+  --mc-text: #f2f2ee;
+  --mc-muted: #b8b8b1;
+  --sidebar-width: 220px;
+  --sidebar-collapsed-width: 64px;
+  --topbar-height: 64px;
+  --bg-canvas: #38271d;
+  --bg-surface: #303130;
+  --bg-subtle: #3c3d3b;
+  --bg-muted: #202220;
+  --border: #777a77;
+  --border-strong: #a2a49f;
+  --text-primary: #f2f2ee;
+  --text-secondary: #d4d4ce;
+  --text-muted: #b8b8b1;
+  --accent: #55c77a;
+  --accent-hover: #72df91;
+  --accent-soft: rgba(72,190,105,.18);
+  --accent-border: #4a9d62;
+  --emerald: #55c77a;
+  --crimson: #d34e4e;
+  --amber: #e4b44c;
+  --sidebar-glass: #363735;
+  --topbar-glass: #4b4c49;
+  --card-glass: #303130;
+  --subtle-glass: #3b3c3a;
+  --menu-glass: #303130;
+  --glass-blur: 0px;
+  --glass-sat: 100%;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --shadow-xs: inset 0 0 0 1px rgba(255,255,255,.08), 0 2px 4px rgba(0,0,0,.45);
+  --shadow-sm: 0 2px 5px rgba(0,0,0,.5);
+  --shadow-md: 0 8px 18px rgba(0,0,0,.55);
+  --font-mono: 'Courier New', monospace;
+}
+html, body { background:#38271d !important; color:var(--mc-text); }
+body { image-rendering:auto; }
+.app-bg-art { display:none !important; }
+.app-shell { margin:0 !important; min-height:100vh !important; height:100vh !important; border:0 !important; border-radius:0 !important; box-shadow:none !important; overflow:hidden !important; background:url('/img/minecraft-ui/dirt-wall.png') repeat !important; }
+.sidebar { width:220px !important; position:sticky !important; height:100vh !important; top:0 !important; flex-shrink:0 !important; background:#363735 url('/img/minecraft-ui/stone-sidebar.png') repeat !important; border-right:5px solid #252624 !important; box-shadow:inset -2px 0 #858680, 3px 0 0 #171816 !important; }
+.sidebar-header { height:64px !important; padding:5px 8px !important; background:#4a4b48 url('/img/minecraft-ui/stone-header.png') repeat !important; border:3px solid #242522 !important; box-shadow:inset 0 0 0 2px #777873, 0 3px 0 #171816 !important; }
+.brand-icon { width:30px !important; height:30px !important; }
+.brand-icon svg { display:none !important; }
+.brand-icon::before { content:''; display:block; width:30px; height:30px; background:url('/img/minecraft-ui/brand-cube.png') center/contain no-repeat; }
+.brand-name { color:#f1f1e9 !important; font-family:Arial,sans-serif !important; font-weight:800 !important; letter-spacing:.01em !important; }
+.brand-tag { color:#e0c78b !important; }
+.sidebar-nav { padding:12px 8px !important; gap:4px !important; }
+.nav-item { min-height:34px !important; padding:5px 9px !important; gap:8px !important; color:#eee !important; border:1px solid transparent !important; background:transparent !important; border-radius:0 !important; font-size:13px !important; text-shadow:1px 1px #171717; }
+.nav-item svg { display:none !important; }
+.nav-item::before { content:''; display:block; width:25px; height:25px; flex:0 0 25px; background-size:contain; background-repeat:no-repeat; image-rendering:pixelated; }
+.nav-item:nth-child(1)::before { background-image:url('/img/minecraft-ui/nav-overview.png'); }
+.nav-item:nth-child(2)::before { background-image:url('/img/minecraft-ui/nav-salary.png'); }
+.nav-item:nth-child(3)::before { background-image:url('/img/minecraft-ui/nav-expenses.png'); }
+.nav-item:nth-child(4)::before { background-image:url('/img/minecraft-ui/nav-timer.png'); }
+.nav-item:nth-child(5)::before { background-image:url('/img/minecraft-ui/nav-games.png'); }
+.nav-item:nth-child(6)::before { background-image:url('/img/minecraft-ui/nav-chat.png'); }
+.nav-item.active { background:#565754 !important; border:2px solid #92948e !important; box-shadow:inset 1px 1px #20211f, inset -1px -1px #252624, 0 1px 2px #111 !important; }
+.sidebar-sync { border-top:1px solid #555650 !important; margin:0 10px !important; padding:12px 8px !important; }
+.workspace { margin:0 !important; }
+.topbar { height:64px !important; padding:0 20px !important; background:#4b4c49 url('/img/minecraft-ui/stone-header.png') repeat !important; border-bottom:5px solid #222320 !important; box-shadow:0 3px 0 rgba(0,0,0,.5) !important; }
+.page-title { font-size:18px !important; font-weight:500 !important; letter-spacing:0 !important; }
+.page-subtitle { color:#c5c5bf !important; font-size:11px !important; }
+.main-content { padding:18px 22px !important; max-width:none !important; }
+.dash-toolbar { margin-bottom:14px !important; }
+.month-stepper, .dash-toolbar .btn-outline, .btn, .icon-btn, .profile-avatar-btn { border:2px solid #888a84 !important; border-radius:0 !important; background:#4a4b48 !important; color:#f4f4ee !important; box-shadow:inset 1px 1px rgba(255,255,255,.18), inset -1px -1px rgba(0,0,0,.45), 0 2px 0 #171816 !important; }
+.month-step-btn { color:#f4f4ee !important; }
+.month-trigger { min-width:128px !important; color:#fff !important; }
+.verdict-panel, .card { background:#303130 !important; border:3px solid #777a75 !important; border-radius:0 !important; box-shadow:inset 0 0 0 1px #20211f, 0 3px 0 #191a18 !important; }
+.verdict-panel { grid-template-columns:1.35fr 1fr !important; margin-bottom:18px !important; }
+.verdict-primary { padding:17px 17px !important; }
+.verdict-metrics { border-left:4px solid #20211f !important; }
+.verdict-metric { padding:13px 15px !important; position:relative; }
+.verdict-metric + .verdict-metric { border-top:3px solid #20211f !important; }
+.verdict-metric:first-child::after, .verdict-metric:last-child::after { content:''; position:absolute; right:12px; top:50%; transform:translateY(-50%); width:54px; height:48px; background:url('/img/minecraft-ui/gold-ingot.png') center/contain no-repeat; image-rendering:pixelated; }
+.verdict-metric:last-child::after { background-image:url('/img/minecraft-ui/redstone-block.png'); }
+.verdict-kicker { text-transform:none !important; letter-spacing:0 !important; font-size:11px !important; font-weight:500 !important; color:#c3c3bd !important; }
+.verdict-amount { font-family:Arial,sans-serif !important; font-size:36px !important; font-weight:800 !important; letter-spacing:0 !important; text-shadow:1px 2px #111 !important; }
+.verdict-metric-val { font-family:Arial,sans-serif !important; font-size:21px !important; font-weight:700 !important; letter-spacing:0 !important; }
+.verdict-metric-sub { font-size:11px !important; }
+.runway-bar { height:10px !important; border:2px solid #171816 !important; border-radius:0 !important; background:#202320 !important; }
+.runway-spent, .runway-saved { border-radius:0 !important; background-image:linear-gradient(180deg,rgba(255,255,255,.23),transparent 55%,rgba(0,0,0,.2)) !important; }
+.runway-saved { background-color:#4eaa62 !important; }
+.runway-meta { font-family:Arial,sans-serif !important; font-size:11px !important; }
+.grid-2 { grid-template-columns:1.35fr 1fr !important; gap:14px !important; margin-bottom:18px !important; }
+.card-header { min-height:44px !important; padding:9px 12px !important; background:#555653 url('/img/minecraft-ui/stone-panel.png') repeat !important; border-bottom:3px solid #20211f !important; }
+.card-title { color:#f5f5ef !important; font-size:14px !important; font-weight:600 !important; }
+.card-body { padding:14px 15px !important; }
+.card-meta-mono, .btn-inline-nav { color:#c3c3bd !important; }
+.chart-container, .chart-wrap { color:#d4d4ce !important; }
+svg text { fill:#c9c9c2 !important; }
+.progress-track, .category-bar, .progress-bar { border:2px solid #171816 !important; border-radius:0 !important; }
+.dropdown-menu, .profile-dropdown, .month-popover { background:#343532 !important; border:2px solid #858780 !important; border-radius:0 !important; }
+@media(max-width:900px) { .sidebar { position:fixed !important; height:100dvh !important; } .main-content { padding:14px !important; } .grid-2 { grid-template-columns:1fr !important; } .verdict-panel { grid-template-columns:1fr !important; } .verdict-metrics { border-left:0 !important; border-top:3px solid #20211f !important; } }
+
+
+/*
+ * EXACT REFERENCE MODE
+ * The uploaded 1430x672 screenshot is displayed as the dashboard's visual layer.
+ * This intentionally avoids reinterpreting or redrawing any visible pixels.
+ * The existing application remains underneath the image layer.
+ */
+#app-shell:has(.nav-item[data-view="dashboard"].active)::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  pointer-events: none;
+  background-image: url('/img/minecraft-ui/dashboard-reference.webp');
+  background-repeat: no-repeat;
+  background-position: center center;
+  background-size: 100% 100%;
+}

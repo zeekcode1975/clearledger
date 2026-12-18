@@ -1,0 +1,137 @@
+/* ==========================================================================
+   ClearLedger — Polish layer (lightweight)
+   Loaded LAST. Only overrides look, sizing, alignment and cheap motion.
+   Performance rule: animate ONLY transform/opacity, nothing infinite,
+   no animated blur/filters, no animating elements that use backdrop-filter.
+   1 Tokens  2 Background  3 Surfaces  4 Navigation + collapsed rail
+   5 Controls  6 Data viz  7 Floating UI  8 Scrollbars  9 Reduced motion
+   ========================================================================== */
+
+/* ---------- 1. TOKENS ---------------------------------------------------- */
+:root {
+  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px;
+  --sp-5: 20px; --sp-6: 24px; --sp-8: 32px;
+  --icon-sm: 16px; --icon-md: 20px; --icon-lg: 24px;
+  --hit-min: 36px;
+  --z-bg: 0; --z-content: 1; --z-sticky: 10; --z-sidebar: 30;
+  --z-fab: 45; --z-fab-open: 70; --z-modal: 100; --z-toast: 120;
+  --ease-out: cubic-bezier(0.22, 0.9, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --glow: color-mix(in srgb, var(--accent) 38%, transparent);
+}
+
+/* ---------- 2. BACKGROUND ------------------------------------------------- */
+/* Your Settings background picker is respected: the chosen artwork shows ON TOP of a
+   soft accent-coloured aurora base. Static, so it adds no lag. */
+.app-bg-art::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(55% 48% at 10% 0%,   color-mix(in srgb, var(--accent) 30%, transparent), transparent 72%),
+    radial-gradient(48% 44% at 100% 8%,  color-mix(in srgb, #8b5cf6 22%, transparent), transparent 72%),
+    radial-gradient(52% 46% at 88% 100%, color-mix(in srgb, #06b6d4 18%, transparent), transparent 72%),
+    radial-gradient(40% 36% at 0% 100%,  color-mix(in srgb, var(--accent) 14%, transparent), transparent 72%);
+}
+.app-bg-art::after { content: none; }
+.app-bg-art .bgart { z-index: 1; }
+html[data-theme="light"] .app-bg-art::before { opacity: 0.55; }
+
+/* Settings > Panel opacity at 100% makes every layer solid, which hides ANY background.
+   Keep the panels slightly see-through in that solid mode so the picker always shows.
+   (Below 100% your own slider value is used instead.) No blur = no lag. */
+html[data-bg="on"][data-glass="off"] .app-shell .sidebar,
+html[data-bg="on"][data-glass="off"] .app-shell .topbar { background: color-mix(in srgb, var(--bg-surface) 72%, transparent); }
+html[data-bg="on"][data-glass="off"] .app-shell .main-content { background: transparent; }
+html[data-bg="on"][data-glass="off"] .app-shell .card,
+html[data-bg="on"][data-glass="off"] .app-shell .kpi-card,
+html[data-bg="on"][data-glass="off"] .app-shell .verdict-panel { background: color-mix(in srgb, var(--bg-surface) 80%, transparent); }
+
+/* ---------- 3. SURFACES -------------------------------------------------- */
+.app-shell .card,
+.app-shell .kpi-card { transition: border-color 0.2s ease; }
+.app-shell .card:hover,
+.app-shell .kpi-card:hover { border-color: color-mix(in srgb, var(--accent) 38%, var(--border)); }
+.app-shell .verdict-panel { position: relative; }
+.app-shell .verdict-panel::before {            /* static accent hairline */
+  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: 0.7;
+}
+.app-shell .card-header { padding: var(--sp-4) var(--sp-5); }
+.app-shell .main-content { padding-bottom: 96px; }   /* floating buttons never cover content */
+
+/* ---------- 4. NAVIGATION ------------------------------------------------ */
+.app-shell .nav-item { transition: background 0.15s ease, color 0.15s ease, transform 0.18s var(--ease-out); }
+.app-shell .nav-item:hover { transform: translateX(2px); }
+.app-shell .nav-item svg { width: var(--icon-md); height: var(--icon-md); flex-shrink: 0; }
+.app-shell .nav-item.active { box-shadow: 0 0 18px -10px var(--glow); }
+.app-shell .topbar { z-index: var(--z-sticky); }
+.app-shell .sidebar { z-index: var(--z-sidebar); }
+
+/* ONE centre line for the rail (x = 34px from the sidebar edge).
+   Logo, every nav icon and the sync dot all sit on it, in BOTH the open and the
+   collapsed state, so nothing shifts when the sidebar opens or closes.
+   Maths: logo 30px, nav-icon 20px, sidebar-nav side padding 10px, item border 1px, dot 7px. */
+.app-shell { --rail-cx: 34px; }
+.app-shell .sidebar-header { padding-left: calc(var(--rail-cx) - 15px); padding-right: 16px; }
+.app-shell .nav-item {
+  padding-left: calc(var(--rail-cx) - 10px - 1px - 10px);
+  padding-right: 14px;
+}
+.app-shell .sidebar-sync,
+.app-shell.sidebar-collapsed .sidebar-sync { padding-left: calc(var(--rail-cx) - 3.5px); padding-right: 16px; }
+@media (min-width: 901px) {
+  .app-shell.sidebar-collapsed .nav-item:hover { transform: none; }  /* no sideways jiggle in the rail */
+}
+
+/* ---------- 5. CONTROLS -------------------------------------------------- */
+.app-shell .icon-btn,
+.app-shell .btn,
+.app-shell .btn-sm,
+.app-shell .brand-home-btn { min-height: var(--hit-min); }
+.app-shell .icon-btn { min-width: var(--hit-min); }
+.app-shell .icon-btn svg { width: var(--icon-md); height: var(--icon-md); }
+.app-shell .btn svg { width: var(--icon-sm); height: var(--icon-sm); flex-shrink: 0; }
+.app-shell .btn,
+.app-shell .icon-btn { transition: transform 0.15s var(--ease-out), background 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
+.app-shell .btn:active,
+.app-shell .icon-btn:active { transform: scale(0.96); }
+.app-shell input:focus,
+.app-shell select:focus,
+.app-shell textarea:focus {
+  outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.app-shell .input-icon-wrap input,
+.app-shell .has-icon input { padding-left: 40px; padding-right: 42px; }
+
+/* ---------- 6. DATA VIZ (transform/opacity only, runs once) --------------- */
+.app-shell .runway-spent,
+.app-shell .runway-saved,
+.app-shell .progress-fill { transform-origin: left center; animation: grow-x 0.7s var(--ease-out) both; }
+@keyframes grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.app-shell table tbody tr { transition: background 0.12s ease; }
+.app-shell table tbody tr:hover { background: var(--hover-bg); }
+
+/* ---------- 7. FLOATING UI ----------------------------------------------- */
+.calc.calcx, .qc.qcx { z-index: var(--z-fab); }
+.calc.calcx.is-open, .qc.qcx.is-open { z-index: var(--z-fab-open); }
+.calcx .calcx-launch, .qcx .qcx-launch { transition: transform 0.2s var(--ease-spring), background 0.15s ease; }
+.calcx .calcx-launch:hover, .qcx .qcx-launch:hover { transform: translateY(-2px) scale(1.05); }
+.calcx .calcx-launch:active, .qcx .qcx-launch:active { transform: scale(0.95); }
+.modal-overlay { z-index: var(--z-modal); }
+.modal-box { animation: modal-in 0.25s var(--ease-out) both; }
+.toast { animation: toast-in 0.3s var(--ease-out) both; }
+.toast, .toast-stack, #toast-container { z-index: var(--z-toast); }
+@keyframes modal-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+@keyframes toast-in { from { opacity: 0; transform: translateX(16px); } }
+
+/* ---------- 8. SCROLLBARS ------------------------------------------------ */
+html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text-muted) 40%, transparent) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text-muted) 40%, transparent); border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+
+/* ---------- 9. REDUCED MOTION -------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .app-shell *, .modal-box, .toast { animation: none !important; transition-duration: 0.01ms !important; }
+}
