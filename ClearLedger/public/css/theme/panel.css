@@ -7,18 +7,20 @@
 
 /* Background art follows Settings (data-bg on/off + style) and the theme accent */
 .app-bg-art { opacity: 1; background: none; }
-/* One picture at a time, chosen in Settings → Background.
-   Pictures are shown exactly as supplied; only their hue is rotated to the theme
-   accent (brightness, contrast and detail are untouched). */
+/* Neutral artwork is tinted by the active color theme, including previews. */
 .app-bg-art .bgart { display: none; position: absolute; inset: 0; background-size: cover; background-position: center; }
 .app-bg-art[data-bgfx="blackhole"] .bgart-blackhole,
 .app-bg-art[data-bgfx="geometry"] .bgart-geometry,
 .app-bg-art[data-bgfx="neon"] .bgart-neon { display: block; }
-.bgart-blackhole, .bgthumb-blackhole { background-image: url(/img/bg-blackhole.webp); --bg-base-hue: 195; }
-.bgart-geometry,  .bgthumb-geometry  { background-image: url(/img/bg-geometry.webp);  --bg-base-hue: 185; }
-.bgart-neon,      .bgthumb-neon      { background-image: url(/img/bg-neon.webp);      --bg-base-hue: 190; }
-/* Preserve the artwork's native palette rather than rotating its hues. */
-.app-bg-art .bgart, .ap-bg-prev .bgthumb { filter: none; }
+.bgart-blackhole, .bgthumb-blackhole { --art: url(/img/bg-blackhole.svg); }
+.bgart-geometry, .bgthumb-geometry { --art: url(/img/bg-geometry.svg); }
+.bgart-neon, .bgthumb-neon { --art: url(/img/bg-neon.svg); }
+.app-bg-art .bgart, .ap-bg-prev .bgthumb {
+  background-image: var(--art), linear-gradient(135deg, color-mix(in srgb, var(--accent) 48%, white), var(--accent));
+  background-blend-mode: multiply;
+  background-size: cover;
+  background-position: center;
+}
 html[data-theme="light"] .app-bg-art[data-bgfx] { opacity: 0.22; }
 
 /* Settings thumbnails: same picture, same recolour */

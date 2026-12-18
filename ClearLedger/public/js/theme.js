@@ -6,9 +6,9 @@ const APPEARANCE_KEY = 'cl_appearance_v6';
 const LEGACY_APPEARANCE_KEY = 'cl_appearance_v5';
 
 export const BACKGROUND_STYLES = [
-  { id: 'blackhole', name: 'Violet Horizon' },
-  { id: 'geometry',  name: 'Teal Current' },
-  { id: 'neon',      name: 'Copper Dusk' },
+  { id: 'blackhole', name: 'Orbital Ring' },
+  { id: 'geometry',  name: 'Silk Current' },
+  { id: 'neon',      name: 'Glass Planes' },
 ];
 
 // Small previews for the Settings picker (drawn with the active theme accent)
