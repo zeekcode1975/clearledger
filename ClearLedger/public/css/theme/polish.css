@@ -20,14 +20,41 @@
   --glow: color-mix(in srgb, var(--accent) 38%, transparent);
 }
 
-/* ---------- 2. BACKGROUND: your Settings picker + opacity slider are used as-is ---------- */
+/* ---------- 2. BACKGROUND ------------------------------------------------- */
+/* Your Settings background picker is respected: the chosen artwork shows ON TOP of a
+   soft accent-coloured aurora base. Static, so it adds no lag. */
+.app-bg-art::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(55% 48% at 10% 0%,   color-mix(in srgb, var(--accent) 30%, transparent), transparent 72%),
+    radial-gradient(48% 44% at 100% 8%,  color-mix(in srgb, #8b5cf6 22%, transparent), transparent 72%),
+    radial-gradient(52% 46% at 88% 100%, color-mix(in srgb, #06b6d4 18%, transparent), transparent 72%),
+    radial-gradient(40% 36% at 0% 100%,  color-mix(in srgb, var(--accent) 14%, transparent), transparent 72%);
+}
+.app-bg-art::after { content: none; }
+.app-bg-art .bgart { z-index: 1; }
+html[data-theme="light"] .app-bg-art::before { opacity: 0.55; }
+
+/* Settings > Panel opacity at 100% makes every layer solid, which hides ANY background.
+   Keep the panels slightly see-through in that solid mode so the picker always shows.
+   (Below 100% your own slider value is used instead.) No blur = no lag. */
+html[data-bg="on"][data-glass="off"] .app-shell .sidebar,
+html[data-bg="on"][data-glass="off"] .app-shell .topbar { background: color-mix(in srgb, var(--bg-surface) 72%, transparent); }
+html[data-bg="on"][data-glass="off"] .app-shell .main-content { background: transparent; }
+html[data-bg="on"][data-glass="off"] .app-shell .card,
+html[data-bg="on"][data-glass="off"] .app-shell .kpi-card,
+html[data-bg="on"][data-glass="off"] .app-shell .verdict-panel { background: color-mix(in srgb, var(--bg-surface) 80%, transparent); }
 
 /* ---------- 3. SURFACES -------------------------------------------------- */
 .app-shell .card,
 .app-shell .kpi-card { transition: border-color 0.2s ease; }
 .app-shell .card:hover,
-.app-shell .kpi-card:hover { border-color: var(--border-strong); }
+.app-shell .kpi-card:hover { border-color: color-mix(in srgb, var(--accent) 38%, var(--border)); }
 .app-shell .verdict-panel { position: relative; }
+.app-shell .verdict-panel::before {            /* static accent hairline */
+  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: 0.7;
+}
 .app-shell .card-header { padding: var(--sp-4) var(--sp-5); }
 .app-shell .main-content { padding-bottom: 96px; }   /* floating buttons never cover content */
 
@@ -35,6 +62,7 @@
 .app-shell .nav-item { transition: background 0.15s ease, color 0.15s ease, transform 0.18s var(--ease-out); }
 .app-shell .nav-item:hover { transform: translateX(2px); }
 .app-shell .nav-item svg { width: var(--icon-md); height: var(--icon-md); flex-shrink: 0; }
+.app-shell .nav-item.active { box-shadow: 0 0 18px -10px var(--glow); }
 .app-shell .topbar { z-index: var(--z-sticky); }
 .app-shell .sidebar { z-index: var(--z-sidebar); }
 
@@ -87,6 +115,8 @@
 .calc.calcx, .qc.qcx { z-index: var(--z-fab); }
 .calc.calcx.is-open, .qc.qcx.is-open { z-index: var(--z-fab-open); }
 .calcx .calcx-launch, .qcx .qcx-launch { transition: transform 0.2s var(--ease-spring), background 0.15s ease; }
+.calcx .calcx-launch:hover, .qcx .qcx-launch:hover { transform: translateY(-2px) scale(1.05); }
+.calcx .calcx-launch:active, .qcx .qcx-launch:active { transform: scale(0.95); }
 .modal-overlay { z-index: var(--z-modal); }
 .modal-box { animation: modal-in 0.25s var(--ease-out) both; }
 .toast { animation: toast-in 0.3s var(--ease-out) both; }
@@ -101,53 +131,7 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text-mut
 ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--accent) 60%, transparent); }
 ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 
-/* ---------- 9. SaaS LAYOUT ---------------------------------------------------
-   Flat, full-height app frame. 1px borders, 12px card radius, 16/24/32 spacing,
-   no glows, no gradients, no 3D buttons. */
-@media (min-width: 901px) {
-  html .app-shell { margin: 0; height: 100vh; height: 100dvh; min-height: 0; border: 0; border-radius: 0; box-shadow: none; }
-  html .app-shell .topbar { top: 0; padding: 0 32px; }
-  html .app-shell .main-content { max-width: 1280px; margin: 0 auto; padding: 32px; }
-}
-.app-shell .card,
-.app-shell .verdict-panel,
-.app-shell .chat-shell,
-.app-shell .games-card,
-.app-shell .kpi-card {
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: var(--shadow-xs);
-}
-.app-shell .btn,
-.app-shell .icon-btn,
-.app-shell .month-stepper { box-shadow: none; }
-.app-shell .nav-item { border-radius: 8px; }
-
-/* Even rhythm: one 16px gutter between every block, 24px under the page toolbar */
-.app-shell .dash-toolbar { margin-bottom: var(--sp-6); }
-.app-shell .verdict-panel { margin-bottom: var(--sp-4); }
-.app-shell .grid-2 { gap: var(--sp-4); margin-bottom: var(--sp-4); }
-
-/* Hero: clear hierarchy (label, big number, supporting bar) */
-.app-shell .verdict-primary { padding: 28px 32px; gap: var(--sp-5); }
-.app-shell .verdict-metric { padding: 20px 28px; }
-.app-shell .verdict-amount { font-size: clamp(2rem, 3.2vw, 2.7rem); letter-spacing: -0.045em; }
-.app-shell .verdict-kicker { letter-spacing: 0.06em; }
-
-/* Floating calculator + chat: flat accent circles instead of 3D gradient buttons */
-html .calc.calcx:not(.is-open) .calcx-card,
-html .qc.qcx:not(.is-open) .qcx-card,
-html .calc.calcx:not(.is-open) .calcx-card:hover,
-html .qc.qcx:not(.is-open) .qcx-card:hover,
-html .calc.calcx:not(.is-open) .calcx-card:has(.calcx-launch:active),
-html .qc.qcx:not(.is-open) .qcx-card:has(.qcx-launch:active) {
-  background: var(--accent); border: 0; filter: none; transform: none;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
-}
-html .calc.calcx:not(.is-open) .calcx-card:hover,
-html .qc.qcx:not(.is-open) .qcx-card:hover { background: var(--accent-hover); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34); }
-
-/* ---------- 10. REDUCED MOTION -------------------------------------------- */
+/* ---------- 9. REDUCED MOTION -------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   .app-shell *, .modal-box, .toast { animation: none !important; transition-duration: 0.01ms !important; }
 }
