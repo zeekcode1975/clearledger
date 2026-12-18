@@ -112,7 +112,6 @@ html[data-theme="light"] .app-bg-art::after  { opacity: 0.35; }
 .app-shell .icon-btn,
 .app-shell .btn-sm,
 .app-shell .month-nav button { min-width: var(--hit-min); min-height: var(--hit-min); }
-.app-shell .icon-btn { display: inline-flex; align-items: center; justify-content: center; }
 .app-shell .icon-btn svg { width: var(--icon-md); height: var(--icon-md); }
 .app-shell .btn svg { width: var(--icon-sm); height: var(--icon-sm); flex-shrink: 0; vertical-align: -0.125em; }
 .app-shell .btn,
