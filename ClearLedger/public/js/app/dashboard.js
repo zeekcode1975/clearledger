@@ -5,12 +5,33 @@ import { getAvailableMonths, money, shiftMonth, toast } from './helpers.js';
 import { closeTopbarMenus, refreshAllData, setView } from './navigation.js';
 import { els, state } from './state.js';
 
+// ---- Cash visibility (Dashboard overview only) ----
+const CASH_HIDDEN_KEY = 'pf.cashHidden';
+const CASH_MASK = '••••••';
+
+function loadCashHidden() {
+  try { return localStorage.getItem(CASH_HIDDEN_KEY) === '1'; } catch { return false; }
+}
+function setCashHidden(hidden) {
+  state.cashHidden = !!hidden;
+  try { localStorage.setItem(CASH_HIDDEN_KEY, state.cashHidden ? '1' : '0'); } catch { /* storage unavailable */ }
+}
+function maskMoney(value) {
+  return state.cashHidden ? CASH_MASK : money(value);
+}
+
+const EYE_OPEN_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>';
+const EYE_OFF_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>';
+
 // ============================================================================
 // 5. VIEW 1 — DASHBOARD
 // ============================================================================
 export function renderDashboardView() {
   const d = state.dashboard;
   if (!d) return;
+
+  if (typeof state.cashHidden !== 'boolean') state.cashHidden = loadCashHidden();
+  const hidden = state.cashHidden;
 
   const m = state.selectedMonth;
   const currency = state.user.currency;
@@ -94,7 +115,13 @@ export function renderDashboardView() {
             <span>${escapeHtml(statusLabel)}</span>
           </span>
         </div>
-        <div class="verdict-amount ${remainingCash < 0 ? 'text-crimson' : ''}">${escapeHtml(money(remainingCash))}</div>
+        <div class="verdict-amount-row">
+          <div class="verdict-amount ${remainingCash < 0 && !hidden ? 'text-crimson' : ''} ${hidden ? 'is-masked' : ''}">${escapeHtml(maskMoney(remainingCash))}</div>
+          <button type="button" id="cash-eye-btn" class="cash-eye-btn"
+            aria-pressed="${hidden}"
+            aria-label="${hidden ? 'Show amounts' : 'Hide amounts'}"
+            title="${hidden ? 'Show amounts' : 'Hide amounts'}">${hidden ? EYE_OFF_SVG : EYE_OPEN_SVG}</button>
+        </div>
         <div class="verdict-runway">
           <div class="runway-bar" title="Expenses (${spentPct}%) vs. Saved (${savedPct}%) · Goal: ${goalPct}% saved">
             <span class="runway-spent" style="width:${barSpentPct}%"></span>
@@ -112,12 +139,12 @@ export function renderDashboardView() {
       <div class="verdict-metrics">
         <div class="verdict-metric">
           <span class="verdict-kicker">Monthly Net Pay</span>
-          <div class="verdict-metric-val">${escapeHtml(money(netPay))}</div>
-          <div class="verdict-metric-sub">${monthSalaries.length} payslip${monthSalaries.length === 1 ? '' : 's'} · Gross ${escapeHtml(money(grossPay))}</div>
+          <div class="verdict-metric-val">${escapeHtml(maskMoney(netPay))}</div>
+          <div class="verdict-metric-sub">${monthSalaries.length} payslip${monthSalaries.length === 1 ? '' : 's'} · Gross ${escapeHtml(maskMoney(grossPay))}</div>
         </div>
         <div class="verdict-metric">
           <span class="verdict-kicker">Monthly Expenses</span>
-          <div class="verdict-metric-val">${escapeHtml(money(totalExpenses))}</div>
+          <div class="verdict-metric-val">${escapeHtml(maskMoney(totalExpenses))}</div>
           <div class="verdict-metric-sub">${monthExpenses.length} ${monthExpenses.length === 1 ? 'entry' : 'entries'} · ${spentPct}% of net pay</div>
         </div>
       </div>
@@ -129,7 +156,7 @@ export function renderDashboardView() {
           <h3 class="card-title">6-Month Cash Flow</h3>
           <button type="button" class="btn-inline-nav" data-goto="salary">Salary register &rarr;</button>
         </div>
-        <div class="card-body">
+        <div class="card-body ${hidden ? 'is-masked' : ''}" ${hidden ? 'aria-hidden="true"' : ''}>
           ${renderCashFlowChart(d.trend, currency)}
         </div>
       </div>
@@ -139,7 +166,7 @@ export function renderDashboardView() {
           <h3 class="card-title">Spending by Category</h3>
           <button type="button" class="btn-inline-nav" data-goto="expenses">All expenses &rarr;</button>
         </div>
-        <div class="card-body">
+        <div class="card-body ${hidden ? 'is-masked' : ''}" ${hidden ? 'aria-hidden="true"' : ''}>
           ${renderExpenseDonut(d.expense_by_category, currency)}
         </div>
       </div>
@@ -165,7 +192,7 @@ export function renderDashboardView() {
                         <span>${escapeHtml(a.meta)}</span>
                       </div>
                       <span class="ledger-feed-date">${escapeHtml(formatDate(a.date))}</span>
-                      <div class="ledger-feed-amt ${isIncome ? 'text-emerald' : ''}">${isIncome ? '+' : '-'}${escapeHtml(money(a.amount))}</div>
+                      <div class="ledger-feed-amt ${isIncome ? 'text-emerald' : ''}">${isIncome ? '+' : '-'}${escapeHtml(maskMoney(a.amount))}</div>
                     </div>`;
                   })
                   .join('')}
@@ -282,8 +309,14 @@ export function renderDashboardView() {
     selectDashboardMonth(shiftMonth(m, 1));
   });
 
+  document.getElementById('cash-eye-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    setCashHidden(!state.cashHidden);
+    renderDashboardView(); // instant: no fetch, no AppLoader
+    document.getElementById('cash-eye-btn')?.focus(); // keep keyboard focus after re-render
+  });
+
   els.mainContent.querySelectorAll('[data-goto]').forEach((btn) => {
     btn.addEventListener('click', () => setView(btn.dataset.goto));
   });
 }
-
