@@ -257,6 +257,9 @@ function parseSalaryPayload(b) {
   const loanDed = round2(Math.max(0, num(b.loan_deduction)));
   const otherDed = round2(Math.max(0, num(b.other_deduction)));
 
+  if ([basic, allowances, ot, bonuses, otherInc, tax, stat, loanDed, otherDed].some((v) => Math.abs(v) > 1e12)) {
+    return { error: 'Amounts must be below 1,000,000,000,000.' };
+  }
   const gross = round2(basic + allowances + ot + bonuses + otherInc);
   const totalDed = round2(tax + stat + loanDed + otherDed);
   const net = round2(gross - totalDed);
@@ -264,9 +267,9 @@ function parseSalaryPayload(b) {
   return {
     data: {
       pay_date: payDate,
-      period_label: String(b.period_label || 'Regular Cutoff').trim(),
+      period_label: String(b.period_label || 'Regular Cutoff').trim().slice(0, 80),
       pay_frequency: String(b.pay_frequency || 'Semi-Monthly').trim(),
-      employer: String(b.employer || '').trim(),
+      employer: String(b.employer || '').trim().slice(0, 120),
       basic_pay: basic,
       allowances,
       overtime_pay: ot,
@@ -279,7 +282,7 @@ function parseSalaryPayload(b) {
       gross_pay: gross,
       total_deductions: totalDed,
       net_pay: net,
-      notes: String(b.notes || '').trim(),
+      notes: String(b.notes || '').trim().slice(0, 1000),
     },
   };
 }
@@ -290,20 +293,21 @@ function parseExpensePayload(b) {
 
   const amount = round2(num(b.amount));
   if (amount <= 0) return { error: 'Amount must be greater than zero.' };
+  if (amount > 1e12) return { error: 'Amount is too large.' };
 
-  const description = String(b.description || '').trim();
+  const description = String(b.description || '').trim().slice(0, 200);
   if (!description) return { error: 'Description is required.' };
 
   return {
     data: {
       expense_date: expenseDate,
-      category: String(b.category || 'Lifestyle & Misc').trim(),
+      category: String(b.category || 'Lifestyle & Misc').trim().slice(0, 60),
       description,
-      merchant: String(b.merchant || '').trim(),
+      merchant: String(b.merchant || '').trim().slice(0, 120),
       amount,
-      payment_method: String(b.payment_method || 'Debit Card').trim(),
+      payment_method: String(b.payment_method || 'Debit Card').trim().slice(0, 40),
       is_recurring: b.is_recurring ? 1 : 0,
-      notes: String(b.notes || '').trim(),
+      notes: String(b.notes || '').trim().slice(0, 1000),
     },
   };
 }
@@ -796,7 +800,7 @@ async function handleApi(req, urlObj, db, env) {
 
     if (fullName.length < 2) return sendJson(400, { error: 'Please enter your full name (at least 2 characters).' });
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return sendJson(400, { error: 'Please enter a valid email address.' });
-    if (password.length < 6) return sendJson(400, { error: 'Password must be at least 6 characters.' });
+    if (password.length < 8) return sendJson(400, { error: 'Password must be at least 8 characters.' });
 
     const exists = await db.prepare('SELECT id FROM users WHERE email = ?').get(email);
     if (exists) return sendJson(409, { error: 'An account with this email already exists.' });
@@ -896,8 +900,8 @@ async function handleApi(req, urlObj, db, env) {
       if (auth.user.email === DEMO_EMAIL) {
         return sendJson(400, { error: 'Demo account password cannot be changed.' });
       }
-      if (String(body.new_password).length < 6) {
-        return sendJson(400, { error: 'New password must be at least 6 characters.' });
+      if (String(body.new_password).length < 8) {
+        return sendJson(400, { error: 'New password must be at least 8 characters.' });
       }
       const userRow = await db.prepare('SELECT password_hash FROM users WHERE id = ?').get(userId);
       if (!(await verifyPassword(String(body.current_password || ''), userRow.password_hash))) {
@@ -1390,7 +1394,11 @@ export default {
       return new Response('Not Found', { status: 404 });
     } catch (err) {
       console.error('[ClearLedger Error]', err);
-      return sendJson(err.status || 500, { error: err.message || 'Unexpected server error.' });
+      if (!err.status || err.status >= 500) {
+        console.error('[ClearLedger]', err);
+        return sendJson(500, { error: 'Unexpected server error. Please try again.' });
+      }
+      return sendJson(err.status, { error: err.message });
     }
   },
 };

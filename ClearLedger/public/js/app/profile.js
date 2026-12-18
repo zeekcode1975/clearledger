@@ -127,7 +127,7 @@ export function renderProfileView() {
             <div class="form-group">
               <label for="new-pass">New Password</label>
               <div class="input-icon-wrap has-toggle input-no-lead">
-                <input type="password" id="new-pass" name="new_password" minlength="6" required autocomplete="new-password" ${isDemo ? 'disabled' : ''} placeholder="At least 6 characters" />
+                <input type="password" id="new-pass" name="new_password" minlength="8" required autocomplete="new-password" ${isDemo ? 'disabled' : ''} placeholder="At least 6 characters" />
                 <button type="button" class="password-toggle" data-toggle-password="new-pass" aria-label="Show password" title="Show password">${EYE_TOGGLE_SVG}</button>
               </div>
               <div id="prof-pw-strength" class="pw-strength hidden">
@@ -138,7 +138,7 @@ export function renderProfileView() {
             <div class="form-group">
               <label for="confirm-pass">Confirm New Password</label>
               <div class="input-icon-wrap has-toggle input-no-lead">
-                <input type="password" id="confirm-pass" name="confirm_password" minlength="6" required autocomplete="new-password" ${isDemo ? 'disabled' : ''} placeholder="Re-enter new password" />
+                <input type="password" id="confirm-pass" name="confirm_password" minlength="8" required autocomplete="new-password" ${isDemo ? 'disabled' : ''} placeholder="Re-enter new password" />
                 <button type="button" class="password-toggle" data-toggle-password="confirm-pass" aria-label="Show password" title="Show password">${EYE_TOGGLE_SVG}</button>
               </div>
               <div id="prof-pw-match" class="pw-match-hint hidden"></div>
