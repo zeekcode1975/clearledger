@@ -60,15 +60,20 @@ html[data-theme="light"] .app-bg-art::after  { opacity: 0.3; }
 .app-shell .topbar { z-index: var(--z-sticky); }
 .app-shell .sidebar { z-index: var(--z-sidebar); }
 
-/* Collapsed rail: logo, icons and sync dot all share ONE centre line (x = 34px) */
+/* ONE centre line for the rail (x = 34px from the sidebar edge).
+   Logo, every nav icon and the sync dot all sit on it, in BOTH the open and the
+   collapsed state, so nothing shifts when the sidebar opens or closes.
+   Maths: logo 30px, nav-icon 20px, sidebar-nav side padding 10px, item border 1px, dot 7px. */
+.app-shell { --rail-cx: 34px; }
+.app-shell .sidebar-header { padding-left: calc(var(--rail-cx) - 15px); padding-right: 16px; }
+.app-shell .nav-item {
+  padding-left: calc(var(--rail-cx) - 10px - 1px - 10px);
+  padding-right: 14px;
+}
+.app-shell .sidebar-sync,
+.app-shell.sidebar-collapsed .sidebar-sync { padding-left: calc(var(--rail-cx) - 3.5px); padding-right: 16px; }
 @media (min-width: 901px) {
-  .app-shell.sidebar-collapsed .sidebar-header { padding-left: 19px; padding-right: 0; }
-  .app-shell.sidebar-collapsed .nav-item {
-    justify-content: center; gap: 0; padding-left: 0; padding-right: 0;
-  }
-  .app-shell.sidebar-collapsed .nav-item span { flex: 0 0 0; width: 0; }
   .app-shell.sidebar-collapsed .nav-item:hover { transform: none; }  /* no sideways jiggle in the rail */
-  .app-shell.sidebar-collapsed .sidebar-sync { padding-left: 0; justify-content: center; }
 }
 
 /* ---------- 5. CONTROLS -------------------------------------------------- */
