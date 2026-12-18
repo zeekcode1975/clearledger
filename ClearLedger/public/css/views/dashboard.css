@@ -343,18 +343,25 @@
 }
 .card-body-flush { padding: 0; }
 
-/* Cash visibility toggle */
+/* Cash visibility toggle
+   Eye sits inline, right after the amount, vertically centered.
+   Icon 20px inside a 36x36 hit area. */
 .verdict-amount-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.verdict-amount-row .verdict-amount {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .cash-eye-btn {
   flex-shrink: 0;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -365,7 +372,15 @@
   cursor: pointer;
   transition: background 0.12s ease, color 0.12s ease;
 }
-.cash-eye-btn:hover {
+.cash-eye-btn svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+.cash-eye-btn:hover,
+.cash-eye-btn:focus-visible {
   background: var(--hover-bg);
   color: var(--text-primary);
 }
