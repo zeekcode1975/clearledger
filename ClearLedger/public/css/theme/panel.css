@@ -285,3 +285,25 @@ html[data-glass="off"] .app-shell .main-content {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+
+/* Keep the workspace frame glow independent of surface transparency.
+   Do not apply opacity to the shell or its children. */
+@media (min-width: 901px) {
+  .app-shell {
+    position: relative;
+    border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent),
+      0 0 22px color-mix(in srgb, var(--accent) 38%, transparent),
+      0 0 90px -8px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  .app-shell::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 50px -24px color-mix(in srgb, var(--accent) 30%, transparent);
+    pointer-events: none;
+    z-index: 2;
+  }
+}
