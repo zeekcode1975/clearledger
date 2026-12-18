@@ -2,6 +2,7 @@
 .auth-screen {
   position: relative;
   min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   grid-template-columns: 1.05fr 0.95fr;
 }

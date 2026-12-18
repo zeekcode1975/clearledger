@@ -194,6 +194,34 @@ export function withBusyButton(btn, busyText, task) {
 
 let modalCloseTimer = null;
 let modalReturnFocusEl = null;
+let modalTrapBound = false;
+
+const MODAL_FOCUSABLE = 'a[href], button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+// Keeps Tab / Shift+Tab inside the open modal (aria-modal alone does not do this).
+function trapModalTab(e) {
+  if (e.key !== 'Tab' || els.modalOverlay.classList.contains('hidden')) return;
+  const active = document.activeElement;
+  // Custom pickers and confirm dialogs render outside the modal box; leave their own keyboard handling alone.
+  if (active?.closest?.('.cl-popover, .chat-confirm-overlay')) return;
+  const nodes = [...els.modalBox.querySelectorAll(MODAL_FOCUSABLE)].filter((n) => n.getClientRects().length > 0);
+  if (!nodes.length) {
+    e.preventDefault();
+    return;
+  }
+  const first = nodes[0];
+  const last = nodes[nodes.length - 1];
+  if (!els.modalBox.contains(active)) {
+    e.preventDefault();
+    first.focus();
+  } else if (e.shiftKey && active === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && active === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
 
 export function openModal(title, html, { wide = false } = {}) {
   closeActivePicker();
@@ -202,6 +230,10 @@ export function openModal(title, html, { wide = false } = {}) {
   const wasOpen = !els.modalOverlay.classList.contains('hidden') && !els.modalOverlay.classList.contains('is-closing');
   if (!wasOpen && document.activeElement instanceof HTMLElement) {
     modalReturnFocusEl = document.activeElement;
+  }
+  if (!modalTrapBound) {
+    document.addEventListener('keydown', trapModalTab);
+    modalTrapBound = true;
   }
   els.modalOverlay.classList.remove('is-closing');
   els.modalTitle.textContent = title;

@@ -340,6 +340,39 @@ function monthNameOffset(monthsOffset) {
   return d.toLocaleString('en-US', { month: 'long' });
 }
 
+// ---- Sign-in throttle (D1-backed so it holds across Worker isolates) ----------
+const AUTH_WINDOW_SEC = 15 * 60;
+const AUTH_MAX_FAILS = 8;
+let authAttemptsReady = false;
+
+async function ensureAuthAttemptsTable(db) {
+  if (authAttemptsReady) return;
+  await db.prepare('CREATE TABLE IF NOT EXISTS auth_attempts (key TEXT NOT NULL, ts INTEGER NOT NULL)').run();
+  await db.prepare('CREATE INDEX IF NOT EXISTS idx_auth_attempts_key_ts ON auth_attempts (key, ts)').run();
+  authAttemptsReady = true;
+}
+
+function authAttemptKey(req, email) {
+  const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
+  return `${ip}|${email}`;
+}
+
+async function isAuthLimited(db, key) {
+  await ensureAuthAttemptsTable(db);
+  const since = Math.floor(Date.now() / 1000) - AUTH_WINDOW_SEC;
+  await db.prepare('DELETE FROM auth_attempts WHERE ts < ?').run(since);
+  const row = await db.prepare('SELECT COUNT(*) AS n FROM auth_attempts WHERE key = ? AND ts >= ?').get(key, since);
+  return Number(row?.n || 0) >= AUTH_MAX_FAILS;
+}
+
+async function recordAuthFailure(db, key) {
+  await db.prepare('INSERT INTO auth_attempts (key, ts) VALUES (?, ?)').run(key, Math.floor(Date.now() / 1000));
+}
+
+async function clearAuthFailures(db, key) {
+  await db.prepare('DELETE FROM auth_attempts WHERE key = ?').run(key);
+}
+
 async function ensureDemoAccount(db) {
   await ensureAvatarColumn(db);
   const existing = await db.prepare('SELECT id FROM users WHERE email = ?').get('demo@clearledger.app');
@@ -789,10 +822,17 @@ async function handleApi(req, urlObj, db, env) {
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
 
+    const limitKey = authAttemptKey(req, email);
+    if (await isAuthLimited(db, limitKey)) {
+      return sendJson(429, { error: 'Too many sign-in attempts. Please wait 15 minutes and try again.' }, { 'Retry-After': String(AUTH_WINDOW_SEC) });
+    }
+
     const userRow = await db.prepare('SELECT * FROM users WHERE email = ?').get(email);
     if (!userRow || !(await verifyPassword(password, userRow.password_hash))) {
+      await recordAuthFailure(db, limitKey);
       return sendJson(401, { error: 'Invalid email or password.' });
     }
+    await clearAuthFailures(db, limitKey);
 
     const session = await createSession(db, userRow.id);
     return sendJson(200, { user: safeUser(userRow) }, { 'Set-Cookie': buildSessionCookie(session.token, secure) });

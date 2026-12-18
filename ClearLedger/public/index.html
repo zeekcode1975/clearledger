@@ -9,7 +9,8 @@
   <title>ClearLedger — Personal Finance</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" /></noscript>
   <link rel="stylesheet" href="/css/base/tokens.css?v=20261222" />
   <link rel="stylesheet" href="/css/base/base.css?v=20261222" />
   <link rel="stylesheet" href="/css/components/forms.css?v=20261222" />
@@ -160,7 +161,7 @@
       <div class="lp-container">
         <div class="lp-tagwrap"><span class="lp-tag">Features</span></div>
         <h2 class="lp-h2 lp-center">Everything you need to run your money, in one clean workspace</h2>
-        <div class="lp-track" id="lp-track" tabindex="0" aria-label="Feature highlights">
+        <div class="lp-track" id="lp-track" role="region" tabindex="0" aria-label="Feature highlights">
         <article class="lp-fcard">
           <p>Imagine knowing what is left before payday ends. The Financial Snapshot shows remaining cash flow, an income runway against your savings goal, a 6-month chart and ranked categories.</p>
           <footer><span class="lp-ficon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span><div><strong>Dashboard</strong><small>Cash flow overview</small></div></footer>

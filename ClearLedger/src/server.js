@@ -90,6 +90,36 @@ function sendJson(res, status, data, extraHeaders = {}) {
   res.end(JSON.stringify(data));
 }
 
+// ---- Sign-in throttle (in-memory; this server is a single Node process) -------
+const AUTH_WINDOW_MS = 15 * 60 * 1000;
+const AUTH_MAX_FAILS = 8;
+const authFailures = new Map();
+
+function authAttemptKey(req, email) {
+  return `${req.socket?.remoteAddress || 'unknown'}|${email}`;
+}
+
+function recentAuthFailures(key) {
+  const now = Date.now();
+  const recent = (authFailures.get(key) || []).filter((t) => now - t < AUTH_WINDOW_MS);
+  if (recent.length) authFailures.set(key, recent);
+  else authFailures.delete(key);
+  return recent;
+}
+
+function isAuthLimited(key) {
+  return recentAuthFailures(key).length >= AUTH_MAX_FAILS;
+}
+
+function recordAuthFailure(key) {
+  const recent = recentAuthFailures(key);
+  recent.push(Date.now());
+  authFailures.set(key, recent);
+  if (authFailures.size > 5000) {
+    for (const k of authFailures.keys()) recentAuthFailures(k);
+  }
+}
+
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
     let raw = '';
@@ -745,10 +775,17 @@ async function handleApi(req, res, urlObj) {
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
 
+    const limitKey = authAttemptKey(req, email);
+    if (isAuthLimited(limitKey)) {
+      return sendJson(res, 429, { error: 'Too many sign-in attempts. Please wait 15 minutes and try again.' }, { 'Retry-After': String(AUTH_WINDOW_MS / 1000) });
+    }
+
     const { data: userRow } = must(await supabase.from('users').select('*').eq('email', email).maybeSingle());
     if (!userRow || !verifyPassword(password, userRow.password_hash)) {
+      recordAuthFailure(limitKey);
       return sendJson(res, 401, { error: 'Invalid email or password.' });
     }
+    authFailures.delete(limitKey);
 
     const session = await createSession(supabase, userRow.id);
     return sendJson(res, 200, { user: safeUser(userRow) }, { 'Set-Cookie': buildSessionCookie(session.token) });
