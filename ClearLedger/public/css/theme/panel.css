@@ -268,3 +268,20 @@ html[data-glass="off"] .app-shell .topbar,
 html[data-glass="off"] .app-shell .main-content {
   background: var(--bg-surface);
 }
+
+/* Floating tools are independent of workspace opacity. Keep both their
+   launchers and open panels solid; leave their open/close animations intact. */
+.calc.calcx,
+.qc.qcx {
+  --card-glass: var(--bg-surface);
+  --subtle-glass: var(--bg-subtle);
+  --menu-glass: var(--bg-surface);
+  --glass-blur: 0px;
+  --glass-sat: 100%;
+}
+.calc.calcx.is-open .calcx-card,
+.qc.qcx.is-open .qcx-card {
+  background: var(--bg-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
