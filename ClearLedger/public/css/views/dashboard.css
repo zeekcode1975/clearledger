@@ -342,3 +342,47 @@
   color: var(--text-muted);
 }
 .card-body-flush { padding: 0; }
+
+/* Cash visibility toggle */
+.verdict-amount-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+.cash-eye-btn {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.cash-eye-btn:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+.cash-eye-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.cash-eye-btn[aria-pressed="true"] {
+  color: var(--accent);
+}
+.verdict-amount.is-masked {
+  letter-spacing: 0.04em;
+}
+.card-body.is-masked {
+  filter: blur(7px);
+  opacity: 0.7;
+  user-select: none;
+  pointer-events: none;
+  transition: filter 0.15s ease, opacity 0.15s ease;
+}
