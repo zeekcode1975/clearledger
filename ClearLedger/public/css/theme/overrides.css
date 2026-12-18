@@ -325,13 +325,9 @@ td.col-date { white-space: nowrap; color: var(--text-secondary); }
 }
 
 /* Skeleton wells are tinted from the text colour so they follow the active theme
-   (dark or light) instead of sitting on it as flat greys. Placeholder cards drop
-   the accent glow: an empty card should not look highlighted or errored. */
+   (dark or light) instead of sitting on it as flat greys. Cards keep the normal
+   accent glow from panel.css so loading looks like the loaded page. */
 .cl-load-shell {
   --well-bg: color-mix(in srgb, var(--text-primary) 8%, transparent);
   --hover-bg-strong: color-mix(in srgb, var(--text-primary) 14%, transparent);
-}
-.app-shell .cl-load-shell .card {
-  border-color: var(--border);
-  box-shadow: var(--shadow-xs), var(--glass-edge);
 }
