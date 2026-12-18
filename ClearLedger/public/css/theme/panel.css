@@ -17,10 +17,8 @@
 .bgart-blackhole, .bgthumb-blackhole { background-image: url(/img/bg-blackhole.webp); --bg-base-hue: 195; }
 .bgart-geometry,  .bgthumb-geometry  { background-image: url(/img/bg-geometry.webp);  --bg-base-hue: 185; }
 .bgart-neon,      .bgthumb-neon      { background-image: url(/img/bg-neon.webp);      --bg-base-hue: 190; }
-.app-bg-art .bgart,
-.ap-bg-prev .bgthumb {
-  filter: hue-rotate(calc((var(--accent-hue, 220) - var(--bg-base-hue, 190)) * 1deg)) saturate(var(--accent-sat, 1));
-}
+/* Preserve the artwork's native palette rather than rotating its hues. */
+.app-bg-art .bgart, .ap-bg-prev .bgthumb { filter: none; }
 html[data-theme="light"] .app-bg-art[data-bgfx] { opacity: 0.22; }
 
 /* Settings thumbnails: same picture, same recolour */

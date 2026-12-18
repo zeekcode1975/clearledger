@@ -6,9 +6,9 @@ const APPEARANCE_KEY = 'cl_appearance_v6';
 const LEGACY_APPEARANCE_KEY = 'cl_appearance_v5';
 
 export const BACKGROUND_STYLES = [
-  { id: 'blackhole', name: 'Black hole' },
-  { id: 'geometry',  name: 'Geometry' },
-  { id: 'neon',      name: 'Neon city' },
+  { id: 'blackhole', name: 'Violet Horizon' },
+  { id: 'geometry',  name: 'Teal Current' },
+  { id: 'neon',      name: 'Copper Dusk' },
 ];
 
 // Small previews for the Settings picker (drawn with the active theme accent)
