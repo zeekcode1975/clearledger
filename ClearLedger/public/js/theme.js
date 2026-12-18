@@ -9,6 +9,14 @@ export const BACKGROUND_STYLES = [
   { id: 'blackhole', name: 'Orbital Ring' },
   { id: 'geometry',  name: 'Silk Current' },
   { id: 'neon',      name: 'Glass Planes' },
+  { id: 'aurora', name: 'Aurora Veil' },
+  { id: 'topo', name: 'Contour Atlas' },
+  { id: 'prism', name: 'Prism Fold' },
+  { id: 'ripple', name: 'Stillwater' },
+  { id: 'grid', name: 'Perspective Grid' },
+  { id: 'eclipse', name: 'Eclipse Arc' },
+  { id: 'ribbon', name: 'Ribbon Drift' },
+  { id: 'mosaic', name: 'Facet Field' },
 ];
 
 // Small previews for the Settings picker (drawn with the active theme accent)
@@ -16,6 +24,14 @@ const BG_THUMBS = {
   blackhole: '<i class="bgthumb bgthumb-blackhole"></i>',
   geometry: '<i class="bgthumb bgthumb-geometry"></i>',
   neon: '<i class="bgthumb bgthumb-neon"></i>',
+  aurora: '<i class="bgthumb bgthumb-aurora"></i>',
+  topo: '<i class="bgthumb bgthumb-topo"></i>',
+  prism: '<i class="bgthumb bgthumb-prism"></i>',
+  ripple: '<i class="bgthumb bgthumb-ripple"></i>',
+  grid: '<i class="bgthumb bgthumb-grid"></i>',
+  eclipse: '<i class="bgthumb bgthumb-eclipse"></i>',
+  ribbon: '<i class="bgthumb bgthumb-ribbon"></i>',
+  mosaic: '<i class="bgthumb bgthumb-mosaic"></i>',
 };
 
 export const APPEARANCE_PRESETS = [
@@ -224,6 +240,14 @@ export function applyAppearance() {
   document.documentElement.setAttribute('data-bg', appearance.showBackground ? 'on' : 'off');
   document.documentElement.setAttribute('data-glass', solid ? 'off' : 'on');
   document.querySelectorAll('[data-bgfx-auto]').forEach((el) => {
+    // Additional artwork is mounted here so existing page templates need no changes.
+    for (const { id } of BACKGROUND_STYLES) {
+      if (!el.querySelector('.bgart-' + id)) {
+        const art = document.createElement('div');
+        art.className = 'bgart bgart-' + id;
+        el.appendChild(art);
+      }
+    }
     if (appearance.showBackground) el.setAttribute('data-bgfx', appearance.bgfx);
     else el.removeAttribute('data-bgfx');
   });

@@ -210,3 +210,27 @@ html[data-theme="light"] .app-bg-art[data-bgfx] { opacity: 0.22; }
     scrollbar-color: color-mix(in srgb, var(--accent) 45%, transparent) transparent;
   }
 }
+
+.app-bg-art[data-bgfx="aurora"] .bgart-aurora { display: block; }
+.bgart-aurora, .bgthumb-aurora { --art: url(/img/bg-aurora.svg); }
+
+.app-bg-art[data-bgfx="topo"] .bgart-topo { display: block; }
+.bgart-topo, .bgthumb-topo { --art: url(/img/bg-topo.svg); }
+
+.app-bg-art[data-bgfx="prism"] .bgart-prism { display: block; }
+.bgart-prism, .bgthumb-prism { --art: url(/img/bg-prism.svg); }
+
+.app-bg-art[data-bgfx="ripple"] .bgart-ripple { display: block; }
+.bgart-ripple, .bgthumb-ripple { --art: url(/img/bg-ripple.svg); }
+
+.app-bg-art[data-bgfx="grid"] .bgart-grid { display: block; }
+.bgart-grid, .bgthumb-grid { --art: url(/img/bg-grid.svg); }
+
+.app-bg-art[data-bgfx="eclipse"] .bgart-eclipse { display: block; }
+.bgart-eclipse, .bgthumb-eclipse { --art: url(/img/bg-eclipse.svg); }
+
+.app-bg-art[data-bgfx="ribbon"] .bgart-ribbon { display: block; }
+.bgart-ribbon, .bgthumb-ribbon { --art: url(/img/bg-ribbon.svg); }
+
+.app-bg-art[data-bgfx="mosaic"] .bgart-mosaic { display: block; }
+.bgart-mosaic, .bgthumb-mosaic { --art: url(/img/bg-mosaic.svg); }
