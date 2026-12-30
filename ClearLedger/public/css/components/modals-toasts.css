@@ -45,6 +45,8 @@
   display: flex; justify-content: flex-end; gap: 10px;
   padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--border);
 }
+/* "Clear" sits on the left, opposite the Cancel / Save buttons */
+.modal-footer .btn-clear-left { margin-right: auto; }
 
 /* ---------- In-app confirmation dialog (replaces window.confirm) ----------
    Sits above every overlay (image viewer is z-index 150) so "Discard your
