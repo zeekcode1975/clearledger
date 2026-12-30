@@ -3,10 +3,20 @@ import { currentMonthStr } from '../api.js';
 // ============================================================================
 // 2. APPLICATION STATE & DOM REFERENCES
 // ============================================================================
+// Views that can be addressed by URL (#/salary, #/expenses, ...). Keep in sync with VIEW_META in config.js.
+export const ROUTABLE_VIEWS = ['dashboard', 'salary', 'expenses', 'timer', 'games', 'chat', 'profile', 'settings'];
+
+// Reads the current view from the URL hash ("#/salary" -> "salary"). Returns null if the hash is not a view route.
+export function viewFromHash(hash = window.location.hash) {
+  const match = /^#\/([a-z-]+)/i.exec(hash || '');
+  const view = match ? match[1].toLowerCase() : null;
+  return view && ROUTABLE_VIEWS.includes(view) ? view : null;
+}
+
 export const state = {
   user: null,
   googleEnabled: false,
-  activeView: 'dashboard',
+  activeView: viewFromHash() || 'dashboard', // restores the view the user was on after a refresh
   selectedMonth: currentMonthStr(),
   dashboard: null,
   salaries: [],
