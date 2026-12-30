@@ -3,7 +3,7 @@ import { closeActivePicker, initCustomPickers } from './pickers.js';
 import { apiRequest, setUnauthorizedHandler } from './api.js';
 import { toggleTheme, initTheme } from './theme.js';
 import { clearAllLastInputs, closeModal, toast, withBusyButton } from './app/helpers.js';
-import { applySidebarCollapsed, bulk, closeSidebarMobile, closeTopbarMenus, enterApp, initSidebarCollapse, revalidateData, setView, showAuth, toggleSidebarCollapse, tryEnterFromCache, updateUserUI } from './app/navigation.js';
+import { applySidebarCollapsed, bulk, closeSidebarMobile, closeTopbarMenus, enterApp, initSidebarCollapse, REMEMBER_EMAIL_KEY, resetAuthForms, revalidateData, setView, showAuth, toggleSidebarCollapse, tryEnterFromCache, updateUserUI } from './app/navigation.js';
 import { els, state } from './app/state.js';
 
 // ============================================================================
@@ -51,8 +51,13 @@ function bindEvents() {
   });
 
   // Load remembered email for Sign In
-  const REMEMBER_EMAIL_KEY = 'cl_remember_email';
-  const savedEmail = localStorage.getItem(REMEMBER_EMAIL_KEY);
+  // "Remember my email" is opt-in and is erased on sign-out. Set to false to never store an email at all.
+  const REMEMBER_EMAIL_ENABLED = true;
+  if (!REMEMBER_EMAIL_ENABLED) {
+    localStorage.removeItem(REMEMBER_EMAIL_KEY);
+    document.getElementById('login-remember')?.closest('label')?.classList.add('hidden');
+  }
+  const savedEmail = REMEMBER_EMAIL_ENABLED ? localStorage.getItem(REMEMBER_EMAIL_KEY) : null;
   const loginEmailEl = document.getElementById('login-email');
   const loginRememberEl = document.getElementById('login-remember');
   if (savedEmail && loginEmailEl && loginRememberEl) {
@@ -139,8 +144,9 @@ function bindEvents() {
             password: document.getElementById('login-password').value,
           },
         });
-        if (loginRememberEl?.checked) localStorage.setItem(REMEMBER_EMAIL_KEY, emailVal);
+        if (REMEMBER_EMAIL_ENABLED && loginRememberEl?.checked) localStorage.setItem(REMEMBER_EMAIL_KEY, emailVal);
         else localStorage.removeItem(REMEMBER_EMAIL_KEY);
+        resetAuthForms(); // credentials never linger in the (hidden) form once signed in
         await enterApp(res.user);
         toast(`Welcome back, ${res.user.full_name}`);
       } catch (err) {
@@ -175,6 +181,7 @@ function bindEvents() {
             include_sample: document.getElementById('reg-sample').checked,
           },
         });
+        resetAuthForms();
         await enterApp(res.user);
         toast(`Account created! Welcome, ${res.user.full_name}`);
       } catch (err) {
