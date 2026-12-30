@@ -1,6 +1,5 @@
 import { initTableSorting } from './table.js';
 import { closeActivePicker, initCustomPickers } from './pickers.js';
-import { withBusy } from './busy.js';
 import { apiRequest, setUnauthorizedHandler } from './api.js';
 import { toggleTheme, initTheme } from './theme.js';
 import { clearAllLastInputs, closeModal, toast, withBusyButton } from './app/helpers.js';
@@ -217,19 +216,18 @@ function bindEvents() {
 
   // Sign Out (resets saved last inputs for this account)
   document.getElementById('logout-btn').addEventListener('click', async () => {
-    const logoutBtn = document.getElementById('logout-btn');
-    await withBusy(logoutBtn, 'Signing out...', async () => {
-      try {
-        await apiRequest('/api/auth/logout', { method: 'POST' });
-      } catch {
-        // Clear local UI state even if network request fails
-      }
-    });
+    // Local state is cleared first, synchronously: saved route/tab state, snapshot, active view and URL are
+    // reset to the dashboard and the login screen is shown before the server request even starts.
     closeTopbarMenus();
     clearAllLastInputs();
     state.user = null;
     showAuth({ reason: 'signout' });
     toast('Signed out');
+    try {
+      await apiRequest('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // Local state is already cleared even if the network request fails
+    }
   });
 
   // Sidebar navigation & clickable top-left brand title -> Dashboard
