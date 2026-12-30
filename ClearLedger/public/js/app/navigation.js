@@ -14,7 +14,7 @@ import { closeModal, toast } from './helpers.js';
 import { renderProfileView } from './profile.js';
 import { renderSalaryView } from './salary.js';
 import { renderSettingsView } from './settings.js';
-import { els, state } from './state.js';
+import { els, state, viewFromHash } from './state.js';
 
 // ============================================================================
 // 4. AUTH, DATA SYNC & NAVIGATION
@@ -120,6 +120,7 @@ export function showAuth() {
   state.bulkDelete.selectedIds.clear();
   state.bulkCopy.activeTab = null;
   state.bulkCopy.selectedIds.clear();
+  clearRouteHash();
   els.appShell.classList.add('hidden');
   els.authScreen.classList.remove('hidden');
   syncQuickChat(null, '');
@@ -176,12 +177,43 @@ export async function refreshAllData() {
   return true;
 }
 
+// ---- URL routing: the current view lives in the hash (#/salary) so a refresh keeps the user there ----
+function syncUrl(view) {
+  const target = `#/${view}`;
+  if (window.location.hash === target) return;
+  const url = `${window.location.pathname}${window.location.search}${target}`;
+  try {
+    if (viewFromHash()) window.history.pushState(null, '', url); // already on a route: new history entry (Back works)
+    else window.history.replaceState(null, '', url); // first paint / no route yet: don't add an extra entry
+  } catch {
+    // history API unavailable: skip URL sync
+  }
+}
+
+function clearRouteHash() {
+  if (!viewFromHash()) return;
+  try {
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+  } catch {
+    // ignore
+  }
+}
+
+// Back/Forward buttons or a manually edited URL switch the view without a reload.
+window.addEventListener('hashchange', () => {
+  const view = viewFromHash();
+  if (!view || !VIEW_META[view]) return;
+  if (!state.user || els.appShell.classList.contains('hidden')) return;
+  if (view !== state.activeView) setView(view);
+});
+
 let viewSwitchSeq = 0;
 
 export function setView(view, { partnerId = null, skipLoader = false } = {}) {
   if (!VIEW_META[view]) view = 'dashboard';
   const prevView = state.activeView;
   state.activeView = view;
+  syncUrl(view);
   const seq = ++viewSwitchSeq;
 
   if (state.bulkDelete.activeTab !== view) {
