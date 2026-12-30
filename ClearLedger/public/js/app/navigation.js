@@ -1,24 +1,112 @@
-import * as chatView from '../chat.js';
 import { createBulkController } from '../table.js';
-import { destroyGamesView, renderGamesView } from '../games.js';
-import { destroyTimerView, renderTimerView } from '../timer.js';
-import { apiRequest } from '../api.js';
+import { apiRequest, currentMonthStr } from '../api.js';
 import { syncNotifications } from '../notifications.js';
 import { syncQuickChat } from '../quickchat.js';
 import { AppLoader } from '../loader.js';
 import { resolveAvatar, avatarSVG } from '../avatars.js';
 import { SIDEBAR_COLLAPSED_KEY, VIEW_META, presenceHeartbeatTimer, startPresenceHeartbeat } from './config.js';
-import { renderDashboardView } from './dashboard.js';
-import { renderExpensesView } from './expenses.js';
 import { closeModal, toast } from './helpers.js';
-import { renderProfileView } from './profile.js';
-import { renderSalaryView } from './salary.js';
-import { renderSettingsView } from './settings.js';
 import { els, state, viewFromHash } from './state.js';
 
 // ============================================================================
 // 4. AUTH, DATA SYNC & NAVIGATION
 // ============================================================================
+
+// ---- Route-level code splitting: a view's code is only downloaded when it is first opened ----
+const VIEW_LOADERS = {
+  dashboard: () => import('./dashboard.js'),
+  salary: () => import('./salary.js'),
+  expenses: () => import('./expenses.js'),
+  profile: () => import('./profile.js'),
+  settings: () => import('./settings.js'),
+  chat: () => import('../chat.js'),
+  timer: () => import('../timer.js'),
+  games: () => import('../games.js'),
+};
+const viewModules = {}; // view name -> loaded module
+
+function loadViewModule(view) {
+  if (viewModules[view]) return Promise.resolve(viewModules[view]);
+  return VIEW_LOADERS[view]().then((mod) => {
+    viewModules[view] = mod;
+    return mod;
+  });
+}
+
+// Warm the other main views while the browser is idle so later navigation is instant.
+function prefetchViews() {
+  const run = () => ['dashboard', 'salary', 'expenses', 'profile', 'settings'].forEach((v) => loadViewModule(v).catch(() => {}));
+  if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 3000 });
+  else setTimeout(run, 1500);
+}
+
+// ---- Stale-while-revalidate snapshot (per browser tab, wiped on sign-out / session expiry) ----
+// Set to false to disable all client-side caching of financial data.
+const SWR_ENABLED = true;
+const SWR_KEY = 'cl_swr_v1';
+const SWR_MAX_AGE_MS = 30 * 60 * 1000;
+
+function writeViewCache() {
+  if (!SWR_ENABLED || !state.user) return;
+  try {
+    sessionStorage.setItem(SWR_KEY, JSON.stringify({
+      ts: Date.now(),
+      month: state.selectedMonth,
+      user: state.user,
+      dashboard: state.dashboard,
+      salaries: state.salaries,
+      expenses: state.expenses,
+    }));
+  } catch {
+    // quota exceeded / storage unavailable: skip caching
+  }
+}
+
+function readViewCache() {
+  if (!SWR_ENABLED) return null;
+  try {
+    const raw = sessionStorage.getItem(SWR_KEY);
+    if (!raw) return null;
+    const cache = JSON.parse(raw);
+    if (!cache || !cache.user || !cache.user.id || !cache.dashboard) return null;
+    if (Date.now() - (cache.ts || 0) > SWR_MAX_AGE_MS) return null;
+    return cache;
+  } catch {
+    return null;
+  }
+}
+
+export function clearViewCache() {
+  try { sessionStorage.removeItem(SWR_KEY); } catch { /* ignore */ }
+}
+
+// ---- "Return to" route: only for unauthenticated deep links and expired sessions ----
+const RETURN_TO_KEY = 'cl_return_to';
+const RETURN_TO_TTL_MS = 30 * 60 * 1000;
+
+function saveReturnTo(view) {
+  if (!view || view === 'dashboard' || !VIEW_META[view]) return;
+  try { sessionStorage.setItem(RETURN_TO_KEY, JSON.stringify({ view, ts: Date.now() })); } catch { /* ignore */ }
+}
+
+export function clearReturnTo() {
+  try { sessionStorage.removeItem(RETURN_TO_KEY); } catch { /* ignore */ }
+}
+
+// Reads and removes the saved route so it can only be used once.
+function takeReturnTo() {
+  try {
+    const raw = sessionStorage.getItem(RETURN_TO_KEY);
+    sessionStorage.removeItem(RETURN_TO_KEY);
+    if (!raw) return null;
+    const { view, ts } = JSON.parse(raw);
+    if (!VIEW_META[view] || Date.now() - (ts || 0) > RETURN_TO_TTL_MS) return null;
+    return view;
+  } catch {
+    return null;
+  }
+}
+
 export function avatarCacheKey(userId) {
   return `cl_avatar_${userId || 'anon'}`;
 }
@@ -64,17 +152,17 @@ function detachChatHost() {
   if (chatHostEl && chatHostEl.parentNode === els.mainContent) {
     els.mainContent.removeChild(chatHostEl);
   }
-  chatView.pauseChatView?.();
+  viewModules.chat?.pauseChatView?.();
 }
 
 function resetChatHost() {
   detachChatHost();
-  chatView.destroyChatView?.();
+  viewModules.chat?.destroyChatView?.();
   chatHostEl = null;
   chatMountedUserId = null;
 }
 
-function mountOrResumeChatView(partnerId = null) {
+function mountOrResumeChatView(chatView, partnerId = null) {
   if (!state.user) return;
   const needsFreshMount = !chatHostEl || chatMountedUserId !== state.user.id;
   if (needsFreshMount) {
@@ -96,6 +184,7 @@ function mountOrResumeChatView(partnerId = null) {
 }
 
 let refreshSeq = 0;
+let authActive = false; // true while the sign-in screen is the active screen
 
 function renderAppLoadingSkeleton(preset = state.activeView || 'dashboard') {
   return AppLoader.show(els.mainContent, { preset, mode: 'skeleton' });
@@ -109,10 +198,42 @@ function renderAppLoadError(message, onRetry) {
   });
 }
 
-export function showAuth() {
+/**
+ * Shows the sign-in screen.
+ * reason:
+ *  - 'signout' (default): explicit sign-out. Wipes the cache and any saved route, so the next login starts on the dashboard.
+ *  - 'expired': session expired mid-use. Remembers the current view so the user returns to it after signing in again.
+ *  - 'boot': page opened while signed out. Remembers a deep link (#/salary) if there was one.
+ */
+export function showAuth({ reason = 'signout' } = {}) {
   closeModal();
   resetChatHost();
   refreshSeq += 1;
+
+  const repeatedExpiry = reason === 'expired' && authActive; // several failing requests can report expiry at once
+  if (!repeatedExpiry) {
+    if (reason === 'expired') {
+      clearReturnTo();
+      saveReturnTo(state.activeView);
+    } else if (reason === 'boot') {
+      const deepLink = viewFromHash();
+      if (deepLink) saveReturnTo(deepLink);
+    } else {
+      clearReturnTo();
+    }
+  }
+  authActive = true;
+
+  clearViewCache();
+  clearRouteHash();
+  state.activeView = 'dashboard';
+  if (reason === 'signout') {
+    state.selectedMonth = currentMonthStr();
+    Object.assign(state.filters, { expenseCategory: 'All', expenseScope: 'month', expenseSearch: '' });
+    state.clipboard.tab = null;
+    state.clipboard.label = '';
+    state.clipboard.items = [];
+  }
   state.dashboard = null;
   state.salaries = [];
   state.expenses = [];
@@ -120,7 +241,6 @@ export function showAuth() {
   state.bulkDelete.selectedIds.clear();
   state.bulkCopy.activeTab = null;
   state.bulkCopy.selectedIds.clear();
-  clearRouteHash();
   els.appShell.classList.add('hidden');
   els.authScreen.classList.remove('hidden');
   syncQuickChat(null, '');
@@ -129,15 +249,52 @@ export function showAuth() {
   document.title = 'Sign In — ClearLedger';
 }
 
-export async function enterApp(user) {
-  state.user = hydrateUserAvatar(user);
-  startPresenceHeartbeat();
-  updateUserUI();
+function showAppShell() {
+  authActive = false;
   els.authScreen.classList.add('hidden');
   els.appShell.classList.remove('hidden');
+}
+
+/**
+ * Instant paint after a refresh: if this tab has a recent snapshot, render the app from it right away.
+ * Returns the cached user (so the caller can verify the session and revalidate), or null if there is no snapshot.
+ */
+export function tryEnterFromCache() {
+  const cache = readViewCache();
+  if (!cache) return null;
+  state.user = hydrateUserAvatar(cache.user);
+  state.selectedMonth = cache.month || state.selectedMonth;
+  state.dashboard = cache.dashboard;
+  state.salaries = cache.salaries || [];
+  state.expenses = cache.expenses || [];
+  state.activeView = viewFromHash() || takeReturnTo() || 'dashboard';
+  startPresenceHeartbeat();
+  updateUserUI();
+  showAppShell();
+  setView(state.activeView, { skipLoader: true });
+  prefetchViews();
+  return state.user;
+}
+
+/**
+ * Enters the app after a verified session.
+ * restoreRoute: true on page load (keep the URL's view); false for a fresh sign-in (start on the dashboard,
+ * unless a deep link / expired-session route was saved).
+ */
+export async function enterApp(user, { restoreRoute = false } = {}) {
+  state.user = hydrateUserAvatar(user);
+  state.dashboard = null;
+  state.salaries = [];
+  state.expenses = [];
+  const savedRoute = takeReturnTo();
+  state.activeView = (restoreRoute && viewFromHash()) || savedRoute || 'dashboard';
+  startPresenceHeartbeat();
+  updateUserUI();
+  showAppShell();
 
   const loadWorkspace = async () => {
     const preset = state.activeView || 'dashboard';
+    loadViewModule(preset).catch(() => {}); // download the view's code in parallel with its data
     const res = await AppLoader.wrap(
       els.mainContent,
       async () => {
@@ -157,6 +314,7 @@ export async function enterApp(user) {
     );
     if (res.ok && res.applied && state.user) {
       setView(state.activeView, { skipLoader: true });
+      prefetchViews();
     }
   };
   await loadWorkspace();
@@ -174,7 +332,33 @@ export async function refreshAllData() {
   state.dashboard = dash;
   state.salaries = sal.items || [];
   state.expenses = exp.items || [];
+  writeViewCache();
   return true;
+}
+
+function dataSignature() {
+  return JSON.stringify([state.dashboard, state.salaries, state.expenses]);
+}
+
+function isUserBusy() {
+  const ae = document.activeElement;
+  const typing = Boolean(ae && /^(input|textarea|select)$/i.test(ae.tagName) && els.mainContent.contains(ae));
+  const modalOpen = Boolean(els.modalOverlay && !els.modalOverlay.classList.contains('hidden'));
+  return typing || modalOpen;
+}
+
+/** Re-fetches data in the background and only repaints if something changed and the user isn't mid-edit. */
+export async function revalidateData() {
+  const before = dataSignature();
+  try {
+    const ok = await refreshAllData();
+    if (!ok || !state.user) return false;
+    if (dataSignature() === before) return false;
+    if (['dashboard', 'salary', 'expenses'].includes(state.activeView) && !isUserBusy()) renderCurrentView();
+    return true;
+  } catch {
+    return false; // offline / server error: keep showing the saved data
+  }
 }
 
 // ---- URL routing: the current view lives in the hash (#/salary) so a refresh keeps the user there ----
@@ -209,12 +393,19 @@ window.addEventListener('hashchange', () => {
 
 let viewSwitchSeq = 0;
 
+function releaseOtherViews(view) {
+  if (view !== 'timer') viewModules.timer?.destroyTimerView?.(); // stop the timer view's clock when it is hidden
+  if (view !== 'games') viewModules.games?.destroyGamesView?.(); // release the 3D game (GPU, listeners) when leaving
+  if (view !== 'chat') detachChatHost();
+}
+
 export function setView(view, { partnerId = null, skipLoader = false } = {}) {
-  if (!VIEW_META[view]) view = 'dashboard';
+  if (!VIEW_META[view] || !VIEW_LOADERS[view]) view = 'dashboard';
   const prevView = state.activeView;
   state.activeView = view;
   syncUrl(view);
   const seq = ++viewSwitchSeq;
+  loadViewModule(view).catch(() => {}); // start downloading the view's code immediately
 
   if (state.bulkDelete.activeTab !== view) {
     state.bulkDelete.activeTab = null;
@@ -246,19 +437,20 @@ export function setView(view, { partnerId = null, skipLoader = false } = {}) {
   const selfManagedLoader = view === 'timer' || view === 'chat' || view === 'games';
   const sameView = prevView === view && Boolean(state.dashboard) && !els.mainContent.classList.contains('is-loading');
   if (skipLoader || selfManagedLoader || sameView) {
-    renderCurrentView({ partnerId });
+    const painted = renderCurrentView({ partnerId });
     if (!sameView) {
-      els.mainContent.classList.remove('view-enter', 'cl-fade-in');
-      void els.mainContent.offsetWidth;
-      els.mainContent.classList.add('cl-fade-in');
+      painted.then(() => {
+        if (seq !== viewSwitchSeq) return;
+        els.mainContent.classList.remove('view-enter', 'cl-fade-in');
+        void els.mainContent.offsetWidth;
+        els.mainContent.classList.add('cl-fade-in');
+      });
     }
     return;
   }
 
   // Unified AppLoader transition across Dashboard, Salary, Expenses, Profile & Settings
-  if (view !== 'timer') destroyTimerView();
-  if (view !== 'games') destroyGamesView(); // release the 3D game (GPU, listeners) when leaving
-  if (view !== 'chat') detachChatHost();
+  releaseOtherViews(view);
   const needsData = !state.dashboard;
   if (needsData) {
     AppLoader.wrap(
@@ -325,21 +517,40 @@ export function toggleSidebarCollapse() {
   applySidebarCollapsed(!els.appShell.classList.contains('sidebar-collapsed'));
 }
 
-export function renderCurrentView({ partnerId = null } = {}) {
-  if (state.activeView !== 'timer') destroyTimerView(); // stop the timer view's clock when it is hidden
-  if (state.activeView !== 'games') destroyGamesView(); // fully unmount the 3D game when leaving Games
-  if (state.activeView !== 'chat') detachChatHost();
-  switch (state.activeView) {
-    case 'dashboard': renderDashboardView(); break;
-    case 'salary': renderSalaryView(); break;
-    case 'expenses': renderExpensesView(); break;
-    case 'chat': mountOrResumeChatView(partnerId); break;
-    case 'timer': renderTimerView(els.mainContent, (msg, type = 'error') => toast(msg, type)); break;
-    case 'games': renderGamesView(els.mainContent, (msg, type = 'error') => toast(msg, type)); break;
-    case 'profile': renderProfileView(); break;
-    case 'settings': renderSettingsView(); break;
-    default: renderDashboardView();
+function paintView(view, mod, partnerId) {
+  switch (view) {
+    case 'dashboard': mod.renderDashboardView(); break;
+    case 'salary': mod.renderSalaryView(); break;
+    case 'expenses': mod.renderExpensesView(); break;
+    case 'chat': mountOrResumeChatView(mod, partnerId); break;
+    case 'timer': mod.renderTimerView(els.mainContent, (msg, type = 'error') => toast(msg, type)); break;
+    case 'games': mod.renderGamesView(els.mainContent, (msg, type = 'error') => toast(msg, type)); break;
+    case 'profile': mod.renderProfileView(); break;
+    case 'settings': mod.renderSettingsView(); break;
+    default: break;
   }
+}
+
+// Renders the active view. Paints synchronously when the view's code is already loaded;
+// otherwise shows a skeleton while it downloads. Always returns a promise.
+export function renderCurrentView({ partnerId = null } = {}) {
+  const view = VIEW_LOADERS[state.activeView] ? state.activeView : 'dashboard';
+  releaseOtherViews(view);
+  const mod = viewModules[view];
+  if (mod) {
+    paintView(view, mod, partnerId);
+    return Promise.resolve();
+  }
+  const token = AppLoader.show(els.mainContent, { preset: view, mode: 'skeleton' });
+  return loadViewModule(view).then(
+    (loaded) => AppLoader.hide(els.mainContent, token, { reveal: true }).then((applied) => {
+      if (!applied || state.activeView !== view) return;
+      paintView(view, loaded, partnerId);
+    }),
+    () => AppLoader.hide(els.mainContent, token).then(() => {
+      toast('Could not load this page. Please check your connection and reload.', 'error');
+    }),
+  );
 }
 
 export const bulk = createBulkController({
@@ -349,4 +560,3 @@ export const bulk = createBulkController({
   onRefresh: refreshAllData,
   onToast: toast,
 });
-
