@@ -222,6 +222,23 @@ function resetChatHost() {
   chatMountedUserId = null;
 }
 
+// Sizes the chat host to exactly the space under the page header, so the page never grows taller than the screen
+// and the only scrollbar is the message pane's. Uses visualViewport so the composer stays visible with a mobile keyboard.
+function fitChatHost() {
+  if (!chatHostEl || state.activeView !== 'chat' || chatHostEl.parentNode !== els.mainContent) return;
+  if (window.scrollY) window.scrollTo(0, 0);
+  for (let el = chatHostEl.parentElement; el; el = el.parentElement) {
+    if (el.scrollTop) el.scrollTop = 0; // undo any scroll left over from the previous page
+  }
+  const viewportH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  const top = chatHostEl.getBoundingClientRect().top;
+  const bottomPad = parseFloat(getComputedStyle(els.mainContent).paddingBottom) || 0;
+  chatHostEl.style.height = `${Math.max(0, Math.floor(viewportH - top - bottomPad))}px`;
+}
+window.addEventListener('resize', fitChatHost);
+window.addEventListener('orientationchange', fitChatHost);
+window.visualViewport?.addEventListener('resize', fitChatHost);
+
 function mountOrResumeChatView(chatView, partnerId = null) {
   if (!state.user) return;
   const needsFreshMount = !chatHostEl || chatMountedUserId !== state.user.id;
@@ -238,6 +255,8 @@ function mountOrResumeChatView(chatView, partnerId = null) {
     }
     chatView.resumeChatView?.();
   }
+  fitChatHost();
+  requestAnimationFrame(fitChatHost); // once more after the first layout pass
   if (partnerId != null) {
     chatView.openChatPartner?.(partnerId);
   }
@@ -478,6 +497,10 @@ function applyNavChrome(view) {
   els.pageTitle.textContent = title;
   els.pageSubtitle.textContent = subtitle;
   document.title = `${title} — ClearLedger`;
+  // Full-page chat locks page scrolling (see base.css); every other view scrolls normally.
+  const isChat = view === 'chat';
+  document.documentElement.classList.toggle('chat-view-active', isChat);
+  els.mainContent.classList.toggle('is-chat-view', isChat);
 }
 
 // Gets the shell ready for `view` while it is still hidden: right nav item/title and no leftover page content.
