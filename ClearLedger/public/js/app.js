@@ -2,7 +2,7 @@ import { initTableSorting } from './table.js';
 import { closeActivePicker, initCustomPickers } from './pickers.js';
 import { apiRequest, setUnauthorizedHandler } from './api.js';
 import { toggleTheme, initTheme } from './theme.js';
-import { clearAllLastInputs, closeModal, toast, withBusyButton } from './app/helpers.js';
+import { clearAllDrafts, clearAllLastInputs, closeModal, toast, withBusyButton } from './app/helpers.js';
 import { applySidebarCollapsed, bulk, closeSidebarMobile, closeTopbarMenus, enterApp, initSidebarCollapse, REMEMBER_EMAIL_KEY, revalidateData, setView, showAuth, toggleSidebarCollapse, tryEnterFromCache, updateUserUI } from './app/navigation.js';
 import { els, state } from './app/state.js';
 
@@ -226,6 +226,7 @@ function bindEvents() {
     // reset to the dashboard and the login screen is shown before the server request even starts.
     closeTopbarMenus();
     clearAllLastInputs();
+    clearAllDrafts(); // an explicit sign-out also erases unsaved form drafts (an expired session keeps them)
     state.user = null;
     showAuth({ reason: 'signout' });
     toast('Signed out');
