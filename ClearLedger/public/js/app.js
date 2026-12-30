@@ -3,10 +3,8 @@ import { closeActivePicker, initCustomPickers } from './pickers.js';
 import { withBusy } from './busy.js';
 import { apiRequest, setUnauthorizedHandler } from './api.js';
 import { toggleTheme, initTheme } from './theme.js';
-import { openExpenseModal } from './app/expenses.js';
 import { clearAllLastInputs, closeModal, toast, withBusyButton } from './app/helpers.js';
-import { applySidebarCollapsed, bulk, closeSidebarMobile, closeTopbarMenus, enterApp, initSidebarCollapse, setView, showAuth, toggleSidebarCollapse } from './app/navigation.js';
-import { openSalaryModal } from './app/salary.js';
+import { applySidebarCollapsed, bulk, closeSidebarMobile, closeTopbarMenus, enterApp, initSidebarCollapse, revalidateData, setView, showAuth, toggleSidebarCollapse, tryEnterFromCache, updateUserUI } from './app/navigation.js';
 import { els, state } from './app/state.js';
 
 // ============================================================================
@@ -230,7 +228,7 @@ function bindEvents() {
     closeTopbarMenus();
     clearAllLastInputs();
     state.user = null;
-    showAuth();
+    showAuth({ reason: 'signout' });
     toast('Signed out');
   });
 
@@ -296,8 +294,8 @@ function bindEvents() {
   els.quickAddMenu.querySelectorAll('[data-quick]').forEach((btn) => {
     btn.addEventListener('click', () => {
       closeTopbarMenus();
-      if (btn.dataset.quick === 'salary') openSalaryModal();
-      if (btn.dataset.quick === 'expense') openExpenseModal();
+      if (btn.dataset.quick === 'salary') import('./app/salary.js').then((m) => m.openSalaryModal());
+      if (btn.dataset.quick === 'expense') import('./app/expenses.js').then((m) => m.openExpenseModal());
     });
   });
 
@@ -339,7 +337,7 @@ async function boot() {
     if (state.user) {
       clearAllLastInputs();
       state.user = null;
-      showAuth();
+      showAuth({ reason: 'expired' });
       toast('Session expired. Please sign in again.', 'error');
     }
   });
@@ -350,13 +348,23 @@ async function boot() {
     getActiveView: () => state.activeView,
   });
 
+  // Paint instantly from this tab's saved snapshot (if any), then revalidate in parallel with the session check.
+  const cachedUser = tryEnterFromCache();
+  const revalidating = cachedUser ? revalidateData() : null;
+
   try {
     const me = await apiRequest('/api/auth/me');
     state.googleEnabled = Boolean(me.google_enabled);
     if (me.authenticated && me.user) {
-      await enterApp(me.user);
+      if (cachedUser && cachedUser.id === me.user.id) {
+        state.user = me.user;
+        updateUserUI();
+        await revalidating;
+      } else {
+        await enterApp(me.user, { restoreRoute: true });
+      }
     } else {
-      showAuth();
+      showAuth({ reason: cachedUser ? 'expired' : 'boot' });
       const params = new URLSearchParams(window.location.search);
       const authErr = params.get('auth_error');
       if (authErr) {
@@ -376,7 +384,8 @@ async function boot() {
       }
     }
   } catch {
-    showAuth();
+    if (cachedUser) toast('Could not reach the server. Showing your last saved data.', 'error');
+    else showAuth({ reason: 'boot' });
   }
 }
 
