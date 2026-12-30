@@ -3,7 +3,7 @@ import { closeActivePicker, initCustomPickers } from './pickers.js';
 import { apiRequest, setUnauthorizedHandler } from './api.js';
 import { toggleTheme, initTheme } from './theme.js';
 import { clearAllLastInputs, closeModal, toast, withBusyButton } from './app/helpers.js';
-import { applySidebarCollapsed, bulk, closeSidebarMobile, closeTopbarMenus, enterApp, initSidebarCollapse, REMEMBER_EMAIL_KEY, resetAuthForms, revalidateData, setView, showAuth, toggleSidebarCollapse, tryEnterFromCache, updateUserUI } from './app/navigation.js';
+import { applySidebarCollapsed, bulk, closeSidebarMobile, closeTopbarMenus, enterApp, initSidebarCollapse, REMEMBER_EMAIL_KEY, revalidateData, setView, showAuth, toggleSidebarCollapse, tryEnterFromCache, updateUserUI } from './app/navigation.js';
 import { els, state } from './app/state.js';
 
 // ============================================================================
@@ -51,8 +51,9 @@ function bindEvents() {
   });
 
   // Load remembered email for Sign In
-  // "Remember my email" is opt-in and is erased on sign-out. Set to false to never store an email at all.
-  const REMEMBER_EMAIL_ENABLED = true;
+  // The app never stores an email or password itself: remembering credentials is left to the browser's own
+  // password manager. (Set to true only if you want the old opt-in "remember my email" value in localStorage back.)
+  const REMEMBER_EMAIL_ENABLED = false;
   if (!REMEMBER_EMAIL_ENABLED) {
     localStorage.removeItem(REMEMBER_EMAIL_KEY);
     document.getElementById('login-remember')?.closest('label')?.classList.add('hidden');
@@ -146,7 +147,6 @@ function bindEvents() {
         });
         if (REMEMBER_EMAIL_ENABLED && loginRememberEl?.checked) localStorage.setItem(REMEMBER_EMAIL_KEY, emailVal);
         else localStorage.removeItem(REMEMBER_EMAIL_KEY);
-        resetAuthForms(); // credentials never linger in the (hidden) form once signed in
         await enterApp(res.user);
         toast(`Welcome back, ${res.user.full_name}`);
       } catch (err) {
@@ -181,7 +181,6 @@ function bindEvents() {
             include_sample: document.getElementById('reg-sample').checked,
           },
         });
-        resetAuthForms();
         await enterApp(res.user);
         toast(`Account created! Welcome, ${res.user.full_name}`);
       } catch (err) {
