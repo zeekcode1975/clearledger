@@ -42,6 +42,19 @@
   <link rel="stylesheet" href="/css/theme/typography.css?v=20261222" />
   <link rel="stylesheet" href="/css/theme/panel.css?v=20261222" />
   <link rel="stylesheet" href="/css/theme/polish.css?v=20261227" />
+  <script>
+    // Start downloading the current view's code before app.js has even run (modulepreload hint).
+    (function () {
+      var m = /^#\/([a-z-]+)/i.exec(location.hash);
+      var map = { dashboard: '/js/app/dashboard.js', salary: '/js/app/salary.js', expenses: '/js/app/expenses.js', profile: '/js/app/profile.js', settings: '/js/app/settings.js', chat: '/js/chat.js', timer: '/js/timer.js', games: '/js/games.js' };
+      var href = m && map[m[1].toLowerCase()];
+      if (!href) return;
+      var l = document.createElement('link');
+      l.rel = 'modulepreload';
+      l.href = href;
+      document.head.appendChild(l);
+    })();
+  </script>
 </head>
 <body>
   <!-- ==================== 1. AUTH SCREEN / LANDING ==================== -->
