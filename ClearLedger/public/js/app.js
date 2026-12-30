@@ -305,8 +305,30 @@ function bindEvents() {
 
   // Modal close
   document.getElementById('modal-close-btn').addEventListener('click', closeModal);
+  // Backdrop click closes the modal only if the press AND the release both happened on the backdrop.
+  // Pressing inside the form (selecting text, dragging a slider/input) and letting go over the backdrop makes the
+  // browser fire a "click" on the overlay, so the click alone can't be trusted.
+  let pressedOnBackdrop = null; // null = unknown (keyboard / programmatic click)
+  let releasedOnBackdrop = null;
+  els.modalOverlay.addEventListener('pointerdown', (e) => {
+    pressedOnBackdrop = e.target === els.modalOverlay;
+    releasedOnBackdrop = null;
+  });
+  els.modalOverlay.addEventListener('pointerup', (e) => {
+    releasedOnBackdrop = e.target === els.modalOverlay;
+  });
+  els.modalOverlay.addEventListener('pointercancel', () => {
+    pressedOnBackdrop = null;
+    releasedOnBackdrop = null;
+  });
   els.modalOverlay.addEventListener('click', (e) => {
-    if (e.target === els.modalOverlay) closeModal();
+    const pressed = pressedOnBackdrop;
+    const released = releasedOnBackdrop;
+    pressedOnBackdrop = null;
+    releasedOnBackdrop = null;
+    if (e.target !== els.modalOverlay) return;
+    if (pressed === false || released === false) return; // press or release was inside the form: keep it open
+    closeModal();
   });
 
   // Keyboard shortcuts (Esc closes menus, Ctrl+V pastes in bulk mode). Number keys no longer switch pages.
