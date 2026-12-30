@@ -220,13 +220,14 @@ export function showAuth({ reason = 'signout' } = {}) {
       if (deepLink) saveReturnTo(deepLink);
     } else {
       clearReturnTo();
+      sweepRouteStorage(); // explicit sign-out: no saved route/tab state survives in localStorage or sessionStorage
     }
   }
   authActive = true;
 
   clearViewCache();
-  clearRouteHash();
   state.activeView = 'dashboard';
+  if (reason !== 'boot' || viewFromHash()) replaceRoute('dashboard'); // URL back to the default route before the login screen shows
   if (reason === 'signout') {
     state.selectedMonth = currentMonthStr();
     Object.assign(state.filters, { expenseCategory: 'All', expenseScope: 'month', expenseSearch: '' });
@@ -241,6 +242,7 @@ export function showAuth({ reason = 'signout' } = {}) {
   state.bulkDelete.selectedIds.clear();
   state.bulkCopy.activeTab = null;
   state.bulkCopy.selectedIds.clear();
+  resetShellForView('dashboard'); // drop the previous page's DOM so it can never be seen again
   els.appShell.classList.add('hidden');
   els.authScreen.classList.remove('hidden');
   syncQuickChat(null, '');
@@ -268,6 +270,7 @@ export function tryEnterFromCache() {
   state.salaries = cache.salaries || [];
   state.expenses = cache.expenses || [];
   state.activeView = viewFromHash() || takeReturnTo() || 'dashboard';
+  replaceRoute(state.activeView);
   startPresenceHeartbeat();
   updateUserUI();
   showAppShell();
@@ -287,10 +290,14 @@ export async function enterApp(user, { restoreRoute = false } = {}) {
   state.salaries = [];
   state.expenses = [];
   const savedRoute = takeReturnTo();
-  state.activeView = (restoreRoute && viewFromHash()) || savedRoute || 'dashboard';
+  const startView = (restoreRoute && viewFromHash()) || savedRoute || 'dashboard';
+  // Everything the first frame needs is set up while the shell is still hidden:
+  state.activeView = startView; // 1) view state
+  replaceRoute(startView); // 2) URL (no extra history entry)
+  resetShellForView(startView); // 3) nav highlight + title, previous page content removed
   startPresenceHeartbeat();
   updateUserUI();
-  showAppShell();
+  showAppShell(); // 4) only now flip to the authenticated screen
 
   const loadWorkspace = async () => {
     const preset = state.activeView || 'dashboard';
@@ -374,13 +381,49 @@ function syncUrl(view) {
   }
 }
 
-function clearRouteHash() {
-  if (!viewFromHash()) return;
+// Swaps the URL for a view route WITHOUT adding a history entry (used on sign-in / sign-out).
+function replaceRoute(view) {
+  const target = `#/${view}`;
+  if (window.location.hash === target) return;
   try {
-    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${target}`);
   } catch {
-    // ignore
+    // history API unavailable: skip URL sync
   }
+}
+
+// Removes any saved route / tab state (cl_* or pf_* keys that mention view, tab, route or return) from both storages.
+function sweepRouteStorage() {
+  const stale = /^(cl|pf)[_.].*(view|tab|route|return)/i;
+  [window.localStorage, window.sessionStorage].forEach((store) => {
+    try {
+      Object.keys(store).filter((k) => stale.test(k)).forEach((k) => store.removeItem(k));
+    } catch {
+      // storage unavailable
+    }
+  });
+}
+
+// Sidebar highlight + page title/subtitle for a view.
+function applyNavChrome(view) {
+  document.querySelectorAll('.nav-item').forEach((btn) => {
+    const isActive = btn.dataset.view === view;
+    btn.classList.toggle('active', isActive);
+    if (isActive) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
+  });
+  const [title, subtitle] = VIEW_META[view];
+  els.pageTitle.textContent = title;
+  els.pageSubtitle.textContent = subtitle;
+  document.title = `${title} — ClearLedger`;
+}
+
+// Gets the shell ready for `view` while it is still hidden: right nav item/title and no leftover page content.
+function resetShellForView(view) {
+  applyNavChrome(view);
+  releaseOtherViews(view);
+  els.mainContent.classList.remove('is-loading', 'view-enter', 'cl-fade-in');
+  els.mainContent.replaceChildren();
 }
 
 // Back/Forward buttons or a manually edited URL switch the view without a reload.
@@ -416,17 +459,8 @@ export function setView(view, { partnerId = null, skipLoader = false } = {}) {
     state.bulkCopy.selectedIds.clear();
   }
 
-  document.querySelectorAll('.nav-item').forEach((btn) => {
-    const isActive = btn.dataset.view === view;
-    btn.classList.toggle('active', isActive);
-    if (isActive) btn.setAttribute('aria-current', 'page');
-    else btn.removeAttribute('aria-current');
-  });
-
-  const [title, subtitle] = VIEW_META[view];
-  els.pageTitle.textContent = title;
-  els.pageSubtitle.textContent = subtitle;
-  document.title = `${title} — ClearLedger`;
+  applyNavChrome(view);
+  const [title] = VIEW_META[view];
   closeSidebarMobile();
 
   syncQuickChat(state.user, view, toast, {
