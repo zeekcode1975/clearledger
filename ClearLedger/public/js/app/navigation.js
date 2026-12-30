@@ -12,6 +12,65 @@ import { els, state, viewFromHash } from './state.js';
 // 4. AUTH, DATA SYNC & NAVIGATION
 // ============================================================================
 
+export const REMEMBER_EMAIL_KEY = 'cl_remember_email';
+
+/**
+ * Empties every credential field on the sign-in / create-account screen and puts the screen back in its default state.
+ * forgetRemembered: also erases the opt-in "remember my email" value from localStorage (used on explicit sign-out).
+ * Nothing here focuses an input, so the browser has no chance to offer autofill.
+ */
+export function resetAuthForms({ forgetRemembered = false } = {}) {
+  [els.loginForm, els.registerForm].forEach((form) => {
+    if (!form) return;
+    form.reset();
+    form.querySelectorAll('input').forEach((input) => {
+      if (input.type === 'checkbox' || input.type === 'radio') input.checked = false;
+      else if (input.type !== 'hidden') input.value = '';
+    });
+  });
+  if (forgetRemembered) {
+    try { localStorage.removeItem(REMEMBER_EMAIL_KEY); } catch { /* ignore */ }
+  }
+
+  // Revealed passwords go back to hidden
+  document.querySelectorAll('[data-toggle-password]').forEach((btn) => {
+    const input = document.getElementById(btn.dataset.togglePassword);
+    if (input) input.type = 'password';
+    btn.setAttribute('aria-label', 'Show password');
+    btn.setAttribute('title', 'Show password');
+    btn.querySelector('.eye-open')?.classList.remove('hidden');
+    btn.querySelector('.eye-closed')?.classList.add('hidden');
+  });
+
+  // Error banner, password-strength and match hints
+  if (els.authError) {
+    els.authError.textContent = '';
+    els.authError.classList.add('hidden');
+  }
+  const strength = document.getElementById('reg-pw-strength');
+  if (strength) strength.classList.add('hidden');
+  strength?.classList.remove('level-1', 'level-2', 'level-3', 'level-4');
+  const strengthLabel = document.getElementById('reg-pw-strength-label');
+  if (strengthLabel) strengthLabel.textContent = '';
+  const match = document.getElementById('reg-pw-match');
+  if (match) {
+    match.textContent = '';
+    match.classList.add('hidden');
+    match.classList.remove('ok', 'err');
+  }
+
+  // Back to the Sign In tab
+  document.querySelectorAll('[data-auth-tab]').forEach((t) => t.classList.toggle('active', t.dataset.authTab === 'login'));
+  els.loginForm?.classList.remove('hidden');
+  els.registerForm?.classList.add('hidden');
+  const titleEl = document.getElementById('auth-card-title');
+  const subEl = document.getElementById('auth-card-subtitle');
+  if (titleEl) titleEl.textContent = 'Welcome back';
+  if (subEl) subEl.textContent = 'Sign in to manage your salary and monthly expenses.';
+
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur?.();
+}
+
 // ---- Route-level code splitting: a view's code is only downloaded when it is first opened ----
 const VIEW_LOADERS = {
   dashboard: () => import('./dashboard.js'),
@@ -243,6 +302,9 @@ export function showAuth({ reason = 'signout' } = {}) {
   state.bulkCopy.activeTab = null;
   state.bulkCopy.selectedIds.clear();
   resetShellForView('dashboard'); // drop the previous page's DOM so it can never be seen again
+  // Credential fields start empty every time the sign-in screen appears (a fresh page load keeps its own pristine
+  // form, so the opt-in "remember my email" prefill still works there).
+  if (reason !== 'boot') resetAuthForms({ forgetRemembered: reason === 'signout' });
   els.appShell.classList.add('hidden');
   els.authScreen.classList.remove('hidden');
   syncQuickChat(null, '');
