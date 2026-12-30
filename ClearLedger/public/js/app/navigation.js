@@ -15,9 +15,10 @@ import { els, state, viewFromHash } from './state.js';
 export const REMEMBER_EMAIL_KEY = 'cl_remember_email';
 
 /**
- * Empties every credential field on the sign-in / create-account screen and puts the screen back in its default state.
- * forgetRemembered: also erases the opt-in "remember my email" value from localStorage (used on explicit sign-out).
- * Nothing here focuses an input, so the browser has no chance to offer autofill.
+ * Empties every field on the sign-in / create-account screen (UI only) and puts the screen back in its default state.
+ * It never touches the browser's saved-credentials memory, and the inputs keep their standard autocomplete attributes,
+ * so the browser's normal sign-in suggestions still work when the user focuses a field.
+ * forgetRemembered: also erases the legacy "remember my email" value from localStorage, if one exists.
  */
 export function resetAuthForms({ forgetRemembered = false } = {}) {
   [els.loginForm, els.registerForm].forEach((form) => {
@@ -302,8 +303,7 @@ export function showAuth({ reason = 'signout' } = {}) {
   state.bulkCopy.activeTab = null;
   state.bulkCopy.selectedIds.clear();
   resetShellForView('dashboard'); // drop the previous page's DOM so it can never be seen again
-  // Credential fields start empty every time the sign-in screen appears (a fresh page load keeps its own pristine
-  // form, so the opt-in "remember my email" prefill still works there).
+  // Fields start empty every time the sign-in screen appears (a fresh page load already has a pristine form).
   if (reason !== 'boot') resetAuthForms({ forgetRemembered: reason === 'signout' });
   els.appShell.classList.add('hidden');
   els.authScreen.classList.remove('hidden');
