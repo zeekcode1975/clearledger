@@ -1,6 +1,6 @@
 import { escapeHtml, formatDate, round2, todayStr, apiRequest } from '../api.js';
 import { PAYSLIP_FIELDS, PAY_FREQUENCIES } from './config.js';
-import { closeModal, getDatePeriods, getPeriodDates, loadLastInput, money, openModal, packSalaryNotes, salaryFactor, saveLastInput, splitSalaryNotes, toast, withBusyButton } from './helpers.js';
+import { clearDraft, closeModal, getDatePeriods, getPeriodDates, loadDraft, money, openModal, packSalaryNotes, salaryFactor, saveDraft, splitSalaryNotes, toast, withBusyButton } from './helpers.js';
 import { bulk, refreshAllData, renderCurrentView } from './navigation.js';
 import { els, state } from './state.js';
 
@@ -243,7 +243,7 @@ function openPayslipPreview(r) {
 
 export function openSalaryModal(existing = null, { ignoreSaved = false } = {}) {
   const isEdit = Boolean(existing);
-  const saved = !isEdit && !ignoreSaved ? loadLastInput('salary') : null;
+  const saved = !isEdit && !ignoreSaved ? loadDraft('salary') : null; // unsaved draft of a new payslip
   const parsed = existing ? splitSalaryNotes(existing.notes) : { text: '', details: null };
 
   const baseDate = existing?.pay_date || saved?.pay_date || todayStr();
@@ -378,7 +378,7 @@ export function openSalaryModal(existing = null, { ignoreSaved = false } = {}) {
       <div class="form-group"><label>Notes</label><input type="text" name="notes" placeholder="Optional payroll remarks" value="${escapeHtml(d.notes)}" /></div>
 
       <div class="modal-footer">
-        ${!isEdit && saved ? '<button type="button" class="btn btn-ghost btn-clear-left" id="sal-clear-last">Clear Fields</button>' : ''}
+        ${!isEdit ? '<button type="button" class="btn btn-ghost btn-clear-left" id="sal-clear-last">Clear</button>' : ''}
         <button type="button" class="btn btn-outline" id="sal-cancel">Cancel</button>
         <button type="submit" class="btn btn-primary" id="sal-submit">${isEdit ? 'Save Changes' : 'Save Payslip'}</button>
       </div>
@@ -489,8 +489,49 @@ export function openSalaryModal(existing = null, { ignoreSaved = false } = {}) {
   form.addEventListener('input', recalc);
   form.addEventListener('change', recalc);
   document.getElementById('sal-cancel').addEventListener('click', closeModal);
+
+  // ---- Draft autosave (new payslips only): saved on every change and kept when the modal is closed ----
+  let draftActive = !isEdit;
+  const collectDraft = () => {
+    const fd = new FormData(form);
+    const periodDates = getPeriodDates(monthEl.value, periodEl.value);
+    const draft = {
+      month: monthEl.value,
+      period: periodEl.value,
+      pay_date: String(fd.get('pay_date') || ''),
+      pay_frequency: String(fd.get('pay_frequency') || ''),
+      employer: String(fd.get('employer') || ''),
+      notes: String(fd.get('notes') || ''),
+      absent: periodDates.filter((x) => !isWeekend(x) && offSet.has(x.date)).map((x) => x.date),
+      weekendDuty: periodDates.filter((x) => isWeekend(x) && !offSet.has(x.date)).map((x) => x.date),
+      earnings: {},
+      deductions: {},
+      bonuses: {},
+    };
+    Object.entries(PAYSLIP_FIELDS).forEach(([group, list]) => {
+      list.forEach((f) => {
+        const raw = String(fd.get(f.key) ?? '').trim();
+        if (raw !== '') draft[group][f.key] = raw; // raw text, so half-typed numbers survive too
+      });
+    });
+    return draft;
+  };
+  const persistDraft = () => {
+    if (draftActive) saveDraft('salary', collectDraft());
+  };
+  if (!isEdit) {
+    form.addEventListener('input', persistDraft);
+    form.addEventListener('change', persistDraft);
+  }
   const salClearBtn = document.getElementById('sal-clear-last');
-  if (salClearBtn) salClearBtn.addEventListener('click', () => openSalaryModal(null, { ignoreSaved: true }));
+  if (salClearBtn) {
+    salClearBtn.addEventListener('click', () => {
+      draftActive = false;
+      clearDraft('salary'); // wipe the saved draft, then reopen the form empty
+      openSalaryModal(null, { ignoreSaved: true });
+    });
+  }
+  if (saved) toast('Your unsaved entries were restored.', 'info', 'Draft restored');
 
   renderAttendance();
   updateAttendance(!(isEdit || Boolean(saved)));
@@ -543,19 +584,8 @@ export function openSalaryModal(existing = null, { ignoreSaved = false } = {}) {
           toast('Salary record updated');
         } else {
           await apiRequest('/api/salaries', { method: 'POST', body: payload });
-          saveLastInput('salary', {
-            month: monthEl.value,
-            period: periodEl.value,
-            pay_date: fd.get('pay_date'),
-            pay_frequency: fd.get('pay_frequency'),
-            employer: String(fd.get('employer') || '').trim(),
-            absent: details.absent,
-            weekendDuty: details.weekendDuty,
-            earnings: details.earnings,
-            deductions: details.deductions,
-            bonuses: details.bonuses,
-            notes: String(fd.get('notes') || '').trim(),
-          });
+          draftActive = false; // saved for real: the draft is no longer needed
+          clearDraft('salary');
           toast('Salary record added');
         }
         await refreshAllData();

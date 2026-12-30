@@ -304,6 +304,54 @@ export function clearAllLastInputs() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Form drafts: autosaved on every change, kept when the modal is closed (X, Cancel, backdrop, Esc),
+// deleted only after a successful save, when the user presses Clear, or on explicit sign-out.
+// Each form has its own key, so the payslip and expense drafts never overwrite each other.
+// ---------------------------------------------------------------------------
+function draftKey(kind) {
+  return `cl_draft_${state.user?.id || 'anon'}_${kind}`;
+}
+
+export function loadDraft(kind) {
+  try {
+    const raw = localStorage.getItem(draftKey(kind));
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed.data === 'object' ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveDraft(kind, data) {
+  try {
+    localStorage.setItem(draftKey(kind), JSON.stringify({ v: 1, ts: Date.now(), data }));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function clearDraft(kind) {
+  try {
+    localStorage.removeItem(draftKey(kind));
+    localStorage.removeItem(lastInputKey(kind)); // old "remember last entry" value: never pre-fills a new form again
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function clearAllDrafts() {
+  try {
+    const prefix = state.user?.id ? `cl_draft_${state.user.id}_` : 'cl_draft_';
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(prefix)) localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function shiftMonth(yyyyMm, delta) {
   const [y, m] = String(yyyyMm || currentMonthStr()).split('-').map(Number);
   const dt = new Date(y, (m || 1) - 1 + delta, 1);

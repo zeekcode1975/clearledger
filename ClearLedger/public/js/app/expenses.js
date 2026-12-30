@@ -1,7 +1,7 @@
 import { AppLoader } from '../loader.js';
 import { escapeHtml, formatDate, formatMonthLabel, todayStr, apiRequest } from '../api.js';
 import { EXPENSE_CATEGORIES, PAYMENT_METHODS } from './config.js';
-import { closeModal, getAvailableMonths, getDatePeriods, loadLastInput, money, openModal, saveLastInput, toast, withBusyButton } from './helpers.js';
+import { clearDraft, closeModal, getAvailableMonths, getDatePeriods, loadDraft, money, openModal, saveDraft, toast, withBusyButton } from './helpers.js';
 import { bulk, refreshAllData, renderCurrentView } from './navigation.js';
 import { els, state } from './state.js';
 
@@ -288,7 +288,7 @@ export function renderExpensesView() {
 
 export function openExpenseModal(existing = null, { ignoreSaved = false } = {}) {
   const isEdit = Boolean(existing);
-  const saved = !isEdit && !ignoreSaved ? loadLastInput('expenses') : null;
+  const saved = !isEdit && !ignoreSaved ? loadDraft('expenses') : null; // unsaved draft of a new expense
   const d = existing || {
     expense_date: saved?.expense_date || todayStr(),
     category: saved?.category || 'Groceries & Dining',
@@ -330,7 +330,7 @@ export function openExpenseModal(existing = null, { ignoreSaved = false } = {}) 
       </label>
       <div class="form-group"><label>Notes</label><input type="text" name="notes" value="${escapeHtml(d.notes)}" /></div>
       <div class="modal-footer">
-        ${!isEdit && saved ? '<button type="button" class="btn btn-ghost btn-clear-left" id="exp-clear-last">Clear Fields</button>' : ''}
+        ${!isEdit ? '<button type="button" class="btn btn-ghost btn-clear-left" id="exp-clear-last">Clear</button>' : ''}
         <button type="button" class="btn btn-outline" id="exp-cancel">Cancel</button>
         <button type="submit" class="btn btn-primary" id="exp-submit">${isEdit ? 'Update Expense' : 'Save Expense'}</button>
       </div>
@@ -339,8 +339,37 @@ export function openExpenseModal(existing = null, { ignoreSaved = false } = {}) 
   );
 
   document.getElementById('exp-cancel').addEventListener('click', closeModal);
+
+  // ---- Draft autosave (new expenses only): saved on every change and kept when the modal is closed ----
+  const expenseForm = document.getElementById('expense-form');
+  let draftActive = !isEdit;
+  const persistDraft = () => {
+    if (!draftActive) return;
+    const fd = new FormData(expenseForm);
+    saveDraft('expenses', {
+      expense_date: String(fd.get('expense_date') || ''),
+      amount: String(fd.get('amount') ?? ''),
+      category: String(fd.get('category') || ''),
+      payment_method: String(fd.get('payment_method') || ''),
+      description: String(fd.get('description') || ''),
+      merchant: String(fd.get('merchant') || ''),
+      is_recurring: fd.get('is_recurring') === 'on',
+      notes: String(fd.get('notes') || ''),
+    });
+  };
+  if (!isEdit) {
+    expenseForm.addEventListener('input', persistDraft);
+    expenseForm.addEventListener('change', persistDraft);
+  }
   const expClearBtn = document.getElementById('exp-clear-last');
-  if (expClearBtn) expClearBtn.addEventListener('click', () => openExpenseModal(null, { ignoreSaved: true }));
+  if (expClearBtn) {
+    expClearBtn.addEventListener('click', () => {
+      draftActive = false;
+      clearDraft('expenses'); // wipe the saved draft, then reopen the form empty
+      openExpenseModal(null, { ignoreSaved: true });
+    });
+  }
+  if (saved) toast('Your unsaved entries were restored.', 'info', 'Draft restored');
   document.getElementById('expense-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const submitBtn = document.getElementById('exp-submit');
@@ -356,16 +385,8 @@ export function openExpenseModal(existing = null, { ignoreSaved = false } = {}) 
           toast('Expense updated');
         } else {
           await apiRequest('/api/expenses', { method: 'POST', body: payload });
-          saveLastInput('expenses', {
-            expense_date: payload.expense_date,
-            amount: payload.amount,
-            category: payload.category,
-            payment_method: payload.payment_method,
-            description: payload.description,
-            merchant: payload.merchant,
-            is_recurring: payload.is_recurring,
-            notes: payload.notes,
-          });
+          draftActive = false; // saved for real: the draft is no longer needed
+          clearDraft('expenses');
           toast('Expense logged');
         }
         await refreshAllData();
