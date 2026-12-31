@@ -66,6 +66,7 @@ export const PAYSLIP_FIELDS = {
     { key: 'riceAllowance', label: 'Rice Allowance', roll: 'allowances', multiply: true },
     { key: 'dailyMeal', label: 'Daily Meal for Graveyard Shift', roll: 'allowances' },
     { key: 'uniform', label: 'Uniform', roll: 'allowances' },
+    { key: 'laundry', label: 'Laundry', roll: 'allowances' },
     { key: 'otPay', label: 'O.T. Pay', roll: 'overtime_pay' },
     { key: 'regHolPay', label: 'Reg. Hol. Pay', roll: 'other_income' },
     { key: 'spHolPay', label: 'SP. Hol. Pay', roll: 'other_income' },
