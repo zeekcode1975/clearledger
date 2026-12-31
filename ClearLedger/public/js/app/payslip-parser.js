@@ -12,9 +12,10 @@ const FIELD_ALIASES = {
     riceAllowance: ['rice allowance', 'rice subsidy'],
     dailyMeal: ['daily meal for graveyard shift', 'daily meal', 'meal allowance'],
     uniform: ['uniform allowance', 'uniform'],
-    otPay: ['o t pay', 'overtime pay', 'overtime'],
-    regHolPay: ['reg hol pay', 'regular holiday pay', 'regular holiday'],
-    spHolPay: ['sp hol pay', 'special holiday pay', 'special holiday', 'sp holiday'],
+    laundry: ['laundry allowance', 'laundry'],
+    otPay: ['o t pay', 'ot pay', 'overtime pay', 'overtime'],
+    regHolPay: ['reg hol pay prem', 'reg hol pay premium', 'reg hol pay', 'regular holiday pay premium', 'regular holiday pay prem', 'regular holiday pay', 'regular holiday'],
+    spHolPay: ['sp hol pay prem', 'sp hol pay premium', 'sp hol pay', 'special holiday pay premium', 'special holiday pay prem', 'special holiday pay', 'special holiday', 'sp holiday'],
     leaveWithPay: ['leave with pay', 'paid leave', 'service incentive leave'],
     adjustment: ['adjustments', 'adjustment'],
   },
@@ -43,7 +44,7 @@ const FIELD_ALIASES = {
 };
 
 const TOTAL_ALIASES = {
-  totalEarnings: ['total earnings', 'total income', 'gross pay', 'total'],
+  totalEarnings: ['total of pay', 'total earnings', 'total income', 'gross pay', 'gross earnings'],
   totalDeduction: ['total deductions', 'total deduction'],
   totalBonus: ['total bonuses', 'total bonus'],
   netPay: ['net salary', 'take home pay', 'net pay'],
@@ -176,7 +177,10 @@ function findLineMatches(line) {
       const before = line[start - 1];
       const after = line[end];
       const clean = !(before && /[A-Za-z0-9]/.test(before)) && !(after && /[A-Za-z0-9]/.test(after));
-      if (clean) found.push({ entry, start, end, len: m[0].replace(/[\W_]/g, '').length });
+      // TOTAL OT PAY is a printed subtotal, not the individual O.T. Pay field.
+      const isOvertimeSubtotal = entry.kind === 'field' && entry.group === 'earnings' && entry.key === 'otPay'
+        && /\btotal[\W_]*o[\W_]*t[\W_]*pay\b/i.test(line);
+      if (clean && !isOvertimeSubtotal) found.push({ entry, start, end, len: m[0].replace(/[\W_]/g, '').length });
       m = entry.re.exec(line);
     }
   });
