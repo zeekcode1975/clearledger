@@ -4,6 +4,9 @@ import { clearDraft, closeModal, getDatePeriods, getPeriodDates, loadDraft, mone
 import { bulk, refreshAllData, renderCurrentView } from './navigation.js';
 import { els, state } from './state.js';
 
+// Temporary name of the optional "scan / import a payslip" button. Rename it here whenever you like.
+const IMPORT_BUTTON_LABEL = 'Scan Payslip';
+
 // ============================================================================
 // 6. VIEW 2 — SALARY & BASIC PAY
 // ============================================================================
@@ -241,7 +244,7 @@ function openPayslipPreview(r) {
   document.getElementById('close-slip-ok').addEventListener('click', closeModal);
 }
 
-export function openSalaryModal(existing = null, { ignoreSaved = false } = {}) {
+export function openSalaryModal(existing = null, { ignoreSaved = false, imported = null } = {}) {
   const isEdit = Boolean(existing);
   const saved = !isEdit && !ignoreSaved ? loadDraft('salary') : null; // unsaved draft of a new payslip
   const parsed = existing ? splitSalaryNotes(existing.notes) : { text: '', details: null };
@@ -333,10 +336,31 @@ export function openSalaryModal(existing = null, { ignoreSaved = false } = {}) {
     return out;
   };
 
+  const importRowHtml = isEdit ? '' : `
+      <div class="pi-import-row">
+        <button type="button" class="btn btn-outline btn-sm" id="sal-import-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" /><path d="M4 12h16" /></svg>
+          <span>${escapeHtml(IMPORT_BUTTON_LABEL)}</span>
+        </button>
+        <span class="pi-import-hint">Optional: fill this in from a photo, PDF or pasted text. Typing it yourself always works.</span>
+      </div>`;
+  const importBannerHtml = imported
+    ? `
+      <div class="pi-banner ${imported.summary?.tone === 'warn' ? 'is-warn' : ''}" id="sal-import-banner" role="status">
+        <div>
+          <strong>Filled in from your payslip.</strong> The highlighted fields came from the scan. Check them against your payslip before saving.
+          ${(imported.summary?.messages || []).map((m) => `<div class="pi-banner-line">${escapeHtml(m)}</div>`).join('')}
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="sal-import-dismiss">Dismiss highlights</button>
+      </div>`
+    : '';
+
   openModal(
     isEdit ? 'Edit Salary Record' : 'Add Salary / Payslip',
     `
     <form id="salary-form">
+      ${importRowHtml}
+      ${importBannerHtml}
       <div class="form-row-3">
         <div class="form-group"><label>Month</label><input type="month" id="sal-month" required value="${escapeHtml(startMonth)}" /></div>
         <div class="form-group"><label>Date Period</label>
@@ -346,7 +370,8 @@ export function openSalaryModal(existing = null, { ignoreSaved = false } = {}) {
       </div>
 
       <div class="form-row-2">
-        <div class="form-group"><label>Pay Frequency</label>
+        <div class="form-group">
+          <label>Pay Frequency</label>
           <select name="pay_frequency">
             ${[...PAY_FREQUENCIES, 'Freelance / Project']
               .map((o) => `<option ${d.pay_frequency === o ? 'selected' : ''}>${o}</option>`)
@@ -516,7 +541,9 @@ export function openSalaryModal(existing = null, { ignoreSaved = false } = {}) {
     });
     return draft;
   };
+  let touched = false; // true once the user (or an import) has changed something in this form
   const persistDraft = () => {
+    touched = true;
     if (draftActive) saveDraft('salary', collectDraft());
   };
   if (!isEdit) {
@@ -531,7 +558,54 @@ export function openSalaryModal(existing = null, { ignoreSaved = false } = {}) {
       openSalaryModal(null, { ignoreSaved: true });
     });
   }
-  if (saved) toast('Your unsaved entries were restored.', 'info', 'Draft restored');
+  if (saved && !imported) toast('Your unsaved entries were restored.', 'info', 'Draft restored');
+
+  // ---- Optional scan / import: hands the current form to the import dialog and merges the result into the draft ----
+  const importBtn = document.getElementById('sal-import-btn');
+  if (importBtn) {
+    importBtn.addEventListener('click', async () => {
+      let mod = null;
+      try {
+        mod = await import('./payslip-import.js');
+      } catch {
+        toast('The import tool could not be loaded. You can keep filling the form in by hand.', 'error');
+        return;
+      }
+      if (touched) saveDraft('salary', collectDraft()); // never lose what is already typed
+      mod.openPayslipImportModal({
+        label: IMPORT_BUTTON_LABEL,
+        current: collectDraft(),
+        onApply: (mergedDraft, result) => {
+          saveDraft('salary', mergedDraft); // merged into the draft, then the form reopens from it
+          openSalaryModal(null, { imported: result });
+        },
+        onBack: () => openSalaryModal(null),
+      });
+    });
+  }
+
+  // ---- Highlight the fields that were filled from a scan; a highlight disappears as soon as the user edits that field ----
+  if (imported) {
+    const FLAGS = ['import-flag', 'import-high', 'import-check', 'import-low'];
+    const flag = (el, level) => {
+      const group = el?.closest('.form-group');
+      if (group) group.classList.add('import-flag', `import-${level}`);
+    };
+    const marks = imported.marks || {};
+    ['earnings', 'deductions', 'bonuses'].forEach((g) => {
+      Object.entries(marks[g] || {}).forEach(([key, level]) => flag(form.elements[key], level));
+    });
+    if (marks.meta?.month) flag(monthEl, marks.meta.month);
+    if (marks.meta?.period) flag(periodEl, marks.meta.period);
+    if (marks.meta?.employer) flag(form.elements.employer, marks.meta.employer);
+    const unflag = (e) => e.target.closest?.('.form-group')?.classList.remove(...FLAGS);
+    form.addEventListener('input', unflag);
+    form.addEventListener('change', unflag);
+    document.getElementById('sal-import-dismiss')?.addEventListener('click', () => {
+      form.querySelectorAll('.import-flag').forEach((g) => g.classList.remove(...FLAGS));
+      document.getElementById('sal-import-banner')?.remove();
+    });
+  }
 
   renderAttendance();
   updateAttendance(!(isEdit || Boolean(saved)));
@@ -597,4 +671,3 @@ export function openSalaryModal(existing = null, { ignoreSaved = false } = {}) {
     });
   });
 }
-
