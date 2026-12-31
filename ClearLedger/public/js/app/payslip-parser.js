@@ -35,7 +35,11 @@ const FIELD_ALIASES = {
     statutory: ['statutory'],
   },
   bonuses: {
-    attendanceBonus: ['attendance bonus', 'perfect attendance'],
+    attendanceBonus: [
+      'attendance bonus', 'att bonus', 'att. bonus', 'att bonus pay',
+      'attendance bon', 'attend bonus', 'attendance incentive',
+      'perfect attendance bonus', 'perfect attendance', 'attendance'
+    ],
     tenureBonus: ['tenure bonus'],
     oic: ['oic'],
     internalInc: ['internal incentive', 'internal inc'],
@@ -193,12 +197,29 @@ function findLineMatches(line) {
   return kept.sort((a, b) => a.start - b.start);
 }
 
-export function parsePayslipText(rawText, { ocrConfidence = null, referenceDate = new Date() } = {}) {
-  const text = String(rawText || '')
+// Remove OCR noise from borders, table boxes, and stray punctuation before
+// matching labels or reading amounts. Keep punctuation that can be meaningful
+// in payslips: decimal points, thousands commas, date slashes, minus signs,
+// parentheses, currency symbols, and apostrophes inside names.
+export function cleanPayslipOcrText(rawText) {
+  return String(rawText || '')
     .replace(/\r\n?/g, '\n')
     .replace(/\u00a0/g, ' ')
     .replace(/\t/g, '   ')
-    .replace(/[|¦]/g, ' ');
+    .split('\n')
+    .map((line) => line
+      .replace(/[\[\]{};\\]/g, ' ')
+      .replace(/(?<![A-Za-z0-9])'(?![A-Za-z0-9])|(?<![A-Za-z0-9])'|'(?![A-Za-z0-9])/g, ' ')
+      .replace(/[|¦]/g, ' ')
+      .replace(/[ \f\v]+/g, ' ')
+      .trim())
+    // Drop rows made only of OCR punctuation / table-border fragments.
+    .filter((line) => /[A-Za-z0-9₱$]/.test(line))
+    .join('\n');
+}
+
+export function parsePayslipText(rawText, { ocrConfidence = null, referenceDate = new Date() } = {}) {
+  const text = cleanPayslipOcrText(rawText);
   const lines = text.split('\n');
 
   const hits = {}; // "field:group.key" | "total:key" | "meta:key" -> [{ value info }]
